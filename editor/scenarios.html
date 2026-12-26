@@ -108,8 +108,11 @@
 </div>
 <div class="main">
   <aside class="panel" id="left" aria-label="Characters">
+    <input id="chq" type="search" placeholder="Search names and tags" aria-label="Search the characters and props" style="width:100%" hidden>
     <h2>Characters</h2>
     <div class="chars" id="chars"></div>
+    <h2 id="propsHead" hidden title="Things for the stage or a character's hand. Make them in the Assets tab.">Props</h2>
+    <div class="chars" id="propList"></div>
     <h2>Notes</h2>
     <div id="warns" class="hint">None.</div>
   </aside>
@@ -146,7 +149,8 @@ const say = (m) => UI.toast(m);
 
 // ---- loading -----------------------------------------------------------------
 async function loadList(pick) {
-  const j = await api('/studio/scenarios');
+  const [j, as] = await Promise.all([api('/studio/scenarios'), api('/studio/assets').catch(() => ({ items: [] }))]);
+  SAID = Object.fromEntries(as.items.filter((a) => a.file).map((a) => [a.file, a.label]));
   LIST = j.scenarios; CHARS = Object.fromEntries(j.characters.map((c) => [c.name, c]));
   $('pick').innerHTML = LIST.length ? LIST.map((x) => `<option value="${esc(x.name)}">${esc(x.title || x.name)}</option>`).join('') : '<option value="">No scenarios yet</option>';
   NAME = pick || (LIST.some((x) => x.name === NAME) ? NAME : LIST[0] && LIST[0].name) || null;
@@ -183,9 +187,18 @@ async function mount() {
   DUR = (await MON.mount(S, arts, ASSETS, T)) || S.duration;
   MON.select(SEL && SEL.actor && SEL.kind === 'actor' ? SEL.actor : null);
 }
+const nameOf = (n) => (CHARS[n] && CHARS[n].label) || n;
+let CHQ = '', SAID = {}; // the shared pictures' and sounds' names, by file
+$('chq').oninput = () => { CHQ = $('chq').value; chars(); };
 function chars() {
-  const names = Object.keys(CHARS);
-  $('chars').innerHTML = names.length ? names.map((n) => `<div class="row"><span>${esc(n)}</span>${CHARS[n].art ? `<button class="b sm" data-add="${esc(n)}" type="button" ${S || NAME ? '' : 'disabled'} title="Put ${esc(n)} on the stage">+ Add</button>` : '<span class="hint" title="Build it to use it here">not built</span>'}</div>`).join('') : '<p class="hint">The project has no characters yet.</p>';
+  const all = Object.keys(CHARS), q = CHQ.toLowerCase().split(/\s+/).filter(Boolean);
+  const names = all.filter((n) => q.every((w) => `${n} ${nameOf(n)} ${(CHARS[n].tags || []).join(' ')}`.toLowerCase().includes(w)));
+  const row = (n) => `<div class="row"><span title="${esc((CHARS[n].tags || []).join(', '))}">${esc(nameOf(n))}</span>${CHARS[n].art ? `<button class="b sm" data-add="${esc(n)}" type="button" ${S || NAME ? '' : 'disabled'} title="Put ${esc(nameOf(n))} on the stage">+ Add</button>` : '<span class="hint" title="Build it to use it here">not built</span>'}</div>`;
+  const of = (prop) => names.filter((n) => (CHARS[n].kind === 'prop') === prop);
+  $('chq').hidden = all.length < 8;
+  $('chars').innerHTML = of(false).map(row).join('') || `<p class="hint">${all.length ? 'None here.' : 'The project has no characters yet.'}</p>`;
+  $('propsHead').hidden = !all.some((n) => CHARS[n].kind === 'prop');
+  $('propList').innerHTML = of(true).map(row).join('');
 }
 
 // ---- changes ----------------------------------------------------------------
@@ -283,6 +296,13 @@ window.monitorSaid = (kind, a, b, c, done) => {
 };
 // A drag on the stage: keys x and y at the playhead when the actor moves over time, else moves its place.
 function moveActor(a, dx, dy) {
+  // In a hand: the drag moves it in the hand (along the hand's own turn).
+  const hi = (a.holds || []).reduce((n, h, i) => (h.t <= T + 1e-6 && (h.to == null || T < h.to) ? i : n), -1);
+  if (hi >= 0) {
+    const h = a.holds[hi], el = $('mon').contentDocument.querySelector(`[data-actor="${CSS.escape(a.id)}"]`), m = /rotate\((-?[\d.e-]+)deg\) scale\((-?)/.exec((el && el.style.transform) || '') || [0, 0, ''];
+    const side = (m[2] === '-') !== !!sample(a.keys.flip, T, a.flip) ? -1 : 1, q = -(+m[1] - side * (sample(a.keys.rot, T, a.rot || 0) + (h.rot || 0))) * Math.PI / 180;
+    return op({ do: 'hold-set', id: a.id, i: hi, values: { dx: Math.round((h.dx || 0) + side * (dx * Math.cos(q) - dy * Math.sin(q))), dy: Math.round((h.dy || 0) + dx * Math.sin(q) + dy * Math.cos(q)) } });
+  }
   const x = r3(sample(a.keys.x, T, a.x) + dx), y = r3(sample(a.keys.y, T, a.y) + dy);
   const ops = [];
   const kx = a.keys.x || [], ky = a.keys.y || [];
@@ -514,17 +534,19 @@ function props() {
     P.innerHTML = `<div class="props">
       <label>Name</label><input id="aId" type="text" value="${esc(a.id)}"><span></span>
       <label>Character</label><select id="aChar" title="Another character plays this part: its timing stays, and the animations it uses are put on the new character">${(() => {
-        const opt = (n) => `<option${n === a.character ? ' selected' : ''}>${esc(n)}</option>`, had = (a.cast || []).filter((n) => CHARS[n]);
+        const opt = (n) => `<option value="${esc(n)}"${n === a.character ? ' selected' : ''}>${esc(nameOf(n))}</option>`, had = (a.cast || []).filter((n) => CHARS[n]);
         const rest = Object.keys(CHARS).filter((n) => !had.includes(n));
         return had.length ? `<optgroup label="Has played this part">${had.map(opt).join('')}</optgroup><optgroup label="Others">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join('');
       })()}</select><label class="hint" style="display:flex;align-items:center;gap:4px;white-space:nowrap" title="Leave this actor as it is and add a copy beside it, played by the character you pick"><input id="aKeep" type="checkbox">keep both</label>
       <label>Width (px)</label><input id="aW" type="number" step="1" value="${a.width}"><span></span>
       <label>Plays now</label><select id="aPlay"><option value="">(choose to start one here)</option>${ch.states.map((s) => `<option>${esc(s)}</option>`).join('')}</select><span></span></div>
-      <h2>Place and look</h2>${keyRows(a.id, a.keys, PROPS, base)}
+      ${holdRows(a)}
+      <h2>Place and look</h2>${(a.holds || []).length ? '<p class="hint">Its own place, for when nobody holds it.</p>' : ''}${keyRows(a.id, a.keys, PROPS, base)}
       ${Object.keys(ch.inputs || {}).length ? `<h2>Its variables</h2>${keyRows(a.id, a.inputs, Object.fromEntries(Object.keys(ch.inputs).map((k) => [k, k])), inDefaults, ch.inputs)}` : ''}
       <p class="hint">Drag it on the stage to move it. ◆ keys a value at the playhead; once something has keys, changing it keys it there.</p>
       <div class="props"><button class="b" id="aDup" type="button" title="Another actor with the same motion, beside this one">Duplicate</button><button class="b" id="aUp" type="button" title="Up a row on the timeline">↑</button><button class="b" id="aDown" type="button" title="Down a row">↓</button><button class="b" id="aRm" type="button">Remove ${esc(a.id)}</button></div>`;
     $('aId').onchange = () => { const v = $('aId').value.trim(); SEL = { kind: 'actor', actor: v }; op({ do: 'actor-set', id: a.id, values: { id: v } }); };
+    wireHold(a);
     $('aChar').onchange = () => replaceActor(a, $('aChar').value, $('aKeep').checked);
     $('aDup').onclick = () => { const id = free(`${a.id}-2`); SEL = { kind: 'actor', actor: id }; op({ do: 'actor-dup', id: a.id, as: id, dx: Math.round(S.width / 6) }); };
     $('aW').onchange = () => op({ do: 'actor-set', id: a.id, values: { width: +$('aW').value } });
@@ -578,7 +600,7 @@ function props() {
     if (v.where === 'screen') { ops.push({ do: 'key', target: id, prop: 'opacity', t: 0, value: 0, ease: 'hold' }); if (T > 0) ops.push({ do: 'key', target: id, prop: 'opacity', t: T, value: 1 }); }
     op({ do: 'batch', ops });
   };
-  $('bdPick').onclick = () => upload('image/*', (file) => op({ do: 'set', values: { backdrop: file } }));
+  $('bdPick').onclick = () => upload('image/*', (file) => op({ do: 'set', values: { backdrop: file } }), true);
   $('bdClear').onclick = () => op({ do: 'set', values: { backdrop: '' } });
   $('sndPick').onclick = () => upload('audio/*', (file) => op({ do: 'audio', file, t: T }));
   $('mkPick').onclick = addMarker;
@@ -600,7 +622,7 @@ function props() {
 }
 // A picture or sound for the scenario, from the ones every scenario shares; a
 // file from the computer joins them. then(ref) gets the one chosen.
-const mediaName = (ref) => (/^data:/.test(ref) ? 'a picture' : String(ref).split('/').pop());
+const mediaName = (ref) => (/^data:/.test(ref) ? 'a picture' : (String(ref).includes('/_library/') || String(ref).startsWith('_library/')) && SAID[String(ref).split('/').pop()] || String(ref).split('/').pop());
 function pickFile(accept) {
   return new Promise((ok) => { const f = document.createElement('input'); f.type = 'file'; f.accept = accept; f.onchange = () => ok(f.files[0] || null); f.oncancel = () => ok(null); f.click(); });
 }
@@ -608,20 +630,24 @@ async function mediaCall(q, body) {
   const r = await fetch(U('/studio/scenario-library' + (q ? '?' + new URLSearchParams(q) : '')), body !== undefined ? { method: 'POST', body } : undefined);
   const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || r.statusText); return j;
 }
-function uploadTo(accept, then) {
+function uploadTo(accept, then, backdrop = false) {
   const kind = accept.startsWith('audio') ? 'sound' : 'picture', many = kind === 'sound' ? 'sounds' : 'pictures';
   const box = document.createElement('div'); box.className = 'media';
-  box.innerHTML = `<p class="hint">Every scenario in the project can use these. Replacing one changes it everywhere.</p><div class="mgrid" role="list"></div><p class="hint msay" role="status"></p><div class="mown"></div>`;
+  box.innerHTML = `<p class="hint">Every scenario in the project can use these. Replacing one changes it everywhere.</p><input type="search" placeholder="Search names, tags and notes" aria-label="Search" style="width:100%;margin-bottom:8px"><div class="mgrid" role="list"></div><p class="hint msay" role="status"></p><div class="mown"></div>`;
   const say = (t) => { box.querySelector('.msay').textContent = t; };
   const done = (ref) => { box.closest('dialog').close(); then(ref); };
   const tryIt = async (f) => { try { say(''); await f(); } catch (e) { say(e.message); } };
+  const q = box.querySelector('input'); q.oninput = () => tryIt(paint);
   let playing = null;
   const hush = () => { if (playing) playing.pause(); playing = null; };
   async function paint() {
-    const m = await mediaCall(), src = (dir, f) => U(m.at + dir + '/' + encodeURIComponent(f));
+    const m = await mediaCall(), said = Object.fromEntries((await api('/studio/assets')).items.filter((a) => a.file).map((a) => [a.file, a])); SAID = Object.fromEntries(Object.values(said).map((a) => [a.file, a.label]));
+    const src = (dir, f) => U(m.at + dir + '/' + encodeURIComponent(f));
     const pic = (dir, x) => (kind === 'picture' ? `<img src="${esc(src(dir, x.file))}?s=${x.size}" alt="" loading="lazy">` : '<span class="mnote" aria-hidden="true">♪</span>');
-    const mine = m.shared.filter((x) => x.kind === kind), own = m.own.filter((x) => x.kind === kind);
-    box.querySelector('.mgrid').innerHTML = mine.map((x) => `<div class="mcard" role="listitem"><button type="button" class="muse" data-use="${esc(x.ref)}" title="Use ${esc(x.file)}">${pic('_library', x)}<span>${esc(x.file)}</span></button>
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean), of = (x) => said[x.file] || { label: x.file, tags: [], note: '', kind };
+    // Backdrops first when it's one that's asked for.
+    const mine = m.shared.filter((x) => x.kind === kind && words.every((w) => `${of(x).label} ${of(x).kind} ${of(x).tags.join(' ')} ${of(x).note}`.toLowerCase().includes(w))).sort((a, b) => (backdrop ? (of(b).kind === 'backdrop') - (of(a).kind === 'backdrop') : 0)), own = m.own.filter((x) => x.kind === kind);
+    box.querySelector('.mgrid').innerHTML = mine.map((x) => `<div class="mcard" role="listitem"><button type="button" class="muse" data-use="${esc(x.ref)}" title="Use ${esc(of(x).label)}${of(x).tags.length ? ` (${esc(of(x).tags.join(', '))})` : ''}">${pic('_library', x)}<span>${esc(of(x).label)}</span></button>
       <small>${x.used.length ? `in ${x.used.length} scenario${x.used.length > 1 ? 's' : ''}` : 'not used yet'}</small><div class="mact">${kind === 'sound' ? `<button class="b sm" type="button" data-play="${esc(src('_library', x.file))}">Play</button>` : ''}<button class="b sm" type="button" data-rep="${esc(x.file)}" title="Put another file in its place, in every scenario using it">Replace…</button><button class="b sm" type="button" data-rm="${esc(x.file)}" ${x.used.length ? `disabled title="Used in ${esc(x.used.join(', '))}"` : 'title="Take it out (it is kept in the project\'s trash)"'}>Remove</button></div></div>`).join('') || `<p class="hint">No ${many} yet. Add one from your computer.</p>`;
     box.querySelector('.mown').innerHTML = own.length ? `<h2>In one scenario only</h2><div class="mgrid" role="list">${own.map((x) => `<div class="mcard" role="listitem"><button type="button" class="muse" data-share="${esc(x.file)}" data-of="${esc(x.scenario)}" title="Share it with every scenario, and use it here">${pic(encodeURIComponent(x.scenario), x)}<span>${esc(x.file)}</span></button><small>from ${esc(x.scenario)}</small></div>`).join('')}</div>` : '';
     for (const b of box.querySelectorAll('[data-use]')) b.onclick = () => done(b.dataset.use);
@@ -636,6 +662,28 @@ function uploadTo(accept, then) {
   box.closest('dialog').querySelector('.wfoot').append(add);
   shown.then(hush);
   tryIt(paint);
+}
+// In someone's hand: who, which hand, from when until when, and how it sits there.
+function holdRows(a) {
+  const others = S.actors.filter((x) => x.id !== a.id && (CHARS[x.character] || {}).kind !== 'prop');
+  const l = a.holds || [];
+  if (!l.length && !others.length) return '';
+  return `<h2>In a hand</h2>${l.map((h, i) => `<div class="props"><span class="full">${esc(h.by)} holds it</span>
+    <label>From (s)</label><input data-h="${i}" data-hk="t" type="number" step="0.1" min="0" value="${h.t}"><span></span>
+    <label>Until (s)</label><input data-h="${i}" data-hk="to" type="number" step="0.1" min="0" value="${h.to != null ? h.to : ''}" placeholder="the end"><span></span>
+    <label>Across</label><input data-h="${i}" data-hk="dx" type="number" value="${h.dx || 0}"><span></span><label>Down</label><input data-h="${i}" data-hk="dy" type="number" value="${h.dy || 0}"><span></span>
+    <label>Turn</label><input data-h="${i}" data-hk="rot" type="number" value="${h.rot || 0}"><span></span><button class="b sm full" type="button" data-hrm="${i}">Take it out of the hand</button></div>`).join('')}
+    ${others.length ? `<button class="b sm" type="button" id="aHold" title="It follows the hand as the character moves">Put it in a hand…</button>` : ''}`;
+}
+function wireHold(a) {
+  const P = $('props');
+  for (const i of P.querySelectorAll('[data-hk]')) i.onchange = () => op({ do: 'hold-set', id: a.id, i: +i.dataset.h, values: { [i.dataset.hk]: i.value } });
+  for (const b of P.querySelectorAll('[data-hrm]')) b.onclick = () => op({ do: 'hold-rm', id: a.id, i: +b.dataset.hrm });
+  if ($('aHold')) $('aHold').onclick = async () => {
+    const others = S.actors.filter((x) => x.id !== a.id && (CHARS[x.character] || {}).kind !== 'prop');
+    const v = await UI.form({ title: `Put ${a.id} in a hand`, ok: 'Put it there', fields: [{ k: 'by', label: 'Whose', value: others[0].id, options: others.map((x) => x.id) }, { k: 'hand', label: 'Hand', value: 'R', options: [['R', 'Right'], ['L', 'Left']] }, { k: 't', label: 'From (s)', value: '0' }, { k: 'to', label: 'Until (s)', value: '', placeholder: 'the end' }] });
+    if (v) op({ do: 'hold', id: a.id, by: v.by, hand: v.hand, t: +v.t || 0, to: v.to });
+  };
 }
 // A row per property: its value at the playhead, and ◆ (keyed here: filled; has keys: dark).
 function keyRows(target, keys, labels, base, inputs) {
@@ -683,13 +731,13 @@ $('del').onclick = async () => {
   if (!NAME || !(await UI.confirm(`Delete ${NAME}?`, 'It goes to the project\'s trash with its pictures and sounds.', { ok: 'Delete', danger: true }))) return;
   try { await api('/studio/scenario', { name: NAME, remove: true }); NAME = null; await loadList(); } catch (e) { say(e.message); }
 };
-$('chars').onclick = (e) => {
+$('left').onclick = (e) => {
   const b = e.target.closest('[data-add]'); if (!b || !S) return;
   const c = b.dataset.add, n = S.actors.filter((a) => a.character === c).length;
   const id = n ? `${c}-${n + 1}` : c;
   const states = CHARS[c].states;
   SEL = { kind: 'actor', actor: id };
-  op({ do: 'actor-add', character: c, id, state: states.includes('idle') ? 'idle' : states[0], x: Math.round(S.width * (0.25 + 0.5 * ((S.actors.length % 3) / 2))) });
+  op({ do: 'actor-add', character: c, id, state: states.includes('idle') ? 'idle' : states[0], ...(CHARS[c].kind === 'prop' ? { width: Math.round(S.width * 0.1) } : {}), x: Math.round(S.width * (0.25 + 0.5 * ((S.actors.length % 3) / 2))) });
 };
 $('play').onclick = playPause;
 $('home').onclick = () => seek(0);

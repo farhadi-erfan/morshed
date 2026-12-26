@@ -87,7 +87,8 @@ function arc(x1, y1, rx, ry, phiDeg, large, sweep, x2, y2) {
 // function, stage -> rig) and widths multiplied by `widthScale`.
 function shapesOf(svgText, R, widthScale) {
   const out = [];
-  for (const tag of svgText.match(/<path\b[^>]*>/g) || []) {
+  for (const m0 of svgText.matchAll(/(?:<image\b[^>]*?\bhref="([^"]*)"[^>]*\/>\s*)?(<path\b[^>]*>)/g)) {
+    const tag = m0[2];
     const at = {};
     for (const m of tag.matchAll(/([\w:-]+)="([^"]*)"/g)) at[m[1]] = m[2];
     if (!at.d) continue;
@@ -99,6 +100,7 @@ function shapesOf(svgText, R, widthScale) {
     if (at.opacity != null && +at.opacity !== 1) paint.alpha = +at.opacity;
     const shape = { kind: 'svg', paths, paint };
     if (at['data-name']) shape.name = at['data-name']; // the path's name in the shape editor
+    if (m0[1] && at['data-picture']) shape.image = m0[1]; // a picture, drawn into the path's box
     out.push(shape);
   }
   return out;

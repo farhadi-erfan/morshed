@@ -40,7 +40,8 @@ function presetRef(root, preset) {
 // lists names ('a', 'b') gets the name; one that lists objects gets
 // { rig: ... }. Returns false when there's no such list to add to.
 // extra: data fields to add to the entry (artboard, options), from a package.
-function addToConfig(cfgFile, name, { topdown = false, extra = null } = {}) {
+function addToConfig(cfgFile, name, { topdown = false, extra = null, preset = null } = {}) {
+  if (topdown) preset = 'topdown';
   const src = fs.readFileSync(cfgFile, 'utf8');
   const m = src.match(/characters\s*:\s*\[(\s*)/);
   if (!m) return false;
@@ -58,11 +59,11 @@ function addToConfig(cfgFile, name, { topdown = false, extra = null } = {}) {
   if (end < 0) return false;
   const body = src.slice(open + 1, end);
   const last = body.replace(/\s+$/, '');
-  const names = /^\s*['"]/.test(body) || (!last.trim() && false);
+  const names = /^\s*['"]/.test(body) && !preset;
   const multi = m[1].includes('\n');
   const indent = multi ? m[1].slice(m[1].lastIndexOf('\n') + 1) : '';
   const more = Object.entries(extra || {}).filter(([, v]) => v !== undefined && v !== null && !(typeof v === 'object' && !Object.keys(v).length)).map(([k, v]) => `, ${k}: ${JSON.stringify(v)}`).join('');
-  const item = names ? `'${name}'` : `{ rig: 'characters/${name}/${name}.rig.json'${topdown ? `, ...require(${JSON.stringify(presetRef(path.dirname(cfgFile), 'topdown'))})` : ''}${more} }`;
+  const item = names ? `'${name}'` : `{ rig: 'characters/${name}/${name}.rig.json'${preset ? `, ...require(${JSON.stringify(presetRef(path.dirname(cfgFile), preset))})` : ''}${more} }`;
   const sep = !last.trim() ? (multi ? '\n' + indent + '  ' : '') : last.endsWith(',') ? (multi ? '\n' + indent : ' ') : (multi ? ',\n' + indent : ', ');
   const tail = src.slice(open + 1 + last.length, end);
   const out = src.slice(0, open + 1) + last + sep + item + (multi && (!last.trim() || last.endsWith(',')) ? ',' : '') + tail + src.slice(end);
@@ -177,4 +178,4 @@ function diagonals(cfgFile, name, views) {
   fs.writeFileSync(f, JSON.stringify(entries, null, 2) + '\n');
 }
 
-module.exports = { diagonals, writeStarter, addToConfig, create, start, where, draw, finish, NAME };
+module.exports = { diagonals, writeStarter, addToConfig, create, start, where, draw, finish, NAME, KIT };

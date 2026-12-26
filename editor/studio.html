@@ -282,6 +282,17 @@
   .ver .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .pj details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 4px 0; }
   .pj details.pjMore { margin: 10px 0 4px; }
+  #asPage { max-width: 1200px; margin: 0 auto; padding: 16px 20px; overflow: auto; height: 100%; box-sizing: border-box; }
+  .asbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; } .asbar .grow { flex: 1; } .askinds { display: flex; gap: 4px; flex-wrap: wrap; }
+  .askinds .on { background: var(--sel); border-color: var(--sel-line); }
+  .asgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; } #asOwn h2 { margin: 20px 0 8px; font-size: 13px; }
+  .ascard { display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: left; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; min-width: 0; }
+  button.ascard { cursor: pointer; } button.ascard:hover, button.ascard:focus-visible { border-color: var(--accent); }
+  .ascard img, .ascard .asnone, .aspic img, .aspic .asnone { width: 100%; height: 120px; object-fit: contain; } .asnone { display: grid; place-items: center; font-size: 34px; color: var(--muted); }
+  .ascard b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ascard small { color: var(--muted); }
+  .astags { display: flex; gap: 4px; flex-wrap: wrap; } .astags i { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--tag-bg); border: 1px solid var(--tag-line); }
+  .aswin { display: grid; grid-template-columns: 200px 1fr; gap: 16px; white-space: normal; width: min(680px, 80vw); } .aspic img, .aspic .asnone { height: 200px; } .aspic audio { width: 100%; } .asacts { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 640px) { .aswin { grid-template-columns: 1fr; } }
   .pjChars { width: 100%; border-collapse: collapse; } .pjChars td.warn { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 4px 6px; margin: 0; color: var(--warn-ink); } .pjChars td { padding: 4px 6px; border-top: 1px solid var(--line); font-size: 13px; }
   .asst-group:has(#agentPause:not([hidden])) .asst-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
   #agentPause { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 0 9px; }
@@ -426,7 +437,7 @@
   <input type="file" id="hImportFile" accept=".golzar,.zip,.ezati,.ayish,.modiri,.hatami" hidden>
   <span id="jobs" role="status"></span>
   <nav>
-    <button data-tab="project" title="The project's settings and variables">Project</button><button data-tab="generate">Generate</button><button data-tab="parts">Parts</button><button data-tab="rig">Rig</button><button data-tab="animate">Animate</button><button data-tab="behavior">Behavior</button><button data-tab="scenarios" title="Scenarios: the project's characters together on a timeline, exported as a page or a video">Scenarios</button><button data-tab="build">Build</button>
+    <button data-tab="project" title="The project's settings and variables">Project</button><button data-tab="assets" title="Everything the project can put on a stage: characters, props, backdrops, pictures and sounds">Assets</button><button data-tab="generate">Generate</button><button data-tab="parts">Parts</button><button data-tab="rig">Rig</button><button data-tab="animate">Animate</button><button data-tab="behavior">Behavior</button><button data-tab="scenarios" title="Scenarios: the project's characters together on a timeline, exported as a page or a video">Scenarios</button><button data-tab="build">Build</button>
   </nav>
   <a id="gitWho" class="chip" hidden target="_blank" rel="noopener" title="The studio's working copy: saves go to this draft branch"></a>
   <span id="status" role="status"></span>
@@ -436,6 +447,7 @@
 <main>
   <div id="agentLock" hidden><div class="card"><span id="agentLockText">Your agent is editing.</span><label title="Switch to the character, tab and state the agent is editing"><input type="checkbox" id="agentFollow" checked> follow it</label><button class="b primary" id="agentLockPause">⏸ Pause it to edit</button></div></div>
   <section class="tab" id="tab-project"><div id="pjPage" style="max-width:780px;margin:0 auto;padding:16px 20px;overflow:auto;height:100%;box-sizing:border-box"></div></section>
+  <section class="tab" id="tab-assets"><div id="asPage"></div></section>
   <section class="tab" id="tab-generate"><iframe id="genFrame" title="Generate: images, video frames and AI"></iframe></section>
 
   <section class="tab" id="tab-parts"><div class="work">
@@ -659,8 +671,12 @@ async function loadChars() {
   const extra = await (await fetch(U('/source-dirs'))).json();
   for (const d of extra) if (!chars.some((c) => c.dir === d)) chars.push({ name: d.split('/').pop(), dir: d, noConfig: true });
   $('char').innerHTML = '';
-  for (const c of chars) $('char').add(new Option(c.noConfig ? `${c.dir.split('/').pop()} (${CONFIG_ERROR ? "settings didn't load" : 'not in the project yet'})` : !c.built && !c.draw ? `${c.label || c.name} (not drawn yet)` : c.label || c.name, c.dir));
+  // Characters and props apart, when there are both.
+  const groups = {};
+  if (chars.some((c) => c.kind === 'prop')) for (const [k, l] of [['character', 'Characters'], ['prop', 'Props']]) { groups[k] = document.createElement('optgroup'); groups[k].label = l; if (k === 'prop' || chars.some((c) => c.kind !== 'prop')) $('char').append(groups[k]); }
+  for (const c of chars) (groups[c.kind === 'prop' ? 'prop' : 'character'] || $('char')).append(new Option(c.noConfig ? `${c.dir.split('/').pop()} (${CONFIG_ERROR ? "settings didn't load" : 'not in the project yet'})` : !c.built && !c.draw ? `${c.label || c.name} (not drawn yet)` : c.label || c.name, c.dir));
   $('char').add(new Option('+ New character…', '__new'));
+  $('char').add(new Option('+ New prop…', '__prop'));
   if (cur) $('char').value = cur.dir;
 }
 // Switch to a character by name (one just made: the list is reloaded first).
@@ -691,7 +707,7 @@ async function boot() {
   const [want, wantTab] = decodeURIComponent(location.hash.slice(1)).split('@');
   const c = chars.find((x) => x.dir === want || x.name === want) || chars[0];
   $('char').value = c.dir;
-  tab = ['generate', 'parts', 'rig', 'animate', 'behavior', 'build'].includes(wantTab) ? wantTab : 'generate';
+  tab = ['assets', 'generate', 'parts', 'rig', 'animate', 'behavior', 'build'].includes(wantTab) ? wantTab : 'generate';
   await pick(c);
 }
 async function pick(c) {
@@ -705,6 +721,7 @@ async function pick(c) {
 }
 $('char').onchange = () => {
   if ($('char').value === '__new') { $('char').value = cur ? cur.dir : ''; return newCharacter(); }
+  if ($('char').value === '__prop') { $('char').value = cur ? cur.dir : ''; return newProp(); }
   pick(chars.find((c) => c.dir === $('char').value));
 };
 document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => show(b.dataset.tab)));
@@ -739,6 +756,7 @@ async function show(name) {
   if (!$('asst').hidden && AREA_OF[name] && name !== 'build' && AREA !== 'any' && AREA !== AREA_OF[name]) setArea(AREA_OF[name], { focus: false, follow: false });
   if (name === 'generate') return say('');
   if (name === 'project') { projectTab(); return say(''); }
+  if (name === 'assets') { say(''); return assetsTab(); }
   if (name === 'parts') { partsTab(); return say(''); }
   if (name === 'build') { buildCards(); refreshStatus(); remoteCards(); return say(''); }
   if (name === 'behavior') return behaviorTab();
@@ -3646,7 +3664,8 @@ async function projectForm({ first = false, focus = null } = {}) {
     </details>`;
   // The characters: a section of its own (they aren't settings: no Save).
   const chEl = document.createElement('section');
-  chEl.innerHTML = `<h2>Characters</h2><table class="pjChars grid"><tbody>${j.check.map((c) => `<tr data-n="${esc(c.character)}"><td><b>${esc(charLabel(c.character))}</b>${charLabel(c.character).toLowerCase() !== c.character.replace(/-/g, ' ') ? ` <span class="hint" title="Its key: what the app and the project's files use">${esc(c.character)}</span>` : ''}</td>${c.error ? `<td colspan="2" class="warn">can't load: ${esc(c.error)}</td>` : c.state ? `<td colspan="2" class="warn">${c.state === 'not-drawn' ? 'not drawn yet' : 'its rig isn\'t made'}: ${esc(c.note)}</td>` : `<td>${esc(c.views.join(', '))}</td><td class="${c.missing.length ? 'warn' : 'hint'}">${c.missing.length ? 'missing ' + esc(c.missing.join(', ')) : req ? 'all directions' : ''}</td>`}<td class="acts"><button class="b sm" type="button" data-ren="${esc(c.character)}">Rename…</button> <button class="b sm" type="button" data-ver="${esc(c.character)}">Versions</button> <button class="b sm danger" type="button" data-del="${esc(c.character)}">Delete…</button></td></tr>`).join('') || '<tr><td class="hint">No characters yet: + New character… in the list.</td></tr>'}</tbody></table>`;
+  const isProp = (n) => ((chars || []).find((c) => c.name === n) || {}).kind === 'prop';
+  chEl.innerHTML = `<h2>Characters${j.check.some((c) => isProp(c.character)) ? ' and props' : ''}</h2><table class="pjChars grid"><tbody>${j.check.map((c) => `<tr data-n="${esc(c.character)}"><td><b>${esc(charLabel(c.character))}</b>${charLabel(c.character).toLowerCase() !== c.character.replace(/-/g, ' ') ? ` <span class="hint" title="Its key: what the app and the project's files use">${esc(c.character)}</span>` : ''}</td>${c.error ? `<td colspan="2" class="warn">can't load: ${esc(c.error)}</td>` : c.state ? `<td colspan="2" class="warn">${c.state === 'not-drawn' ? 'not drawn yet' : 'its rig isn\'t made'}: ${esc(c.note)}</td>` : `<td>${esc(c.views.join(', '))}</td><td class="${c.missing.length ? 'warn' : 'hint'}">${isProp(c.character) ? 'prop' : c.missing.length ? 'missing ' + esc(c.missing.join(', ')) : req ? 'all directions' : ''}</td>`}<td class="acts"><button class="b sm" type="button" data-ren="${esc(c.character)}">Rename…</button> <button class="b sm" type="button" data-ver="${esc(c.character)}">Versions</button> <button class="b sm danger" type="button" data-del="${esc(c.character)}">Delete…</button></td></tr>`).join('') || '<tr><td class="hint">No characters yet: + New character… in the list.</td></tr>'}</tbody></table>`;
   const $$ = (q) => el.querySelector(q);
   const mode = () => (el.querySelector('input[name=pjMode]:checked') || {}).value;
   const keyRow = () => {
@@ -4003,6 +4022,7 @@ async function onLive(ev) {
 // studio, or by an agent over MCP: every page shows it, and the studio follows
 // an agent's (unless "follow it" is off or it's paused).
 async function onChange(c) {
+  if (tab === 'assets' && ['character', 'scenario', 'labels', 'drawn'].includes(c.type) && !(Date.now() - OWN < 2500 && c.by === 'studio')) assetsLoad().catch(() => {});
   let genOwn = 0; try { genOwn = $('genFrame').contentWindow.RIGKIT_OWN || 0; } catch (e) { /* not loaded */ }
   const ownHere = Date.now() - Math.max(OWN, genOwn) < 4000 && c.by === 'studio'; // this page did it, and shows it already
   const follow = c.by === 'mcp' && $('agentFollow').checked && !(AGL && AGL.paused);
@@ -4278,5 +4298,6 @@ addEventListener('DOMContentLoaded', () => {
 </script>
 <div id="toasts" aria-live="polite"></div>
 <script src="/rigkit/editor/behavior-tab.js"></script>
+<script src="/rigkit/editor/assets-tab.js"></script>
 </body>
 </html>

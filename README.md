@@ -1029,7 +1029,7 @@ rigkit verify cat --rive                               # SVG against the Rive ex
 ### Driving rigkit from an agent (MCP)
 
 `rigkit mcp` is an MCP server (Model Context Protocol), so an agent or harness can work on a project directly.
-- **Tools:** `rigkit_characters`, `rigkit_status` (what `rigkit check` sees), `rigkit_build`, `rigkit_rig`, `rigkit_parts`, `rigkit_anim`, `rigkit_behavior` and `rigkit_scenario`.
+- **Tools:** `rigkit_characters`, `rigkit_status` (what `rigkit check` sees), `rigkit_build`, `rigkit_rig`, `rigkit_parts`, `rigkit_anim`, `rigkit_behavior`, `rigkit_assets` and `rigkit_scenario`.
 - **Same code as the CLI:** the editing tools take the CLI's arguments (`{"character": "cat", "args": ["key", "wave", "armR", "--at", "30", "--rot", "-150"]}`) and run its code, so they write the same files the studio and CLI write.
 - **An open studio shows the edits as they land:** it watches the project's edit files and reloads, unless the view has unsaved changes. CLI edits show the same way.
 - **No paid calls:** the paid assistant calls (`rigkit ask`) aren't tools, since the connected agent is the assistant.
@@ -1137,6 +1137,23 @@ rigkit behavior pip import cat.modiri [--replace] [--map cat=pip]
 ```
 
 A behavior made for one character plays as the one it's given to; `--map` renames others. The new one is checked against what the character has, and the old one is saved as a version first. In the studio: **Share…** and **Use a file…** in the Behavior tab's toolbar, or drop the file anywhere.
+
+### Assets: characters, props, backdrops, pictures and sounds
+
+Everything a project can put on a stage is in one list, the studio's **Assets** tab (`rigkit assets`, the `rigkit_assets` tool). Each asset has a kind, tags, a note, and optionally a character it belongs to, which it's shared with. People and agents search the same list, so look there before making something new.
+
+```bash
+rigkit assets street --kind prop                   # words are looked for in names, tags and notes
+rigkit assets add night.png --kind backdrop --tags night,street
+rigkit assets tag lamp street light                # and untag; set <asset> --note "…" --label "…"
+rigkit assets prop lamp --from lamp.png --of pip   # a prop from a picture (without --from: a plain box)
+rigkit scenario hold intro lamp by pip --hand R --at 2 --to 6
+```
+
+- **A prop is a character underneath**, with the `rigkit/presets/prop` setup: one part, `body`, and two animations, `idle` and `shake`. Add parts, joints and animations as for any character. The project's views aren't asked of it. A rig in a folder called `props` counts as a prop too, and `rigkit assets set <char> --kind prop` says so for any other.
+- **From a picture:** an SVG of plain paths comes in as those paths, to edit and recolour. Any other picture (PNG, JPG, WebP, GIF, or an SVG with gradients or transforms) is drawn as one image; the shape and paint tools don't change what's inside it, and the optional Rive export leaves it out.
+- **In a hand:** a held prop follows the hand (or the forearm's end) in whichever view shows, from `--at` to `--to`; `--dx`, `--dy` and `--rot` place it there. Dragging it on the stage moves it in the hand.
+- **Sharing:** a `.golzar` carries the assets that belong to its character, and a `.hatami` the tags of what it uses. What's said about assets is kept in `scenarios/_library/assets.json`.
 
 ### Pictures and sounds every scenario can use
 

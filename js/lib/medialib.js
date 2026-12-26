@@ -66,6 +66,7 @@ function replace(cfgFile, file, data, from) {
     const to = put(cfgFile, f.slice(0, -path.extname(f).length) + path.extname(from).toLowerCase(), data);
     const used = point(cfgFile, refOf(f), refOf(to));
     trash(cfgFile, f); fs.rmSync(path.join(dirOf(cfgFile), f));
+    require('./assets').moved(cfgFile, `file:${f}`, `file:${to}`);
     return { file: to, used };
   }
   trash(cfgFile, f);
@@ -83,6 +84,7 @@ function remove(cfgFile, file) {
   const f = must(cfgFile, file), used = list(cfgFile).shared.find((x) => x.file === f).used;
   if (used.length) throw new Error(`${f} is used in ${used.join(', ')}: take it out there first`);
   trash(cfgFile, f); fs.rmSync(path.join(dirOf(cfgFile), f));
+  require('./assets').moved(cfgFile, `file:${f}`, null);
   record(cfgFile, null);
   return f;
 }

@@ -80,6 +80,7 @@ function rekey(cfgFile, cfg, ch, to) {
     for (const n of Object.values(doc.nodes || {})) for (const st of n.steps || []) if (st.actor === from) { st.actor = to; hit = true; }
     if (hit) { OPS.saveBehavior(e, doc); changed.push(`behavior ${e.name || e.id}`); }
   }
+  if (require('./assets').moved(cfgFile, `char:${from}`, `char:${to}`)) changed.push('its tags and what belongs to it');
   const PR = require('./project'), ps = PR.read(cfgFile);
   if (ps) {
     let hit = false;

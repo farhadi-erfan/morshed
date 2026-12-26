@@ -101,7 +101,8 @@ function coordinatorFor(root, name) {
   try { return (require('./state').get(root, 'coordinator', []) || []).filter((m) => m.character === name); } catch (e) { return []; }
 }
 
-function exportChar(cfg, ch, { history = true } = {}) {
+const isProp = (cfg, ch) => require('./assets').kindOfChar(path.join(cfg.root, 'rigkit.config.js'), ch) === 'prop';
+function exportChar(cfg, ch, { history = true, linked = true } = {}) {
   const dir = path.dirname(ch.rig), name = ch.name;
   const files = walk(dir).filter((f) => history || !/^source\//.test(f));
   const drop = [];
@@ -110,6 +111,7 @@ function exportChar(cfg, ch, { history = true } = {}) {
     golzar: FORMAT, name, setup: setupOf(ch.rig), rig: path.basename(ch.rig),
     views: Object.keys(JSON.parse(fs.readFileSync(ch.rig, 'utf8')).views || {}),
     kinds: kindsOf(ch.rig, (() => { try { return require('./config').setupFor(cfg, ch).viewKinds || {}; } catch (e) { return {}; } })()),
+    ...(isProp(cfg, ch) ? { prop: true, preset: ch.prop ? 'prop' : null } : {}),
     entry, dropped: drop, history, made: new Date().toISOString(),
     rigkit: (() => { try { return require(path.join(KIT, 'package.json')).version; } catch (e) { return null; } })(),
     files: files.length,
@@ -120,6 +122,8 @@ function exportChar(cfg, ch, { history = true } = {}) {
     const coord = coordinatorFor(cfg.root, name);
     if (coord.length) zipFiles.push({ name: 'history/coordinator.json', data: Buffer.from(JSON.stringify(coord, null, 2)) });
   }
+  // The assets that belong to it, and its own tags (assets.js).
+  if (linked) zipFiles.push(...require('./assets').packFor(path.join(cfg.root, 'rigkit.config.js'), cfg, name));
   return { file: `${name}.golzar`, data: pack(zipFiles, { kind: 'golzar', name }), manifest };
 }
 
@@ -192,10 +196,10 @@ function importPackage(cfgFile, buf, { name: want } = {}) {
   if (cfg.characters.some((c) => c.name === name)) throw new Error(`there's a character called ${name} already: import it with another name`);
   const here = P.setupOfProject(cfgFile);
   const hasDrawing = !!manifest.rig && files.some((f) => f.name === 'character/draw.py');
-  const fits = hasDrawing && (!here || here === 'mixed' || here === manifest.setup);
+  const fits = hasDrawing && (manifest.prop || !here || here === 'mixed' || here === manifest.setup);
   const setup = fits ? manifest.setup : (here === 'topdown' ? 'topdown' : 'side');
   const before = fs.readFileSync(cfgFile, 'utf8');
-  const added = NC.addToConfig(cfgFile, name, { topdown: setup === 'topdown', extra: fits ? manifest.entry : null });
+  const added = NC.addToConfig(cfgFile, name, { topdown: !manifest.prop && setup === 'topdown', preset: manifest.preset === 'prop' ? 'prop' : null, extra: fits ? manifest.entry : null });
   try {
     const w = added ? NC.where(cfgFile, name) : null;
     const dir = w ? w.dir : path.join(root, 'characters', name);
@@ -245,7 +249,7 @@ function importPackage(cfgFile, buf, { name: want } = {}) {
       notes.push(added ? P.rigNote(cfgFile, NC.where(cfgFile, name)) : '');
     }
     // Its views against the project's, by kind: what's left to draw, and what the project won't show.
-    if (hasDrawing && (manifest.views || []).length) {
+    if (hasDrawing && !manifest.prop && (manifest.views || []).length) {
       const VK = require('./viewkinds');
       const have = manifest.kinds || Object.fromEntries(manifest.views.map((v) => [v, VK.kindOf(v)]));
       const haveK = new Set(Object.values(have));
@@ -255,6 +259,7 @@ function importPackage(cfgFile, buf, { name: want } = {}) {
       if (lack.length) notes.push(`It has ${manifest.views.join(', ')}; this project also wants ${lack.map((v) => v.name).join(', ')}, left to draw (animations made for ${lack.length > 1 ? 'them play' : 'it plays'} on the nearest view it has until then).`);
       if (extra.length) notes.push(`Its ${extra.join(', ')} view${extra.length > 1 ? 's aren\'t' : ' isn\'t'} one of this project's views: kept, but the project's check won't ask for ${extra.length > 1 ? 'them' : 'it'}.`);
     }
+    if (added) notes.push(...require('./assets').unpackFor(cfgFile, name, files));
     if ((manifest.dropped || []).length) notes.push(`Not carried over from its config entry (code, not data): ${manifest.dropped.join(', ')}.`);
     if (!added) notes.push(`Add it to rigkit.config.js yourself, then rigkit project check.`);
     return { name, dir: path.relative(root, dir).split(path.sep).join('/'), setup: manifest.setup, fits, history: !!manifest.history, added, notes: notes.filter(Boolean), log: log.join('\n').trim() };

@@ -11,7 +11,8 @@
 //     actors: [{ id, character, x, y, width, scale, rot, opacity, z, flip,
 //                clips: [{ t, state }],                   // the state from t until the next clip
 //                keys: { x|y|scale|rot|opacity|z|flip: [[t, v, ease?], …] },   // flip steps (true/false)
-//                inputs: { name: [[t, v, ease?], …] } }],   // numbers ease, others switch
+//                inputs: { name: [[t, v, ease?], …] },      // numbers ease, others switch
+//                holds: [{ t, to?, by, part: [names], at: 'end'|'middle', dx?, dy?, rot? }] }],   // in another actor's hand: it follows that part
 //     overlays: [{ id, x, y, width, height, scale, rot, opacity, z, screen,     // effects: pictures, text, boxes
 //                  file | text, size, color, fill, line, lineWidth, radius,
 //                  keys: { any of those but id, file and screen: [[t, v, ease?], …] } }],
@@ -106,6 +107,7 @@
         out.actors.push(Object.assign({}, a, {
           id: n.id + '/' + a.id, x: X(a.x != null ? a.x : iW / 2), y: Y(a.y != null ? a.y : iH * 0.85), scale: (a.scale != null ? a.scale : 1) * s, z: (a.z || 0) + dz,
           clips: kept, keys: shift(a.keys, pos), inputs: shift(a.inputs), span: within(a.span),
+          ...(a.holds ? { holds: a.holds.map((h) => Object.assign({}, h, { by: n.id + '/' + h.by, t: h.t + sh }, h.to != null ? { to: h.to + sh } : {}, h.dx ? { dx: h.dx * s } : {}, h.dy ? { dy: h.dy * s } : {})) } : {}),
         }));
       }
       for (const o of inner.overlays || []) {
@@ -244,6 +246,10 @@
           try { A.puppet.set(name, val, { blendMs: 0 }); } catch (e) { /* not an input of this character */ }
         }
       }
+      // What's in someone's hand follows it (after everyone is placed; a thing held by a held thing last).
+      const held = this.actors.filter((A) => (A.spec.holds || []).length), done = new Set();
+      const follow = (A) => { if (done.has(A)) return; done.add(A); const h = A.spec.holds.filter((x) => x.t <= t + 1e-6 && (x.to == null || t < x.to)).pop(); if (!h) return; const B = this.actors.find((x) => x.spec.id === h.by); if (!B) return; if (held.includes(B)) follow(B); this.hold(A, B, h); };
+      held.forEach(follow);
       for (const O of this.overlays) this.placeOverlay(O, t);
       const ck = (this.spec.camera || {}).keys || {};
       const c = (n, d) => sample(ck[n], t, d);
@@ -254,6 +260,42 @@
       const cap = (this.spec.captions || []).find((x) => t >= x.t && t < x.t + (x.dur || 2));
       const text = cap ? cap.text : '';
       if (this.captionEl.textContent !== text) this.captionEl.textContent = text;
+    }
+
+    // A held actor: its own standing point goes to the holder's part, turned with it.
+    hold(A, B, h) {
+      if (!B.puppet || B.puppet.kind !== 'svg' || typeof DOMMatrix === 'undefined') return;
+      const svg = B.puppet.svg, parts = [].concat(h.part || []);
+      let el = null;
+      for (const name of parts) { // the view that shows
+        const g = svg.querySelector(`g.p-${name}`);
+        if (!g) continue;
+        let on = true;
+        for (let x = g; x && x !== svg && on; x = x.parentNode) if (+getComputedStyle(x).opacity === 0) on = false;
+        if (on) { el = g; break; }
+        if (!el) el = g;
+      }
+      if (!el) return;
+      const m = el.getCTM(), bb = el.getBBox(), at = (getComputedStyle(el).transformOrigin || '').split(' ').map(parseFloat);
+      if (!m) return;
+      const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2, px = Number.isFinite(at[0]) ? at[0] : cx, py = Number.isFinite(at[1]) ? at[1] : bb.y;
+      const gx = h.at === 'middle' ? cx : px + (cx - px) * 1.8, gy = h.at === 'middle' ? cy : py + (cy - py) * 1.8;
+      const M = this.matrixOf(B).multiply(new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]));
+      const p = M.transformPoint(new DOMPoint(gx, gy));
+      // Turned as the part is: a part hanging straight down holds it upright.
+      const turn = Math.atan2(-M.c, M.d) * 180 / Math.PI, flip = M.a * M.d - M.b * M.c < 0;
+      const a = A.spec, k = a.keys || {}, v = (n, d) => sample(k[n], this.time, a[n] != null ? a[n] : d);
+      const s = v('scale', 1), own = v('flip', false), w = a.width || 300, top = A.anchor === 'center' ? A.h / 2 : A.h;
+      const r = turn + (flip ? -1 : 1) * (v('rot', 0) + (h.rot || 0)), c = Math.cos(turn * Math.PI / 180), q = Math.sin(turn * Math.PI / 180);
+      const dx = (flip ? -1 : 1) * (h.dx || 0), dy = h.dy || 0;
+      A.box.style.transform = `translate(${p.x + dx * c - dy * q - w / 2}px, ${p.y + dx * q + dy * c - top}px) rotate(${r}deg) scale(${s * (flip !== !!own ? -1 : 1)}, ${s})`;
+      if (k.z == null) A.box.style.zIndex = Math.max(Math.round(a.z || 0), (parseInt(B.box.style.zIndex, 10) || 0) + 1);
+      A.held = true;
+    }
+    // An actor's box on the stage, as a matrix (its transform about its standing point).
+    matrixOf(A) {
+      const w = A.spec.width || 300, top = A.anchor === 'center' ? A.h / 2 : A.h;
+      return new DOMMatrix(`translate(${w / 2}px, ${top}px) ${A.box.style.transform} translate(${-w / 2}px, ${-top}px)`);
     }
 
     placeOverlay(O, t) {

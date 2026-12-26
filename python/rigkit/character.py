@@ -149,7 +149,7 @@ class Character:
     def _shapes(self, elements, R):
         out = []
         for e in elements:
-            for tag in re.findall(r'<path\b[^>]*/>', e):
+            for href, tag in re.findall(r'(?:<image\b[^>]*?\bhref="([^"]*)"[^>]*/>)?\s*(<path\b[^>]*/>)', e):
                 at = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
                 if not at.get('d'):
                     continue
@@ -162,7 +162,10 @@ class Character:
                 paint = {'fill': fill, 'stroke': stroke, 'width': width}
                 if at.get('opacity'):
                     paint['alpha'] = float(at['opacity'])
-                out.append({'kind': 'svg', 'paths': subs, 'paint': paint})
+                shape = {'kind': 'svg', 'paths': subs, 'paint': paint}
+                if href and at.get('data-picture'):
+                    shape['image'] = href  # drawn into the path's box (vec.picture)
+                out.append(shape)
         return out
 
     def _node(self, n, R):

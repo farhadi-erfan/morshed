@@ -22,6 +22,11 @@ const HELP = `rigkit - vector characters drawn in code, animated as SVG (Rive: a
                              scenarios: several characters on one stage on a timeline
                              (scenarios/<name>.json), like a video editor's sequences;
                              export a standalone page or a video. rigkit scenario --help
+  rigkit assets [words…] [--kind k] [--tag t] | show | add <file> | tag <asset> <tag>…
+                 | set <asset> --kind backdrop --of pip | prop <name> [--from <picture>] | rm
+                             everything the project can put on a stage (characters, props,
+                             backdrops, pictures, sounds), with tags; make a prop from a
+                             picture. rigkit assets --help
   rigkit label <kind> [where] <key or label> "<label>"   rename (the key stays); rigkit labels [character]
   rigkit rekey <kind> [where] <key or label> <new-key>   change a key on purpose (every use is rewritten)
   rigkit history [list] [--limit n] [--json] | undo [id] | back <id>
@@ -801,6 +806,9 @@ try {
   }
   else if (cmd === 'scenario' || cmd === 'scenarios') {
     require('../js/lib/scenario').cmd(cmd === 'scenarios' && !args[1] ? ['list', ...args.slice(1)] : args.slice(1)).catch((e) => { console.error('rigkit:', e.message); process.exit(1); });
+  }
+  else if (cmd === 'assets' || cmd === 'asset') {
+    try { require('../js/lib/assets').cmd(args.slice(1)); } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
   }
   else if (cmd === 'history') {
     try {
