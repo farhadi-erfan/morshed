@@ -433,16 +433,17 @@ async function askBehavior(cfg, entry, doc, message, { history = [], expect } = 
 // Scenarios: from a written script, a proposed scenario (applied to a copy, not saved).
 async function askScenario(cfg, cfgFile, name, message, { history = [], expect } = {}) {
   const SC = require('./scenario'), SA = require('./scenarioassist'), A = require('./assistant');
-  const s = SC.read(cfgFile, name);
+  const s = SC.read(cfgFile, name), have = require('./assets').list(cfgFile, cfg);
   const characters = cfg.characters.map((ch) => {
     let states = [], inputs = {};
     try { const st = require('./config').setupFor(cfg, ch); states = Object.keys(st.states); inputs = typeof st.inputs === 'function' ? st.inputs(ch.options || {}) : st.inputs || {}; } catch (e) { /* not drawn yet */ }
-    return { name: ch.name, states, inputs };
+    const it = have.find((x) => x.id === `char:${ch.name}`) || {};
+    return { name: ch.name, states, inputs, kind: it.kind, tags: it.tags, note: it.note, of: it.of };
   });
   const others = SC.list(cfgFile).map((x) => x.name).filter((n) => n !== name && !SC.loops(cfgFile, name, n));
   const set = chatFor(cfg, expect);
-  const answer = await A.ask(set, SA.prompt({ scenario: s, characters, others, media: require('./medialib').list(cfgFile).shared }, String(message || '').slice(0, 8000), history.slice(-8)), SA.schema(), 'rigkit_scenario');
-  const r = SA.normalize(answer, s, { apply: SC.apply, normalize: SC.normalize });
+  const answer = await A.ask(set, SA.prompt({ scenario: s, characters, others, media: have.filter((x) => x.file) }, String(message || '').slice(0, 8000), history.slice(-8)), SA.schema(), 'rigkit_scenario');
+  const r = SA.normalize(answer, s, { apply: SC.apply, normalize: SC.normalize, handOf: (c, side) => SC.handOf(cfgFile, c, side) });
   return { ...r, warnings: r.scenario ? SC.check(cfgFile, r.scenario) : [], by: set.label };
 }
 // "Anything" (the assistant's last area): a free-form task for the connected

@@ -82,6 +82,11 @@ function check(cfgFile, s) {
     try { states = Object.keys(require('./config').setupFor(cfg, ch).states); } catch (e) { /* not drawn */ }
     if (states) for (const c of a.clips) if (!states.includes(c.state)) out.push(`${a.id} at ${c.t}s: ${a.character} has no animation called ${c.state}`);
   }
+  for (const a of s.actors) for (const h of a.holds || []) {
+    const by = s.actors.find((x) => x.id === h.by), ch = by && cfg.characters.find((c) => c.name === by.character);
+    if (!by) { out.push(`${a.id}: ${h.by}, who holds it, isn't in the scenario`); continue; }
+    try { const names = require('./states').partsOf(require('./config').readRig(ch)); if (!h.part.some((p) => names.has ? names.has(p) : p in names || (names.includes && names.includes(p)))) out.push(`${a.id}: ${by.character} has no ${h.part.join(' or ')} to hold it with: choose the hand again`); } catch (e) { /* not drawn */ }
+  }
   for (const x of s.audio) if (x.file && !/^(https?:|data:)/.test(x.file) && !fs.existsSync(path.join(assetsOf(cfgFile, s.name), x.file))) out.push(`the sound ${missing(x.file)}`);
   for (const o of s.overlays) if (o.file && !/^(https?:|data:)/.test(o.file) && !fs.existsSync(path.join(assetsOf(cfgFile, s.name), o.file))) out.push(`${o.id}: the picture ${missing(o.file)}`);
   for (const o of s.overlays) if (ids.has(o.id)) out.push(`${o.id} names an actor and an effect`);
@@ -211,7 +216,7 @@ function apply(s, op) {
       const a = actorOf(s, op.id);
       for (const [k, v] of Object.entries(op.values || {})) {
         if (!['character', 'x', 'y', 'width', 'scale', 'rot', 'opacity', 'z', 'flip', 'blendMs', 'id'].includes(k)) throw new Error(`${k} isn't an actor setting`);
-        if (k === 'id') { if (!NAME.test(v) || taken(s, v)) throw new Error(`can't rename ${a.id} to ${v}`); a.id = v; continue; }
+        if (k === 'id') { if (!NAME.test(v) || taken(s, v)) throw new Error(`can't rename ${a.id} to ${v}`); for (const x of s.actors) for (const h of x.holds || []) if (h.by === a.id) h.by = v; a.id = v; continue; }
         // The characters this slot has had stay listed, so it can switch back.
         if (k === 'character' && v !== a.character) a.cast = [...new Set([...(a.cast || []), a.character, v])];
         a[k] = k === 'character' ? v : k === 'flip' ? v === true || v === 'true' : num(v, k);
@@ -228,7 +233,7 @@ function apply(s, op) {
       s.actors.splice(s.actors.indexOf(a) + 1, 0, b);
       return s;
     }
-    case 'actor-rm': { actorOf(s, op.id); s.actors = s.actors.filter((a) => a.id !== op.id); return s; }
+    case 'actor-rm': { actorOf(s, op.id); s.actors = s.actors.filter((a) => a.id !== op.id); for (const a of s.actors) if (a.holds) { a.holds = a.holds.filter((h) => h.by !== op.id); if (!a.holds.length) delete a.holds; } return s; }
     case 'actor-move': { const a = actorOf(s, op.id); const i = s.actors.indexOf(a); const j = Math.max(0, Math.min(s.actors.length - 1, i + (op.by || 0))); s.actors.splice(i, 1); s.actors.splice(j, 0, a); return s; }
     // Effects: a picture (file), text, or a box (fill, line, radius), centred on (x, y).
     case 'overlay-add': {
@@ -278,6 +283,33 @@ function apply(s, op) {
       return s;
     }
     case 'nest-rm': { nestOf(s, op.id); s.nests = s.nests.filter((n) => n.id !== op.id); return s; }
+    case 'hold': {
+      // A prop in someone's hand: {id, by, part, at?: "end"|"middle", t?, to?, dx?, dy?, rot?}. It follows
+      // that part from t until to (default: from the start, to the end); before and after it has its own place.
+      const a = actorOf(s, op.id), by = actorOf(s, op.by);
+      if (by === a) throw new Error(`${a.id} can\u2019t hold itself`);
+      for (let x = by, n = 0; x && n < 50; n++) { const h = (x.holds || [])[0]; if (!h) break; if (h.by === a.id) throw new Error(`${by.id} is held by ${a.id} already`); x = s.actors.find((y) => y.id === h.by); }
+      const parts = [].concat(op.part || []).map(String).filter((p) => /^[\w-]+$/.test(p));
+      if (!parts.length) throw new Error('which part holds it (a hand, a forearm)');
+      const from = t != null ? t : 0, to = op.to != null && op.to !== '' ? r3(num(op.to, 'to')) : null;
+      if (to != null && to <= from) throw new Error('it ends after it starts');
+      const h = { t: from, ...(to != null ? { to } : {}), by: by.id, part: parts, at: op.at === 'middle' ? 'middle' : 'end' };
+      for (const k of ['dx', 'dy', 'rot']) if (op[k] != null && op[k] !== '' && +op[k] !== 0) h[k] = r3(num(op[k], k));
+      a.holds = [...(a.holds || []).filter((x) => Math.abs(x.t - from) > 1e-6), h].sort((x, y) => x.t - y.t);
+      return s;
+    }
+    case 'hold-set': {
+      const a = actorOf(s, op.id), h = (a.holds || [])[op.i || 0];
+      if (!h) throw new Error(`${a.id} isn't held then`);
+      for (const [k, v] of Object.entries(op.values || {})) {
+        if (!['t', 'to', 'dx', 'dy', 'rot'].includes(k)) throw new Error(`${k} isn't a setting of a hold (t, to, dx, dy, rot)`);
+        if (v === '' || v == null) { if (k === 't') h.t = 0; else delete h[k]; } else h[k] = r3(num(v, k));
+      }
+      if (h.to != null && h.to <= h.t) throw new Error('it ends after it starts');
+      a.holds.sort((x, y) => x.t - y.t);
+      return s;
+    }
+    case 'hold-rm': { const a = actorOf(s, op.id); a.holds = op.i == null ? [] : (a.holds || []).filter((x, i) => i !== op.i); if (!a.holds.length) delete a.holds; return s; }
     case 'overlay-rm': { overlayOf(s, op.id); s.overlays = s.overlays.filter((o) => o.id !== op.id); return s; }
     case 'clip': {
       const a = actorOf(s, op.actor);
@@ -324,7 +356,7 @@ function apply(s, op) {
       // Everything at or after `t` moves by `by` seconds (making room, or closing a gap).
       const by = num(op.by, 'by'), mv = (x) => (x >= t ? r3(Math.max(0, x + by)) : x);
       const keys = (o) => { for (const k of Object.values(o)) for (const x of k) x[0] = mv(x[0]); };
-      for (const a of s.actors) { for (const c of a.clips) c.t = mv(c.t); keys(a.keys); keys(a.inputs); }
+      for (const a of s.actors) { for (const c of a.clips) c.t = mv(c.t); keys(a.keys); keys(a.inputs); for (const h of a.holds || []) { h.t = mv(h.t); if (h.to != null) h.to = mv(h.to); } }
       for (const o of s.overlays) keys(o.keys);
       keys(s.camera.keys);
       for (const k of ['markers', 'captions', 'audio', 'nests']) for (const x of s[k]) x.t = mv(x.t);
@@ -333,6 +365,22 @@ function apply(s, op) {
     }
     default: throw new Error(`no operation "${op.do}"`);
   }
+}
+
+// The part of a character that holds things on one side, in each of its views:
+// a hand part, else the forearm's end. -> {part: [names], at}
+function handOf(cfgFile, character, side = 'R') {
+  const ch = require('./config').load(cfgFile).characters.find((c) => c.name === character);
+  if (!ch) throw new Error(`there's no character ${character}`);
+  side = String(side || 'R').toUpperCase()[0];
+  const { byKey } = require('./cli').rolesOf(ch), get = (r) => (byKey[`${r}|${side}`] || []).map((x) => x.name);
+  const hand = get('hand'), views = new Set((byKey[`hand|${side}`] || []).map((x) => x.view));
+  if (hand.length) return { part: [...hand, ...(byKey[`forearm|${side}`] || []).filter((x) => !views.has(x.view)).map((x) => x.name)], at: 'middle' };
+  const fore = get('forearm');
+  if (fore.length) return { part: fore, at: 'end' };
+  const arm = get('arm');
+  if (arm.length) return { part: arm, at: 'end' };
+  throw new Error(`${character} has no ${side === 'L' ? 'left' : 'right'} hand or arm rigkit knows: name the part that holds it`);
 }
 
 // ---- replacing a slot's character --------------------------------------------
@@ -538,6 +586,10 @@ rigkit scenario effect <name> add <id> --picture file | --text "…" | --box   [
                  (a picture, text or box centred on x, y; --screen keeps it still above everything, for flashes and fades)
 rigkit scenario effect <name> set <id> [same settings] [--rename id] [--world]
 rigkit scenario effect <name> rm <id>
+rigkit scenario hold <name> <actor> by <actor> [--hand L|R | --part p] [--at t] [--to t] [--dx px] [--dy px] [--rot deg]
+                 (puts a prop in a character's hand: it follows the hand from --at until --to, default all along;
+                  dx, dy and rot place it in the hand. Before and after, it's at its own place.)
+rigkit scenario hold <name> <actor> rm
 rigkit scenario clip <name> <actor> <t> <state>          (the state from t until the next clip; state - removes it)
 rigkit scenario clip <name> <actor> --move <t> --to <t>
 rigkit scenario key <name> <actor|effect|camera> <prop> <t> <value> [--ease linear|in|out|inout|back|hold]
@@ -560,7 +612,7 @@ rigkit scenario frame <name> <t> --out frame.png`;
 async function cmd(argv, { config } = {}) {
   const C = require('./cli');
   const { pos, opt } = C.parseArgs(argv);
-  C.checkFlags(opt, new Set(['keep', 'keep-stand-in', 'config', 'json', 'title', 'width', 'height', 'fps', 'duration', 'background', 'backdrop', 'backdrop-box', 'id', 'x', 'y', 'state', 'scale', 'rot', 'opacity', 'z', 'flip', 'character', 'rename', 'move', 'to', 'ease', 'dur', 'at', 'gain', 'html', 'mp4', 'from', 'no-captions', 'out', 'help', 'picture', 'text', 'box', 'size', 'color', 'fill', 'line', 'line-width', 'radius', 'screen', 'world', 'hatami', 'no-characters']), 'rigkit scenario');
+  C.checkFlags(opt, new Set(['keep', 'hand', 'part', 'middle', 'dx', 'dy', 'keep-stand-in', 'config', 'json', 'title', 'width', 'height', 'fps', 'duration', 'background', 'backdrop', 'backdrop-box', 'id', 'x', 'y', 'state', 'scale', 'rot', 'opacity', 'z', 'flip', 'character', 'rename', 'move', 'to', 'ease', 'dur', 'at', 'gain', 'html', 'mp4', 'from', 'no-captions', 'out', 'help', 'picture', 'text', 'box', 'size', 'color', 'fill', 'line', 'line-width', 'radius', 'screen', 'world', 'hatami', 'no-characters']), 'rigkit scenario');
   const cfgFile = path.resolve(opt.config || config || 'rigkit.config.js');
   const [sub, name, ...rest] = pos;
   const say = (text, data) => (opt.json ? console.log(JSON.stringify(data !== undefined ? data : { ok: true, text }, null, 2)) : console.log(text));
@@ -640,6 +692,13 @@ async function cmd(argv, { config } = {}) {
       values.backdrop = path.basename(opt.backdrop);
     }
     return save(apply(s, { do: 'set', values }), `${name}: set ${Object.keys(values).join(', ') || 'nothing'}`);
+  }
+  if (sub === 'hold') {
+    const [who, what, by] = rest;
+    if (!who || !['by', 'rm'].includes(what)) throw new Error('rigkit scenario hold <name> <actor> by <actor> [--hand L|R], or <actor> rm');
+    if (what === 'rm') return save(apply(s, { do: 'hold-rm', id: who }), `${name}: ${who} isn't held any more`);
+    const b = actorOf(s, by), g = opt.part ? { part: String(opt.part).split(','), at: opt.middle ? 'middle' : 'end' } : handOf(cfgFile, b.character, opt.hand);
+    return save(apply(s, { do: 'hold', id: who, by, ...g, t: opt.at, to: opt.to, dx: opt.dx, dy: opt.dy, rot: opt.rot }), `${name}: ${by} holds ${who} (${g.part.join(', ')})`);
   }
   if (sub === 'actor') {
     const [what, who] = rest;
@@ -773,12 +832,16 @@ function exportHatami(cfgFile, name, { characters = true } = {}) {
   // The library's files these scenarios use.
   const shared = [...new Set(names.flatMap((n) => ML().refs(n === s.name ? s : read(cfgFile, n)).map((x) => ML().fileIn(x.ref)).filter(Boolean)))];
   for (const f of shared) if (fs.existsSync(path.join(ML().dirOf(cfgFile), f))) files.push({ name: `library/${f}`, data: fs.readFileSync(path.join(ML().dirOf(cfgFile), f)) });
+  // What's said about them (backdrop, tags), and which of the characters are props.
+  const A = require('./assets'), said = A.read(cfgFile), about = {};
+  for (const id of [...shared.map((f) => `file:${f}`), ...[...chars].map((c) => `char:${c}`)]) if (said[id]) { const { of, ...r } = said[id]; if (of && chars.has(of)) r.of = of; if (Object.keys(r).length) about[id] = r; }
+  if (Object.keys(about).length) files.push({ name: 'assets.json', data: Buffer.from(JSON.stringify(about, null, 2)) });
   const carried = [], standIns = [];
   const cfg = require('./config').load(cfgFile);
   for (const c of chars) {
     const ch = cfg.characters.find((x) => x.name === c);
     if (!ch) continue;
-    if (characters) { files.push({ name: `characters/${c}.golzar`, data: G.exportChar(cfg, ch, { history: false }).data }); carried.push(c); continue; }
+    if (characters) { files.push({ name: `characters/${c}.golzar`, data: G.exportChar(cfg, ch, { history: false, linked: false }).data }); carried.push(c); continue; }
     const states = [...(played[c] || [])];
     if (!states.length) continue;
     try { files.push({ name: `stand-ins/${c}.ezati`, data: require('./cli').ezatiPack(cfg, ch, states).data }); standIns.push(c); } catch (e) { /* its animations can't be read: the slot stays empty */ }
@@ -828,6 +891,15 @@ function importHatami(cfgFile, buf, { as } = {}) {
   // The library's: one of the same name but another picture here gets a new name.
   const lib = {};
   for (const f of pk.files.filter((e) => e.name.startsWith('library/'))) { const b = path.basename(f.name); try { lib[ML().refOf(b)] = ML().refOf(ML().put(cfgFile, b, f.data)); } catch (e) { out.notes.push(`${b} wasn't brought in: ${e.message}`); } }
+  const about = get('assets.json');
+  if (about) {
+    const A = require('./assets'), said = A.read(cfgFile), names = new Set(cfg.characters.map((c) => c.name));
+    for (const [id, r] of Object.entries(JSON.parse(about.toString('utf8')))) {
+      const to = id.startsWith('file:') ? (lib[ML().refOf(id.slice(5))] ? `file:${ML().fileIn(lib[ML().refOf(id.slice(5))])}` : null) : names.has(id.slice(5)) ? null : id;
+      if (to && !said[to]) said[to] = r; // this project's own words stay
+    }
+    A.write(cfgFile, said);
+  }
   for (const n of m.scenarios) {
     const x = JSON.parse(get(`scenarios/${n}.json`).toString('utf8'));
     x.name = ren[n];
@@ -877,4 +949,4 @@ function spareStandIn(cfgFile, name) {
   return { name, edited: Object.keys(shapes).length > 0 || (!!s.standInDrawing && s.standInDrawing !== drawingOf(cfg, name)) };
 }
 
-module.exports = { spareStandIn, HATAMI_FORMAT, exportHatami, importHatami, nestedOf, loops, carryTo, FORMAT, NAME, PROPS, CAMERA, OVERLAY, EASES, dirOf, fileOf, assetsOf, blank, list, read, write, normalize, check, apply, html, mp4, frame, cmd, USAGE };
+module.exports = { handOf, spareStandIn, HATAMI_FORMAT, exportHatami, importHatami, nestedOf, loops, carryTo, FORMAT, NAME, PROPS, CAMERA, OVERLAY, EASES, dirOf, fileOf, assetsOf, blank, list, read, write, normalize, check, apply, html, mp4, frame, cmd, USAGE };

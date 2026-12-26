@@ -131,7 +131,8 @@ function warnings(cfgFile, next) {
   if (next.views && next.views.drawn && drawn(next) !== drawn(was)) {
     const names = viewsOfSettings(next).map((v) => v.name);
     const cfg = require('./config').load(cfgFile);
-    const lack = cfg.characters.filter((c) => fs.existsSync(c.rig)).map((c) => { const have = Object.keys(rigOf(c).views || {}); const miss = names.filter((n) => !have.includes(n)); return miss.length ? `${c.name} (no ${miss.join(', ')})` : null; }).filter(Boolean);
+    const A = require('./assets'), said = A.read(cfgFile);
+    const lack = cfg.characters.filter((c) => fs.existsSync(c.rig) && A.kindOfChar(cfgFile, c, said) !== 'prop').map((c) => { const have = Object.keys(rigOf(c).views || {}); const miss = names.filter((n) => !have.includes(n)); return miss.length ? `${c.name} (no ${miss.join(', ')})` : null; }).filter(Boolean);
     out.push(`The project's views become ${names.join(', ')}. New characters are drawn in these.${lack.length ? ` Drawn already, without some of them: ${lack.join('; ')}. They keep their drawings; their animations play on the nearest view they have until those are drawn.` : ''}`);
   }
   const req = (p) => JSON.stringify(((p.views || {}).required) || []);
@@ -206,16 +207,20 @@ const merged = (a = {}, b = {}) => ({
 function check(cfgFile, p = read(cfgFile)) {
   const cfg = require('./config').load(cfgFile);
   p = p || {};
+  const A = require('./assets'), said = A.read(cfgFile);
   return cfg.characters.map((ch) => {
+    // A prop is seen one way: the project's views aren't asked of it.
+    const prop = A.kindOfChar(cfgFile, ch, said) === 'prop';
+    const wants = prop ? () => ({ required: [], optional: [], map: {}, fallbacks: {} }) : merged;
     if (!fs.existsSync(ch.rig)) {
       // Not drawn for this project yet, or made by the project's own step: a
       // state with a note, and every required direction missing.
       const w = { ch, dir: path.dirname(ch.rig), rig: ch.rig, drawn: path.join(path.dirname(ch.rig), `${ch.name}.rig.json`), py: path.join(path.dirname(ch.rig), 'draw.py') };
-      const req = merged(p.views, ((p.characters || {})[ch.name] || {}).views).required;
+      const req = wants(p.views, ((p.characters || {})[ch.name] || {}).views).required;
       return { character: ch.name, setup: null, state: fs.existsSync(w.py) ? 'needs-rig' : 'not-drawn', note: rigNote(cfgFile, w), views: [], directions: req.map((d) => ({ direction: d, need: 'required', ok: false })), missing: req, unverified: [] };
     }
     try {
-    const spec = merged(p.views, ((p.characters || {})[ch.name] || {}).views);
+    const spec = wants(p.views, ((p.characters || {})[ch.name] || {}).views);
     const { views, shown } = shownOf(cfg, ch);
     // A direction's view by name, else the character's view of that kind (a
     // profile view called "walkSide" answers "right").
@@ -391,6 +396,7 @@ function removeCharacter(cfgFile, name) {
     moved = path.join(trash, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
     fs.renameSync(dir, moved);
   }
+  require('./assets').moved(cfgFile, `char:${name}`, null);
   // Its project settings go too.
   const p = read(cfgFile);
   if (p && p.characters && p.characters[name]) { delete p.characters[name]; write(cfgFile, p); }

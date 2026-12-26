@@ -742,11 +742,13 @@ async function studio(req, res, p, configFile, root) {
     const withNested = (x) => ({ ...x, nested: SC.nestedOf(configFile, x) });
     if (p === '/studio/scenarios') {
       // The scenarios, and what they can use: each character's animations and inputs, and its built art.
+      const have = require('./assets').list(configFile, cfg);
       const chars = cfg.characters.map((ch) => {
         let states = [], inputs = {};
         try { const st = require('./config').setupFor(cfg, ch); states = Object.keys(st.states); const d = typeof st.inputs === 'function' ? st.inputs(ch.options || {}) : st.inputs || {}; inputs = Object.fromEntries(Object.entries(d).filter(([, x]) => x && !x.views).map(([k, x]) => [k, { type: x.type || (typeof x.default === 'boolean' ? 'boolean' : 'number'), default: x.default, min: x.min, max: x.max }])); } catch (e) { /* not drawn yet */ }
         const art = path.join(cfg.out, ch.name + '.rigkit.js');
-        return { name: ch.name, states, inputs, art: fs.existsSync(art) ? '/' + rel(art) + '?v=' + Math.round(fs.statSync(art).mtimeMs) : null };
+        const it = have.find((x) => x.id === `char:${ch.name}`) || {};
+        return { name: ch.name, label: it.label || ch.name, kind: it.kind || 'character', tags: it.tags || [], of: it.of || null, states, inputs, art: fs.existsSync(art) ? '/' + rel(art) + '?v=' + Math.round(fs.statSync(art).mtimeMs) : null };
       });
       return json({ scenarios: SC.list(configFile), characters: chars, eases: SC.EASES });
     }
@@ -775,7 +777,9 @@ async function studio(req, res, p, configFile, root) {
         return json({ scenario: withNested(n), warnings: SC.check(configFile, n), carried, spare: !keep && was !== character ? SC.spareStandIn(configFile, was) : null });
       }
       if (a.remove) { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'scenario', 'rm', a.name, '--config', configFile]); return json({ ok: true }); }
-      const s = a.scenario ? SC.normalize(a.scenario, a.name) : SC.apply(SC.read(configFile, a.name), a.op || {});
+      const s0 = a.scenario ? null : SC.read(configFile, a.name);
+      if (a.op && a.op.do === 'hold' && !a.op.part) { const by = s0.actors.find((x) => x.id === a.op.by); if (by) Object.assign(a.op, SC.handOf(configFile, by.character, a.op.hand)); }
+      const s = a.scenario ? SC.normalize(a.scenario, a.name) : SC.apply(s0, a.op || {});
       s.name = a.name;
       const n = SC.write(configFile, s);
       return json({ scenario: withNested(n), warnings: SC.check(configFile, n) });
@@ -887,12 +891,37 @@ async function studio(req, res, p, configFile, root) {
     if (!char) throw new Error('no such character');
     return json(OPS.previewsOf(char).map((x) => ({ name: x.name, url: '/' + rel(x.file), at: x.at })));
   }
+  // The project's assets (assets.js): GET the list; POST {set, ...} {prop, name, from} {rm}, or raw bytes (?add=<file> | ?prop=<name>&file=).
+  if (p === '/studio/assets') {
+    const A = require('./assets'), L = require('./medialib'), q = new URL(req.url, 'http://x').searchParams;
+    if (req.method !== 'POST') {
+      const items = A.list(configFile, cfg), at = '/' + rel(L.dirOf(configFile)) + '/';
+      return json({ items: items.map((x) => ({ ...x, thumb: x.file ? (x.kind === 'sound' ? null : `${at}${encodeURIComponent(x.file)}?s=${x.size}`) : x.drawn ? `/studio/asset-picture?key=${encodeURIComponent(x.key)}&v=${Math.round(fs.statSync(cfg.characters.find((c) => c.name === x.key).rig).mtimeMs)}` : null, sound: x.kind === 'sound' ? at + encodeURIComponent(x.file) : null })), own: L.list(configFile).own, kinds: A.PLURAL, at: '/' + rel(path.dirname(L.dirOf(configFile))) + '/' });
+    }
+    const raw = await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
+    const made = (r) => { try { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'build', '--only', r.name, '--config', configFile], { cwd: path.dirname(configFile), stdio: 'pipe' }); } catch (e) { r.notes = [...(r.notes || []), `It isn't built yet: ${String(e.stderr || e.message).slice(-300)}`]; } return json(r); };
+    if (q.get('add')) return json(A.set(configFile, `file:${L.put(configFile, q.get('add'), raw)}`, { kind: q.get('kind') || undefined }));
+    if (q.get('prop')) return made(A.makeProp(configFile, { name: q.get('prop'), file: q.get('file'), data: raw }));
+    const a = JSON.parse(raw.toString('utf8') || '{}');
+    if (a.set) return json(A.set(configFile, a.set, a));
+    if (a.prop) return made(A.makeProp(configFile, { name: a.prop, from: a.from || null }));
+    if (a.rm) { const x = A.find(configFile, a.rm); if (!x.file) throw new Error('take a character or a prop out in the Project tab'); return json({ removed: L.remove(configFile, x.file) }); }
+    throw new Error('set, prop, add or rm');
+  }
+  // A character or prop standing still, as a picture for lists.
+  if (p === '/studio/asset-picture') {
+    const ch = cfg.characters.find((c) => c.name === new URL(req.url, 'http://x').searchParams.get('key'));
+    if (!ch) throw new Error('no such character');
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' });
+    return res.end(require('./assets').stillOf(cfg, ch));
+  }
   if (p === '/studio/characters') {
+    const said = require('./assets').read(configFile);
     return json(cfg.characters.map((ch) => {
       const dir = path.dirname(ch.rig);
       // rive: the project opted in to the Rive export (a fallback; the SVG art is the output).
       let label = ch.name; try { label = require('./naming').list({ cfg, cfgFile: configFile }, 'character').find((x) => x.key === ch.name).label; } catch (e) { /* the key */ }
-      return { name: ch.name, label, dir: rel(dir), rig: rel(ch.rig), built: fs.existsSync(ch.rig), parts: fs.existsSync(path.join(dir, 'parts', 'layout.json')), draw: fs.existsSync(path.join(dir, 'draw.py')), rive: ch.rive != null ? !!ch.rive : !!cfg.rive };
+      return { name: ch.name, label, kind: require('./assets').kindOfChar(configFile, ch, said), dir: rel(dir), rig: rel(ch.rig), built: fs.existsSync(ch.rig), parts: fs.existsSync(path.join(dir, 'parts', 'layout.json')), draw: fs.existsSync(path.join(dir, 'draw.py')), rive: ch.rive != null ? !!ch.rive : !!cfg.rive };
     }));
   }
   const readBody = () => new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c).toString('utf8'))); });
