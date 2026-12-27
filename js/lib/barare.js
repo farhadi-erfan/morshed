@@ -26,7 +26,7 @@ const zlib = require('zlib');
 const FORMAT = 1;
 const MAGIC = Buffer.from('SQLite format 3\0');
 // The pieces of a project that are its content (not its builds, packages or caches).
-const SKIP = /(^|\/)(\.git|node_modules|rigkit-build|rigkit-verify|rigkit-render|\.rigkit|exports|\.DS_Store)(\/|$)/;
+const SKIP = /(^|\/)(\.git|node_modules|rigkit-build|rigkit-verify|rigkit-render|\.rigkit|exports|__pycache__|\.DS_Store)(\/|$)/;
 const TEXT = /\.(json|py|svg|js|mjs|cjs|md|txt|css|html|csv|yml|yaml|gitignore)$/i;
 
 function sqlite() {

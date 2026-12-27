@@ -9,8 +9,11 @@ const path = require('path');
 
 const CODE = ['src', 'app', 'lib', 'public', 'pages', 'index.html', 'vite.config.js', 'vite.config.ts', 'next.config.js', 'tsconfig.json', 'manifest.json'];
 
+// Without a package.json (a game with rigkit as a submodule, say): folders that only hold code.
+const BARE = ['src', 'app', 'game', 'vendor'];
+
 function isCodeProject(folder) {
-  let pkg; try { pkg = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')); } catch (e) { return false; }
+  let pkg; try { pkg = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')); } catch (e) { return BARE.some((d) => { try { return fs.statSync(path.join(folder, d)).isDirectory(); } catch (x) { return false; } }); }
   return pkg.name !== 'rigkit' && CODE.some((f) => fs.existsSync(path.join(folder, f)));
 }
 
@@ -26,6 +29,7 @@ function required(folder, start = 'rigkit.config.js') {
       const abs = path.resolve(folder, path.dirname(rel), m[2]);
       const hit = [abs, `${abs}.js`, `${abs}.cjs`, `${abs}.json`, path.join(abs, 'index.js')].find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
       const inside = hit && path.relative(folder, hit).split(path.sep).join('/');
+      if (hit && require('./workcopy').rigkitRoot(hit)) continue; // rigkit's own code, wherever it's installed
       if (inside && !inside.startsWith('..') && !/(^|\/)node_modules\//.test(inside)) todo.push(inside);
     }
   }

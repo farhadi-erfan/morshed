@@ -39,5 +39,21 @@ assert.match(rk('check'), /every output matches/);
 assert.strictEqual(fs.readFileSync(at('src/main.js'), 'utf8'), 'console.log(1)\n');
 const q = B.open(at('art.barare')); assert.ok(!q.list().some((e) => e.path.startsWith('src/')), 'the app\u2019s code never gets in later either'); q.close();
 
+// A game with no package.json and rigkit as a submodule is an app too: its code,
+// media, rigkit itself and Python's caches stay out.
+const g = at('a-game'); fs.mkdirSync(path.join(g, 'vendor'), { recursive: true }); fs.mkdirSync(path.join(g, 'game')); fs.mkdirSync(path.join(g, 'characters', '__pycache__'), { recursive: true });
+fs.symlinkSync(ROOT, path.join(g, 'vendor', 'rigkit'), 'dir');
+fs.writeFileSync(path.join(g, 'game', 'song.mp3'), 'x'); fs.writeFileSync(path.join(g, 'characters', '__pycache__', 'a.pyc'), 'x'); fs.writeFileSync(path.join(g, 'characters', 'poses.cjs'), 'module.exports = {};\n');
+fs.writeFileSync(path.join(g, 'rigkit.config.js'), "const b = require('./vendor/rigkit/js/presets/biped'); require('./characters/poses.cjs');\nmodule.exports = { ...b, characters: [] };\n");
+execFileSync(process.execPath, [BIN, 'migrate', '.', '--out', 'game.barare'], { cwd: g, stdio: 'pipe' });
+// Its drawing code finds rigkit with pathlib: neutral in the file, this rigkit in the copy.
+const W = require(path.join(ROOT, 'js/lib/workcopy')), py = "p = str(Path(__file__).resolve().parents[2] / 'vendor/rigkit/python')\nq = Path(__file__).resolve().parents[1] / 'views'\n", there = path.join(g, 'characters', 'x');
+fs.mkdirSync(there);
+const kept = W.neutral('characters/x/draw.py', py, there);
+assert.strictEqual(kept, py.replace('vendor/rigkit/python', 'rigkit:python'));
+assert.strictEqual(W.pointed('characters/x/draw.py', kept), py.replace('vendor/rigkit/python', path.join(W.KIT, 'python').split(path.sep).join('/')));
+assert.strictEqual(W.neutral('characters/x/draw.py', W.pointed('characters/x/draw.py', kept), there), kept);
+const gp = B.open(path.join(g, 'game.barare')); assert.deepStrictEqual(gp.list().map((e) => e.path).sort(), ['characters/poses.cjs', 'rigkit.config.js']); gp.close();
+
 fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 console.log('codeproject: ok');
