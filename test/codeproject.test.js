@@ -39,6 +39,11 @@ assert.match(rk('check'), /every output matches/);
 assert.strictEqual(fs.readFileSync(at('src/main.js'), 'utf8'), 'console.log(1)\n');
 const q = B.open(at('art.barare')); assert.ok(!q.list().some((e) => e.path.startsWith('src/')), 'the app\u2019s code never gets in later either'); q.close();
 
+// Drawing code with its own way of finding rigkit (from the project's folder, say) still draws.
+const wpy = at('.rigkit/work/characters/pip/draw.py');
+fs.writeFileSync(wpy, fs.readFileSync(wpy, 'utf8').replace(/^sys\.path\.insert.*$/m, "sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'node_modules', 'rigkit', 'python'))".replace('HERE', 'os.path.abspath(__file__)')));
+rk('parts', 'pip', 'redraw');
+
 // A game with no package.json and rigkit as a submodule is an app too: its code,
 // media, rigkit itself and Python's caches stay out.
 const g = at('a-game'); fs.mkdirSync(path.join(g, 'vendor'), { recursive: true }); fs.mkdirSync(path.join(g, 'game')); fs.mkdirSync(path.join(g, 'characters', '__pycache__'), { recursive: true });
