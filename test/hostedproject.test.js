@@ -44,9 +44,10 @@ function read(branch) {
   fs.writeFileSync(f, execFileSync('git', ['show', `${branch}:${FILE}`], { cwd: bare, maxBuffer: 1 << 28 }));
   return JSON.parse(RK(tmp, 'barare', f, 'cat', PARTS)).pivots;
 }
+// (Run from a folder with a project file of its own: the clone's is the one opened.)
 async function editor(draft, { debounce = 600000, follow = 0 } = {}) {
   const port = 20000 + Math.floor(Math.random() * 5000);
-  const p = spawn(process.execPath, [BIN, 'editor', '--repo', bare, '--branch', 'main', '--draft-branch', draft, '--workdir', path.join(tmp, 'wc-' + draft.replace(/\W/g, '-')), '--port', String(port)], { env: { ...process.env, GITHUB_TOKEN: '', RIGKIT_GITHUB_TOKEN: '', RIGKIT_SYNC_DEBOUNCE_MS: String(debounce), RIGKIT_FOLLOW_MS: String(follow) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, [BIN, 'editor', '--repo', bare, '--branch', 'main', '--draft-branch', draft, '--workdir', path.join(tmp, 'wc-' + draft.replace(/\W/g, '-')), '--port', String(port)], { env: { ...process.env, GITHUB_TOKEN: '', RIGKIT_GITHUB_TOKEN: '', RIGKIT_SYNC_DEBOUNCE_MS: String(debounce), RIGKIT_FOLLOW_MS: String(follow) }, cwd: seed, stdio: ['ignore', 'pipe', 'pipe'] });
   const e = { p, out: '', url: `http://127.0.0.1:${port}`, dir: path.join(tmp, 'wc-' + draft.replace(/\W/g, '-')) };
   p.stdout.on('data', (d) => (e.out += d)); p.stderr.on('data', (d) => (e.out += d));
   e.exit = new Promise((ok) => p.on('exit', ok));

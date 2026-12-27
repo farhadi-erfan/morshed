@@ -703,7 +703,8 @@ if (cmd && !['migrate', 'barare', 'init', 'skill', 'help', '--help', '-h', 'home
   if (named) args.splice(args.indexOf('--project'), 2);
   const at = ['editor', 'mcp'].includes(cmd) ? positional()[0] : null;
   let file = null;
-  try { file = require('../js/lib/workcopy').find(path.resolve(at || '.'), named); } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
+  const cloned = cmd === 'editor' && (args.includes('--repo') || process.env.RIGKIT_REPO); // its project is in the clone, opened below
+  if (!cloned) try { file = require('../js/lib/workcopy').find(path.resolve(at || '.'), named); } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
   if (file) {
     const { work } = openProjectFile(file);
     if (at) args[args.indexOf(at)] = work; else if (['editor', 'mcp'].includes(cmd)) args.splice(1, 0, work);
