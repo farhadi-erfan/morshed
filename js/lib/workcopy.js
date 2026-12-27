@@ -48,9 +48,9 @@ function rigkitRoot(abs) {
 // base: the folder the file sits in on disk (relative paths are resolved from it).
 function neutral(rel, text, base) {
   if (!POINTED.test(rel)) return text;
-  const swap = (q, p) => {
+  const swap = (q, p, from = base) => {
     if (p.startsWith('rigkit:')) return null;
-    const abs = path.isAbsolute(p) ? p : path.resolve(base, p);
+    const abs = path.isAbsolute(p) ? p : path.resolve(from, p);
     const root = rigkitRoot(abs);
     if (!root) return null;
     // The part that exists, resolved (a link to rigkit), plus what's left of the path as written.
@@ -60,15 +60,19 @@ function neutral(rel, text, base) {
     return `${q}rigkit:${sub}${q}`;
   };
   if (/\.c?js$/.test(rel)) return text.replace(/require\((['"])([^'"]+)\1\)/g, (m, q, p) => ((p.startsWith('.') || path.isAbsolute(p)) && swap(q, p) ? `require(${swap(q, p)})` : m));
-  return text.replace(/(os\.path\.join\(os\.path\.dirname\(os\.path\.abspath\(__file__\)\),\s*)(['"])([^'"]+)\2/g, (m, head, q, p) => { const s = swap(q, p); return s ? head + s : m; });
+  return text.replace(/(os\.path\.join\(os\.path\.dirname\(os\.path\.abspath\(__file__\)\),\s*)(['"])([^'"]+)\2/g, (m, head, q, p) => { const s = swap(q, p); return s ? head + s : m; })
+    .replace(PATHLIB, (m, head, up, q, p) => { const s = swap(q, p, path.resolve(base, '../'.repeat(+up))); return s ? head + s : m; });
 }
+// Drawing code that finds rigkit with pathlib: Path(__file__).resolve().parents[2] / '...' (an absolute path after the / wins).
+const PATHLIB = /(Path\(__file__\)\.resolve\(\)\.parents\[(\d+)\]\s*\/\s*)(['"])([^'"]+)\3/g;
 // ...and pointed at the running rigkit, for the working copy.
 function pointed(rel, text) {
   if (!POINTED.test(rel)) return text;
   const at = (q, sub) => `${q}${path.join(KIT, ...sub.split('/').filter(Boolean)).split(path.sep).join('/')}${q}`;
-  // Only where neutral() put them: inside require(...) in scripts, after the drawing code's path join in Python.
+  // Only where neutral() put them: inside require(...) in scripts, after the drawing code's path join (or pathlib's /) in Python.
   if (/\.c?js$/.test(rel)) return text.replace(/require\((['"])rigkit:([^'"]*)\1\)/g, (m, q, sub) => `require(${at(q, sub)})`);
-  return text.replace(/(os\.path\.join\(os\.path\.dirname\(os\.path\.abspath\(__file__\)\),\s*)(['"])rigkit:([^'"]*)\2/g, (m, head, q, sub) => head + at(q, sub));
+  return text.replace(/(os\.path\.join\(os\.path\.dirname\(os\.path\.abspath\(__file__\)\),\s*)(['"])rigkit:([^'"]*)\2/g, (m, head, q, sub) => head + at(q, sub))
+    .replace(PATHLIB, (m, head, up, q, p) => (p.startsWith('rigkit:') ? head + at(q, p.slice(7)) : m));
 }
 const isText = (rel) => /\.(js|cjs|py)$/.test(rel);
 const toStore = (rel, buf, base) => (POINTED.test(rel) && isText(rel) ? Buffer.from(neutral(rel, buf.toString('utf8'), base), 'utf8') : buf);

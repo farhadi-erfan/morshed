@@ -650,6 +650,8 @@ function skill() {
 function openProjectFile(file, { hosted = false } = {}) {
   process.env.RIGKIT_PROJECT_FILE = file;
   if (hosted) process.env.RIGKIT_STATE_APART = '1';
+  // Drawing code run from here finds this rigkit however it looks for it (its own search may start from the project's folder).
+  process.env.PYTHONPATH = [path.join(KIT, 'python'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
   const WC = require('../js/lib/workcopy'), work = WC.workOf(file);
   const tell = (r) => { for (const c of r.clashes) console.error(`rigkit: ${c.message} Your version is kept as ${path.relative(process.cwd(), path.join(work, c.path))}.mine.`); };
   try { tell(WC.sync(file, { by: cmd })); } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
