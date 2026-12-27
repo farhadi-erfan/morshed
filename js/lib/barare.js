@@ -27,6 +27,7 @@ const FORMAT = 1;
 const MAGIC = Buffer.from('SQLite format 3\0');
 // The pieces of a project that are its content (not its builds, packages or caches).
 const SKIP = /(^|\/)(\.git|node_modules|rigkit-build|rigkit-verify|rigkit-render|\.rigkit|exports|__pycache__|\.DS_Store)(\/|$)/;
+const VERSION = require('../../package.json').version;
 const TEXT = /\.(json|py|svg|js|mjs|cjs|md|txt|css|html|csv|yml|yaml|gitignore)$/i;
 
 function sqlite() {
@@ -166,6 +167,7 @@ class Project {
       this.db.prepare('INSERT INTO entries(path, kind, rev, hash, size, updated, by) VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET kind = excluded.kind, rev = excluded.rev, hash = excluded.hash, size = excluded.size, updated = excluded.updated, by = excluded.by')
         .run(p, kindOf(p), rev, hash, buf.length, at, by);
       this.db.prepare('INSERT INTO changes(at, by, path, rev, hash) VALUES(?, ?, ?, ?, ?)').run(at, by, p, rev, hash);
+      if (this.meta('rigkit') !== VERSION) this.meta('rigkit', VERSION); // which rigkit saved it last (opening alone changes nothing)
       return { path: p, rev, changed: true, ...(merged ? { merged: true } : {}) };
     });
   }
@@ -301,7 +303,7 @@ function open(file, { create = false, name } = {}) {
     const fmt = p.meta('format');
     if (fmt == null) { p.meta('format', FORMAT); p.meta('created', Date.now()); p.meta('name', name || path.basename(f).replace(/\.barare$/i, '')); }
     else if (fmt > FORMAT) { throw new Error(`${file} was saved by a newer rigkit (project format ${fmt}; this rigkit reads up to ${FORMAT}): update rigkit to open it`); }
-    p.meta('rigkit', require('../../package.json').version);
+    if (p.meta('rigkit') == null) p.meta('rigkit', VERSION);
   });
   OPEN.set(f, p);
   return p;

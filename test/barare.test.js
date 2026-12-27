@@ -114,5 +114,15 @@ const w = (rel, data) => { const f = path.join(src, rel); fs.mkdirSync(path.dirn
   pb.close();
 
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log('barare: ok');
+  // Opening a file another rigkit version saved leaves it byte for byte as it is (git sees no change); a save notes the version.
+{
+  const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rigkit-ver-')), f = path.join(d, 'v.barare');
+  let v = B.open(f, { create: true }); v.put('a.json', '{"a":1}'); v.meta('rigkit', '0.0.1'); v.close();
+  const was = fs.readFileSync(f);
+  v = B.open(f); v.list(); v.close();
+  assert.ok(fs.readFileSync(f).equals(was), 'opening changed the file');
+  v = B.open(f); v.put('a.json', '{"a":2}'); assert.strictEqual(v.meta('rigkit'), require('../package.json').version); v.close();
+  fs.rmSync(d, { recursive: true, force: true });
+}
+console.log('barare: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

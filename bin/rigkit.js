@@ -901,7 +901,7 @@ try {
     else if (cmd === 'render') V.render(o, pos).then((r) => console.log(`${r.files.length} frame${r.files.length === 1 ? '' : 's'} in ${path.relative(process.cwd(), r.out) || '.'}`)).catch((e) => { console.error('rigkit:', e.message); process.exit(1); });
     else V.verify(o, pos, { log: o.json ? () => {} : console.log }).then((r) => {
       if (o.json) console.log(JSON.stringify(r, null, 2));
-      else { for (const n of r.notes) console.log(`note  ${n}`); console.log(`\nrigkit verify: ${r.pass ? 'pass' : 'FAIL'} (report: ${path.relative(process.cwd(), o.out ? path.resolve(o.out) : path.join(require('../js/lib/config').load(o.config).root, 'rigkit-verify')) || '.'}/report.json, index.html, sheets/)`); }
+      else { for (const n of r.notes) console.log(`note  ${n}`); console.log(`\nrigkit verify: ${r.pass ? 'pass' : 'FAIL'} (report: ${path.relative(process.cwd(), r.out) || '.'}/report.json, index.html, sheets/)`); }
       if (!r.pass) process.exitCode = 1;
     }).catch((e) => { console.error('rigkit:', e.message); process.exit(1); });
   }
