@@ -109,11 +109,12 @@ function clone({ repo, base = 'main', draft, workdir, log = console.log }) {
     git(dir, ['fetch', '--quiet', 'origin', `+refs/heads/${draft}:refs/remotes/origin/${draft}`]);
     git(dir, ['checkout', '--quiet', '-B', draft, `origin/${draft}`]);
   } else git(dir, ['checkout', '--quiet', '-B', draft, `origin/${base}`]);
+  gitForProjectFiles(dir);
   const caught = catchUp(dir, base, log);
   // Output and per-machine state never go into a commit, .gitignore or not.
   const ex = path.join(dir, '.git', 'info', 'exclude');
   const have = fs.existsSync(ex) ? fs.readFileSync(ex, 'utf8') : '';
-  const want = ['rigkit-verify/', 'rigkit-render/', '.rigkit/', 'node_modules/', '.env', '.env.*'].filter((l) => !have.split('\n').includes(l));
+  const want = ['rigkit-verify/', 'rigkit-render/', '.rigkit/', 'node_modules/', '.env', '.env.*', '*.barare-wal', '*.barare-shm'].filter((l) => !have.split('\n').includes(l));
   if (want.length) { fs.mkdirSync(path.dirname(ex), { recursive: true }); fs.appendFileSync(ex, `${have && !have.endsWith('\n') ? '\n' : ''}# rigkit studio\n${want.join('\n')}\n`); }
   // The project's packages, when it has a lockfile. Dev dependencies too,
   // whatever NODE_ENV or npm's config say: projects keep rigkit (whose presets
@@ -123,6 +124,17 @@ function clone({ repo, base = 'main', draft, workdir, log = console.log }) {
   ensureRigkit(dir, log);
   drawParts(dir, log, { redraw: caught.files });
   return { dir, base, draft, repo };
+}
+
+// A project kept as one file merges document by document (gitview.js), in this
+// clone only: its attributes go in .git/info, never into a commit.
+function gitForProjectFiles(dir) {
+  const run = `"${process.execPath}" "${path.join(KIT, 'bin', 'rigkit.js')}" git`;
+  git(dir, ['config', 'merge.barare.name', 'rigkit project file merge']);
+  git(dir, ['config', 'merge.barare.driver', `${run} merge %O %A %B %P`]);
+  const f = path.join(dir, '.git', 'info', 'attributes'), line = '*.barare merge=barare -text';
+  const had = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+  if (!had.split('\n').includes(line)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, `${had && !had.endsWith('\n') ? had + '\n' : had}${line}\n`); }
 }
 
 function npmCi(dir, log) {
@@ -258,7 +270,11 @@ function isLink(p) { try { return fs.lstatSync(p).isSymbolicLink(); } catch (e) 
 
 // The sync loop: mark() after a write; commits and pushes after `debounceMs`
 // of quiet (at most `maxWaitMs` after the first unsynced write).
-function syncer({ dir, base, draft, repo, debounceMs = 15000, maxWaitMs = 60000, followMs = +(process.env.RIGKIT_FOLLOW_MS || 60000), log = console.log }) {
+// project: for a project kept as one file, {settle(), release(),
+// reload()} (bin/rigkit.js): settle saves the working copy into the file and
+// closes it, so git reads a whole file; release only closes it; reload lays
+// out what git brought in.
+function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, maxWaitMs = 60000, followMs = +(process.env.RIGKIT_FOLLOW_MS || 60000), log = console.log }) {
   if (draft === base) throw new Error('the draft branch can\'t be the base branch');
   const gr = ghRepo(repo);
   const st = { repo: redact(repo), base, draft, state: 'clean', lastSync: null, error: null, pr: null, commit: null, pending: false };
@@ -283,15 +299,18 @@ function syncer({ dir, base, draft, repo, debounceMs = 15000, maxWaitMs = 60000,
         git(dir, ['fetch', '--quiet', 'origin', `+refs/heads/${draft}:refs/remotes/origin/${draft}`]);
         const behind = git(dir, ['rev-list', '--count', `HEAD..origin/${draft}`]).stdout.trim();
         if (behind !== '0') {
+          if (project) project.release(); // git replaces the file; what's saved is committed already
           const r = git(dir, [...ident(), 'rebase', '--quiet', `origin/${draft}`], { allowFail: true });
           if (r.status !== 0) {
             git(dir, ['rebase', '--abort'], { allowFail: true });
+            if (project) project.reload();
             const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-');
             const rescue = st.rescue ? st.rescue.branch : `${draft}-rescue-${stamp}`; // later saves join the same rescue branch
             await gitAsync(dir, ['push', '--quiet', 'origin', `HEAD:refs/heads/${rescue}`]);
             st.rescue = { branch: rescue, at: new Date().toISOString() };
             throw new Error(`${draft} changed on GitHub in a way that conflicts with the studio's edits: they were pushed to ${rescue} instead (nothing was overwritten). Merge them by hand, then restart the studio.`);
           }
+          if (project) project.reload();
         }
       }
       const head = git(dir, ['rev-parse', 'HEAD']).stdout.trim();
@@ -330,6 +349,7 @@ function syncer({ dir, base, draft, repo, debounceMs = 15000, maxWaitMs = 60000,
       clearTimeout(timer); timer = null; first = 0;
       st.state = 'syncing'; st.error = null;
       try {
+        if (project) project.settle();
         git(dir, ['add', '-A']);
         const changed = git(dir, ['diff', '--cached', '--name-only']).stdout.trim().split('\n').filter(Boolean);
         if (changed.length) {
@@ -380,11 +400,12 @@ function syncer({ dir, base, draft, repo, debounceMs = 15000, maxWaitMs = 60000,
   function follow() {
     if (running || timer || exiting || st.state === 'error') return { how: 'busy', files: [] };
     let r;
+    if (project) project.settle();
     try { r = catchUp(dir, base, log); } catch (e) { log(`rigkit: following ${base} failed: ${redact(e.message)}`); return { how: 'failed', files: [] }; }
     st.follow = { how: r.how, at: new Date().toISOString() };
     if (r.how === 'fast-forward' || r.how === 'merged') {
       if (r.files.includes('package-lock.json')) npmCi(dir, log);
-      drawParts(dir, log, { redraw: r.files });
+      if (project) project.reload(); else drawParts(dir, log, { redraw: r.files });
       st.commit = git(dir, ['rev-parse', 'HEAD']).stdout.trim();
       schedule(); // the draft branch on GitHub moves up too
     }

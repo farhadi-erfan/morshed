@@ -753,6 +753,7 @@ GITHUB_TOKEN=... rigkit editor --repo https://github.com/you/project.git --branc
   [--draft-branch rigkit-studio/main] [--workdir /tmp/studio] --base /admin-rigkit
 ```
 
+- **A project kept as one file** works the same way: saves go into the project file on the draft branch, other people's changes merge into it document by document, and a real clash goes to a rescue branch. The studio's own notes (chat, agent status) stay out of it here, so only real edits make commits.
 - **On start** it clones the base branch into temporary storage. If the draft branch exists, it carries on from it.
 - **The project's packages:**
   - With a lockfile, it runs `npm ci --include=dev`. Dev dependencies are always installed, even with `NODE_ENV=production` (which hosts like Render set), because projects keep `rigkit` in `devDependencies` and `rigkit.config.js` requires its presets.
