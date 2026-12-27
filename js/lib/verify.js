@@ -41,7 +41,7 @@ function plan(cfg, names, opt) {
 async function render(opt, names, { log = console.log } = {}) {
   const cfg = load(opt.config);
   const jobs = plan(cfg, names, opt);
-  const out = opt.out ? path.resolve(opt.out) : path.join(cfg.root, 'rigkit-render');
+  const out = opt.out ? path.resolve(opt.out) : path.join(besideOf(cfg.root), 'rigkit-render');
   const size = +opt.size || 240;
   // Input overrides (--input facing=2): checked for every character first.
   const inputs = Object.fromEntries(jobs.map((j) => [j.ch.name, R.inputsFor(cfg, j.ch, opt.input || opt.inputs)]));
@@ -84,8 +84,9 @@ async function verify(opt, names, { log = console.log } = {}) {
   const cfg = load(opt.config);
   const jobs = plan(cfg, names, opt);
   // Defaults live in the project (beside rigkit.config.js); given paths are the caller's.
-  const out = opt.out ? path.resolve(opt.out) : path.join(cfg.root, 'rigkit-verify');
-  const baseDir = opt.baseline ? path.resolve(opt.baseline) : path.join(cfg.root, 'rigkit-baseline');
+  const out = opt.out ? path.resolve(opt.out) : path.join(besideOf(cfg.root), 'rigkit-verify');
+  const inProject = path.join(cfg.root, 'rigkit-baseline');
+  const baseDir = opt.baseline ? path.resolve(opt.baseline) : fs.existsSync(inProject) ? inProject : path.join(besideOf(cfg.root), 'rigkit-baseline');
   const size = +opt.size || 240;
   const modes = [];
   if (opt['save-baseline']) modes.push('save');
@@ -185,7 +186,7 @@ async function verify(opt, names, { log = console.log } = {}) {
       report.characters.push(cr);
     }
   } finally { await s.close(); }
-  if (modes.includes('save')) report.notes.push(`baseline saved to ${path.relative(cfg.root, baseDir)}: commit it, then rigkit verify compares builds against it`);
+  if (modes.includes('save')) report.notes.push(`baseline saved to ${path.relative(besideOf(cfg.root), baseDir)}: commit it, then rigkit verify compares builds against it`);
   else {
     // A run that compared nothing doesn't pass (no baseline, no --rive): it would look green having checked nothing.
     report.compared = report.characters.reduce((n, c) => n + c.states.reduce((m, st) => m + (st.compared || 0), 0), 0);
@@ -193,6 +194,7 @@ async function verify(opt, names, { log = console.log } = {}) {
   }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   fs.writeFileSync(path.join(out, 'index.html'), html(report));
+  Object.defineProperty(report, 'out', { value: out }); // where it was written (not part of the report)
   return report;
 }
 
@@ -203,6 +205,13 @@ function html(r) {
 <p>${esc(r.generated)} · ${esc(r.renderer ? r.renderer.label : '')} · ${r.modes.map((m) => `${m}: tolerance ${r.settings[m].tolerance}, threshold ${r.settings[m].threshold}%`).join(' · ') || 'baseline saved'}</p>
 ${r.notes.map((n) => `<p>${esc(n)}</p>`).join('')}
 ${r.characters.map((c) => c.states.map((s) => `<h2>${esc(c.name)} · ${esc(s.state)} <span class="${s.pass ? 'ok' : 'f'}">${s.pass ? 'ok' : 'mismatch'}</span></h2><img src="${esc(s.sheet)}" alt="${esc(c.name)} ${esc(s.state)}">`).join('')).join('')}`;
+}
+
+// Where a project's baseline and reports go: its folder, or, for a project kept
+// as one file (root is its working copy, .rigkit/work), the folder that file is in.
+function besideOf(root) {
+  const up = path.dirname(root);
+  return path.basename(root) === 'work' && path.basename(up) === '.rigkit' ? path.dirname(up) : root;
 }
 
 module.exports = { render, verify, plan, DEFAULTS };

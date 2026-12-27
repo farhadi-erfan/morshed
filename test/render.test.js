@@ -56,6 +56,18 @@ const rkStatus = (...a) => { try { rk(...a); return 0; } catch (e) { return e.st
   assert.strictEqual(nw.characters[0].states.find((x) => x.state === 'walk').missingBaseline, 'all');
   assert.strictEqual(rkStatus('verify', 'cat', '--states', 'idle,walk', '--every', '80', '--size', '140', '--allow-missing'), 0);
 
+  // 2b. A project kept as one file: the baseline and the report are beside it, never inside it.
+  const one = path.join(tmp, 'one'), from = path.join(tmp, 'one-folder');
+  fs.mkdirSync(one); fs.mkdirSync(path.join(from, 'characters'), { recursive: true });
+  fs.cpSync(path.join(tmp, 'examples/cat'), path.join(from, 'characters/cat'), { recursive: true, filter: (f) => !f.endsWith('behavior.json') });
+  fs.writeFileSync(path.join(from, 'rigkit.config.js'), `module.exports = { ...require(${JSON.stringify(path.join(tmp, 'js/presets/biped'))}), characters: [{ rig: 'characters/cat/cat.rig.json' }], out: 'rigkit-build' };\n`);
+  const rkIn = (d, ...a) => execFileSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...a], { cwd: d, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  rkIn(from, 'migrate', '.', '--out', path.join(one, 'one.barare'));
+  rkIn(one, 'build'); rkIn(one, 'verify', ...opts, '--save-baseline');
+  assert.ok(fs.existsSync(path.join(one, 'rigkit-baseline/cat/wave/f0080.png')));
+  assert.match(rkIn(one, 'verify', ...opts), /pass \(report: rigkit-verify\/report\.json/);
+  assert.ok(!/baseline/.test(rkIn(one, 'barare', 'one.barare', 'ls')));
+
   // 3. MCP: a frame as an image, and verify with the failing sheet attached.
   const M = require(path.join(tmp, 'js/lib/mcp'));
   const core = M.core({ root: tmp, config: path.join(tmp, 'rigkit.config.js') });
