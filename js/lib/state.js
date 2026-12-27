@@ -45,7 +45,10 @@ let depth = 0; // inside a transaction (tx)
 // The state's file: .rigkit/state.db in the project, or, for a project kept as
 // one file (opened through its working copy, .rigkit/work), that file itself
 // (its tables are named work_*, apart from the project's own).
+// A hosted studio keeps it apart (RIGKIT_STATE_APART, bin/rigkit.js): git commits
+// and replaces its project file, and working state would make a commit by itself.
 function projectFileOf(root) {
+  if (process.env.RIGKIT_STATE_APART) return null;
   if (path.basename(root) !== 'work' || path.basename(path.dirname(root)) !== '.rigkit') return null;
   const d = path.dirname(path.dirname(root));
   try { const l = fs.readdirSync(d).filter((x) => /\.barare$/i.test(x)); return l.length === 1 ? path.join(d, l[0]) : null; } catch (e) { return null; }

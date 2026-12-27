@@ -646,6 +646,55 @@ function skill() {
   console.log(`installed the rigkit skill in ${path.relative(process.cwd(), dest) || '.'}`);
 }
 
+// Lays out a project file's working copy and keeps the two in step while this runs.
+function openProjectFile(file, { hosted = false } = {}) {
+  process.env.RIGKIT_PROJECT_FILE = file;
+  if (hosted) process.env.RIGKIT_STATE_APART = '1';
+  const WC = require('../js/lib/workcopy'), work = WC.workOf(file);
+  const tell = (r) => { for (const c of r.clashes) console.error(`rigkit: ${c.message} Your version is kept as ${path.relative(process.cwd(), path.join(work, c.path))}.mine.`); };
+  try { tell(WC.sync(file, { by: cmd })); } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
+  // Saving: the working copy's changes go into the file, and what changed in
+  // the file elsewhere comes out (told to the studio's pages, follow.js).
+  const F = require('../js/lib/follow'), B = require('../js/lib/barare');
+  let busy = false, logAt = 0;
+  try { logAt = F.end(B.open(file)); } catch (e) { /* read when first saved */ }
+  const save = () => {
+    if (busy) return; busy = true;
+    try {
+      const p = B.open(file), who = F.after(p, logAt).by;
+      const r = WC.sync(file, { by: cmd === 'editor' ? 'studio' : cmd === 'mcp' ? 'agent' : 'cli' });
+      tell(r);
+      logAt = F.end(p);
+      const out = [...r.written, ...r.deleted];
+      if (out.length) F.bus.emit('laid-out', { files: out.map((rel) => path.join(work, ...rel.split('/'))), by: who });
+    } catch (e) { console.error('rigkit: saving into', path.basename(file), 'failed:', e.message); } finally { busy = false; }
+  };
+  process.on('exit', save);
+  // A hosted studio saves to its branch on these first (gitsync.js).
+  if (!hosted) for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
+  // The studio and an agent's server keep running: each change written here
+  // is saved a moment after the last write, and the file's change log is
+  // watched, so a change saved elsewhere (a command, an agent, another
+  // studio, an undo) is laid out here within half a second.
+  if (['editor', 'mcp'].includes(cmd)) {
+    let soon = null;
+    try {
+      fs.watch(work, { recursive: true }, (ev, name) => {
+        if (!name || /(^|[\\/])(\.rigkit|rigkit-build|node_modules)([\\/]|$)|\.mine$|\.tmp$/.test(String(name))) return;
+        clearTimeout(soon); soon = setTimeout(save, 250);
+      }).unref();
+    } catch (e) { /* no file watching here: the slower save below still catches the copy's changes */ }
+    setInterval(() => { try { if (F.end(B.open(file)) > logAt) save(); } catch (e) { /* the file is busy: next time */ } }, 400).unref();
+    setInterval(save, 15000).unref(); // the copy's changes, should a write slip past the watcher
+  }
+  return {
+    file, work, save,
+    settle() { save(); B.open(file).close(); },
+    release() { B.open(file).close(); },
+    reload() { logAt = -1; save(); },
+  };
+}
+
 // A project kept as one file (.barare): commands work on its working copy
 // (.rigkit/work, workcopy.js), laid out before and saved back after. --project
 // names the file when a folder has several.
@@ -654,47 +703,12 @@ if (cmd && !['migrate', 'barare', 'init', 'skill', 'help', '--help', '-h', 'home
   if (named) args.splice(args.indexOf('--project'), 2);
   const at = ['editor', 'mcp'].includes(cmd) ? positional()[0] : null;
   let file = null;
-  try { file = require('../js/lib/workcopy').find(path.resolve(at || '.'), named); } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
+  const cloned = cmd === 'editor' && (args.includes('--repo') || process.env.RIGKIT_REPO); // its project is in the clone, opened below
+  if (!cloned) try { file = require('../js/lib/workcopy').find(path.resolve(at || '.'), named); } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
   if (file) {
-    process.env.RIGKIT_PROJECT_FILE = file;
-    const WC = require('../js/lib/workcopy'), work = WC.workOf(file);
-    const tell = (r) => { for (const c of r.clashes) console.error(`rigkit: ${c.message} Your version is kept as ${path.relative(process.cwd(), path.join(work, c.path))}.mine.`); };
-    try { tell(WC.sync(file, { by: cmd })); } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
+    const { work } = openProjectFile(file);
     if (at) args[args.indexOf(at)] = work; else if (['editor', 'mcp'].includes(cmd)) args.splice(1, 0, work);
     else if (!args.includes('--config')) args.push('--config', path.join(work, 'rigkit.config.js'));
-    // Saving: the working copy's changes go into the file, and what changed in
-    // the file elsewhere comes out (told to the studio's pages, follow.js).
-    const F = require('../js/lib/follow'), B = require('../js/lib/barare');
-    let busy = false, logAt = 0;
-    try { logAt = F.end(B.open(file)); } catch (e) { /* read when first saved */ }
-    const save = () => {
-      if (busy) return; busy = true;
-      try {
-        const p = B.open(file), who = F.after(p, logAt).by;
-        const r = WC.sync(file, { by: cmd === 'editor' ? 'studio' : cmd === 'mcp' ? 'agent' : 'cli' });
-        tell(r);
-        logAt = F.end(p);
-        const out = [...r.written, ...r.deleted];
-        if (out.length) F.bus.emit('laid-out', { files: out.map((rel) => path.join(work, ...rel.split('/'))), by: who });
-      } catch (e) { console.error('rigkit: saving into', path.basename(file), 'failed:', e.message); } finally { busy = false; }
-    };
-    process.on('exit', save);
-    for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
-    // The studio and an agent's server keep running: each change written here
-    // is saved a moment after the last write, and the file's change log is
-    // watched, so a change saved elsewhere (a command, an agent, another
-    // studio, an undo) is laid out here within half a second.
-    if (['editor', 'mcp'].includes(cmd)) {
-      let soon = null;
-      try {
-        fs.watch(work, { recursive: true }, (ev, name) => {
-          if (!name || /(^|[\\/])(\.rigkit|rigkit-build|node_modules)([\\/]|$)|\.mine$|\.tmp$/.test(String(name))) return;
-          clearTimeout(soon); soon = setTimeout(save, 250);
-        }).unref();
-      } catch (e) { /* no file watching here: the slower save below still catches the copy's changes */ }
-      setInterval(() => { try { if (F.end(B.open(file)) > logAt) save(); } catch (e) { /* the file is busy: next time */ } }, 400).unref();
-      setInterval(save, 15000).unref(); // the copy's changes, should a write slip past the watcher
-    }
   }
 }
 
@@ -965,7 +979,10 @@ try {
       const GS = require('../js/lib/gitsync');
       const wc = GS.clone({ repo, base: opt('--branch', process.env.RIGKIT_BRANCH || 'main'), draft: opt('--draft-branch'), workdir: opt('--workdir', process.env.RIGKIT_WORKDIR) });
       root = positional()[0] ? path.resolve(wc.dir, positional()[0]) : wc.dir;
-      git = GS.syncer({ ...wc, debounceMs: +(process.env.RIGKIT_SYNC_DEBOUNCE_MS || 15000) });
+      const file = require('../js/lib/workcopy').find(root); // a project kept as one file: work on its copy
+      const project = file ? openProjectFile(file, { hosted: true }) : null;
+      if (project) root = project.work;
+      git = GS.syncer({ ...wc, project, debounceMs: +(process.env.RIGKIT_SYNC_DEBOUNCE_MS || 15000) });
       git.hook();
       console.log(`rigkit: saving to ${wc.draft} (never ${wc.base}); a pull request opens on the first push`);
     }
