@@ -3965,12 +3965,23 @@ let OWN = 0;
 function liveUpdates() {
   if (!window.EventSource) return;
   let es = null, closer = null, missed = 0;
+  const waiting = {}; // the message of a kind not shown yet
   let q = Promise.resolve(); // one message at a time: a reload and following the agent mustn't overlap
   const open = () => {
     clearTimeout(closer); closer = null;
     if (es) return;
     es = new EventSource(U('/studio/events') + (missed ? `?since=${missed}` : ''));
-    es.onmessage = (ev) => { q = q.then(() => onLive(ev)).catch(() => {}); };
+    es.onmessage = (ev) => {
+      // Edits can come faster than the page draws them: changed files that are still
+      // waiting join into one reload, and of the places to go only the last is gone to.
+      let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      const kind = m.agent || m.built ? '' : m.change ? (m.change.type === 'show' ? 'show' : '') : m.files ? 'files' : '';
+      const w = kind && waiting[kind];
+      if (w && kind === 'show') { w.change = m.change; return; }
+      if (w) { w.files = [...new Set([...w.files, ...m.files])]; w.by = [...new Set([...(w.by || []), ...(m.by || [])])]; return; }
+      if (kind) waiting[kind] = m;
+      q = q.then(() => { if (kind) waiting[kind] = null; return onLive(m); }).catch(() => {});
+    };
     if (missed) { missed = 0; q = q.then(catchUp).catch(() => {}); }
   };
   const close = () => { if (es) { es.close(); es = null; missed = Date.now(); } };
@@ -4004,8 +4015,7 @@ function onBuilt({ built, failed }) {
   }
   for (const f of failed || []) toast(`${charLabel(f.name)} couldn't be built after that change, so Scenarios still shows it as it was: ${f.error}`, true);
 }
-async function onLive(ev) {
-    let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+async function onLive(msg) {
     if (msg.agent) return agentLive(msg.agent);
     if (msg.built) return onBuilt(msg);
     if (msg.change) return onChange(msg.change);

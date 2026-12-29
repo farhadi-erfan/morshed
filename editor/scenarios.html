@@ -966,15 +966,64 @@ addEventListener('keydown', (e) => {
 // Outside edits (the agent, the command line): follow them unless they're ours.
 if (window.EventSource) {
   const es = new EventSource(U('/studio/events'));
-  es.onmessage = async (ev) => {
+  es.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     const files = m.files || [];
     const mine = files.some((f) => /(^|\/)scenarios\/[^/]+\.json$/.test(f)) || (m.change && m.change.type === 'scenario');
     if (!mine || Date.now() - OWN < 2500) return;
-    const list = files.map((f) => (f.match(/scenarios\/([^/]+)\.json$/) || [])[1]).filter(Boolean);
-    if (!NAME || !list.length || list.some((n) => !LIST.some((x) => x.name === n))) return loadList(NAME);
-    if (list.includes(NAME)) { const j = await api('/studio/scenario?name=' + encodeURIComponent(NAME)); S = j.scenario; WARN = j.warnings; await show(); }
+    // The log's own note of the change comes with its name; its file says the rest.
+    const list = files.length ? files.map((f) => (f.match(/scenarios\/([^/]+)\.json$/) || [])[1]).filter(Boolean) : [m.change.scenario || m.change.name].filter(Boolean);
+    outside(!NAME || !list.length || list.some((n) => !LIST.some((x) => x.name === n)), list.includes(NAME));
   };
+}
+// One redraw at a time, however fast the edits come: those that arrive meanwhile
+// share the next one, after a pause as long as the last took (a big crowd is slow to draw).
+let OUT = null, TOUCHED = 0;
+for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, (ev) => { if (ev.isTrusted) TOUCHED = Date.now(); }, { capture: true, passive: true });
+async function outside(all, mine) {
+  if (!all && !mine) return;
+  if (OUT) { OUT.again = true; OUT.all = OUT.all || all; return; }
+  OUT = { again: true, all };
+  while (OUT.again) {
+    const whole = OUT.all, from = performance.now();
+    OUT.again = false; OUT.all = false;
+    try {
+      if (whole) await loadList(NAME);
+      else {
+        const j = await api('/studio/scenario?name=' + encodeURIComponent(NAME)), was = S;
+        if (j.scenario.name !== NAME) continue;
+        S = j.scenario; WARN = j.warnings;
+        const at = was && !(MON && MON.playing && MON.playing()) && Date.now() - TOUCHED > 8000 && followOn() ? changedAt(was, S) : null;
+        if (at) { SEL = at.sel; if (at.t != null) T = Math.min(at.t, S.duration); }
+        await show();
+        if (at) { seek(T); reveal(); }
+      }
+    } catch (e) { say(e.message); }
+    await new Promise((ok) => setTimeout(ok, Math.min(3000, Math.max(120, performance.now() - from))));
+  }
+  OUT = null;
+}
+const followOn = () => { try { return localStorage.getItem('rigkit-follow') !== 'off'; } catch (e) { return true; } };
+// What an outside edit changed last, and when it plays: {sel, t}, or null.
+function changedAt(a, b) {
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const newIn = (x = [], y = []) => y.filter((k) => !x.some((o) => same(o, k)));
+  let found = null;
+  for (const [list, kind] of [['crowds', 'crowd'], ['overlays', 'overlay'], ['actors', 'actor']]) for (const x of b[list] || []) {
+    const o = (a[list] || []).find((y) => y.id === x.id);
+    if (o && same(o, x)) continue;
+    const times = [];
+    for (const g of ['keys', 'inputs']) for (const [p, l] of Object.entries(x[g] || {})) if (Array.isArray(l)) times.push(...newIn(o && o[g] && Array.isArray(o[g][p]) ? o[g][p] : [], l).map((k) => k[0]));
+    times.push(...newIn(o && o.clips, x.clips).map((c) => c.t));
+    found = { sel: kind === 'actor' ? { kind, actor: x.id } : { kind, id: x.id }, t: times.length ? Math.max(...times) : x.span ? x.span[0] : null };
+  }
+  return found;
+}
+// The selected row, scrolled into view, with the playhead.
+function reveal() {
+  const tl = $('tl'), row = tl.querySelector('.selrow'), x = 130 + T * PX;
+  if (row) { const r = row.getBoundingClientRect(), b = tl.getBoundingClientRect(); if (r.top < b.top + 30 || r.bottom > b.bottom) tl.scrollTop += r.top - b.top - b.height / 2; }
+  if (x < tl.scrollLeft + 140 || x > tl.scrollLeft + tl.clientWidth - 40) tl.scrollLeft = Math.max(0, x - tl.clientWidth / 2);
 }
 // Characters were built again: their new art on the stage, keeping your place, selection, undo and playing.
 window.recast = async (names) => {
@@ -984,7 +1033,7 @@ window.recast = async (names) => {
   if (S && names.some((n) => JSON.stringify([S.actors, S.crowds, S.nested]).includes(`"character":"${n}"`))) await mount();
 };
 // The studio calls this when the tab comes back (characters may have been rebuilt).
-window.refresh = () => loadList(NAME);
+window.refresh = () => (OUT ? (OUT.again = OUT.all = true) : loadList(NAME));
 // Another scenario, by name (the studio follows an edit to it).
 window.openScenario = (name) => (name === NAME && S ? null : loadList(name));
 // ?name= opens that scenario.
