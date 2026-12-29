@@ -976,6 +976,13 @@ if (window.EventSource) {
     if (list.includes(NAME)) { const j = await api('/studio/scenario?name=' + encodeURIComponent(NAME)); S = j.scenario; WARN = j.warnings; await show(); }
   };
 }
+// Characters were built again: their new art on the stage, keeping your place, selection, undo and playing.
+window.recast = async (names) => {
+  const j = await api('/studio/scenarios');
+  CHARS = Object.fromEntries(j.characters.map((c) => [c.name, c]));
+  chars();
+  if (S && names.some((n) => JSON.stringify([S.actors, S.crowds, S.nested]).includes(`"character":"${n}"`))) await mount();
+};
 // The studio calls this when the tab comes back (characters may have been rebuilt).
 window.refresh = () => loadList(NAME);
 // Another scenario, by name (the studio follows an edit to it).

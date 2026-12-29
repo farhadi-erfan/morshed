@@ -153,10 +153,45 @@ function liveEvents(root, config, onChange, agentRoot = root) {
       });
     }
   };
+  // Whatever changed a character (a save in any tab, a command, an agent, another
+  // program) is built, so what plays the built character (Scenarios, Assets, the
+  // app) has it too; then every page is told: {built: [names], failed?}.
+  const due = new Set();
+  let soon = null, building = false, known = [];
+  try { known = require('./config').load(config).characters; } catch (e) { /* not yet */ }
+  const buildSoon = () => { clearTimeout(soon); soon = setTimeout(buildDue, 700); soon.unref(); };
+  const rebuild = (files) => {
+    try { known = require('./config').load(config).characters; } catch (e) { /* that change broke it: the build says how */ }
+    for (const f of files) {
+      if (path.basename(f) === 'behavior.json') continue; // read as it is; its own build is the Build tab's
+      const c = known.find((x) => f.startsWith(path.dirname(x.rig) + path.sep));
+      if (c && fs.existsSync(c.rig)) due.add(c.name);
+    }
+    if (due.size) buildSoon();
+  };
+  const buildDue = () => {
+    if (!due.size) return;
+    // One at a time, not while its drawing is being redone, and not between an agent's steps.
+    if (building || L.status(agentRoot).working || [...due].some((n) => drawing.has(n)) || [...JOBS.values()].some((j) => !j.done)) return buildSoon();
+    let names = [...due]; due.clear();
+    const cfgNow = () => require('./config').load(config);
+    let built = [];
+    try { const off = new Set(require('./stamp').check(cfgNow()).filter((r) => r.problem).map((r) => r.character || r.name)); built = names.filter((n) => !off.has(n)); names = names.filter((n) => off.has(n)); } catch (e) { /* build them all */ }
+    const tell = (m) => { for (const res of clients) res.write(`data: ${JSON.stringify(m)}\n\n`); };
+    if (!names.length) return tell({ built }); // the studio's own Build was first
+    building = true;
+    const next = (i, failed) => {
+      if (i === names.length) { building = false; tell({ built: [...built, ...names.filter((n) => !failed.some((x) => x.name === n))], ...(failed.length ? { failed } : {}) }); if (due.size) buildSoon(); return; }
+      require('child_process').execFile(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'build', '--config', config, '--only', names[i]], { cwd: path.dirname(config), env: { ...process.env, RIGKIT_INSIDE: '1' }, maxBuffer: 1 << 26 },
+        (e, so, se) => next(i + 1, e ? [...failed, { name: names[i], error: String(se || e.message).trim().split('\n').pop().slice(0, 300) }] : failed));
+    };
+    next(0, []);
+  };
   // Files to tell the pages about: {files, by?} (by: who saved them elsewhere).
   const tellFiles = (changed, by) => {
     if (onChange) onChange(changed);
     redrawChanged(changed);
+    rebuild(changed);
     const msg = `data: ${JSON.stringify({ files: changed.map((f) => path.relative(root, f).split(path.sep).join('/')), ...(by && by.length ? { by } : {}) })}\n\n`;
     for (const res of clients) res.write(msg);
   };
@@ -203,7 +238,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
     // Back on screen: the last place edited while it wasn't listening.
     const away = +new URL(req.url, 'http://x').searchParams.get('since') || 0;
     if (away) { const c = PLACE.last(agentRoot, away); if (c) res.write(`data: ${JSON.stringify({ change: c })}\n\n`); }
-    if (!timer) { last = watched(); logAt = A.end(agentRoot); timer = setInterval(tick, 1000); }
+    if (!timer) { last = last || watched(); logAt = A.end(agentRoot); timer = setInterval(tick, 1000); }
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
     req.on('close', () => { clients.delete(res); clearInterval(ping); if (!clients.size) { clearInterval(timer); timer = null; } });
   };
