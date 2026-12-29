@@ -145,13 +145,21 @@ function get(root, key, dflt = null) {
   try { return JSON.parse(r.value); } catch (e) { return dflt; }
 }
 const kvOf = (root, key) => (KEEP_KEYS.has(key) ? kept(root, true) : db(root)); // for writing
+// What's kept in the project file is written only when it differs: a studio page
+// saves its chat back as it loads, and that alone mustn't change the file.
+const unchanged = (root, key, value, dflt) => KEEP_KEYS.has(key) && JSON.stringify(value) === JSON.stringify(get(root, key, dflt));
 function set(root, key, value) {
+  if (unchanged(root, key, value, null)) return value;
   kvOf(root, key).prepare('INSERT INTO work_kv (key, value, at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, at = excluded.at').run(key, JSON.stringify(value), Date.now());
   return value;
 }
 function del(root, key) { kvOf(root, key).prepare('DELETE FROM work_kv WHERE key = ?').run(key); }
 // Read, change, write one value under the write lock. fn(value) returns the new value (or mutates it).
 function change(root, key, fn, dflt = null) {
+  if (KEEP_KEYS.has(key)) { // tried on a copy first: nothing new, nothing written
+    const v = structuredClone(get(root, key, dflt)), n = fn(v), out = n === undefined ? v : n;
+    if (unchanged(root, key, out, dflt)) return out;
+  }
   return on(kvOf(root, key), () => { const v = get(root, key, dflt); const n = fn(v); const out = n === undefined ? v : n; set(root, key, out); return out; });
 }
 

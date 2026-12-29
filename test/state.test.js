@@ -97,6 +97,9 @@ const write = (rel, v) => { const f = path.join(dot, rel); fs.mkdirSync(path.dir
   ST.close(work);
   assert.ok(fs.readFileSync(pf).equals(bytes), 'working state changed the project file');
   assert.ok(fs.existsSync(path.join(work, '.rigkit', 'state.db')));
+  // A studio page saves its chat back as it loads: an empty one isn't written.
+  ST.change(work, 'coordinator', (l) => [...l], []);
+  assert.strictEqual(ST.kept(work), null, 'an unchanged chat adds nothing to the file');
   ST.set(work, 'coordinator', [{ text: 'hi' }]);
   ST.versionPut(work, { id: 'v1', name: 'a', at: '2026-01-01', files: { 'draw.py': 'h1' } }, { h1: Buffer.from('x') });
   ST.close(work);
@@ -112,6 +115,12 @@ const write = (rel, v) => { const f = path.join(dot, rel); fs.mkdirSync(path.dir
       CREATE TABLE work_tasks (id TEXT PRIMARY KEY, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL); INSERT INTO work_tasks VALUES ('t9', 'done', 1, 1, '{"id":"t9","state":"done"}');`); d.close(); }
   assert.strictEqual(ST.get(work, 'agent.control').paused, true);
   assert.strictEqual(ST.taskGet(work, 't9').state, 'done');
+  {
+    const at = () => ST.kept(work).prepare("SELECT at FROM work_kv WHERE key = 'coordinator'").get().at, was = at();
+    ST.kept(work).prepare("UPDATE work_kv SET at = 5 WHERE key = 'coordinator'").run();
+    ST.change(work, 'coordinator', (l) => [...l], []); ST.set(work, 'coordinator', ST.get(work, 'coordinator'));
+    assert.ok(was > 5 && at() === 5, 'the same chat is not written again');
+  }
   ST.change(work, 'coordinator', (l) => [...l, { text: 'more' }], []);
   ST.close(work);
   const bq = B.open(pf);
