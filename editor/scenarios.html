@@ -127,15 +127,20 @@ const U = (p) => (window.RIGKIT_BASE || '') + p;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const PROPS = { x: 'Across', y: 'Down', scale: 'Size', rot: 'Turn', opacity: 'Opacity', z: 'In front', flip: 'Mirrored' };
+const PROPS = { x: 'Across', y: 'Down', scale: 'Size', rot: 'Turn', opacity: 'Opacity', z: 'In front', blur: 'Soft', bright: 'Light', glow: 'Glow', flip: 'Mirrored' };
 const CAMS = { x: 'Look at across', y: 'Look at down', zoom: 'Zoom', rot: 'Tilt', shake: 'Shake' };
 // Effects: pictures, text and boxes on the stage.
 const OVS = { x: 'Across', y: 'Down', width: 'Width', height: 'Height', scale: 'Size', rot: 'Turn', opacity: 'Opacity', z: 'In front', text: 'Text', size: 'Text size', color: 'Text colour', fill: 'Fill', line: 'Outline', lineWidth: 'Outline width', radius: 'Corners' };
 const OV_TEXT = ['text', 'color', 'fill', 'line', 'radius'];
 const ovOf = (id) => S && (S.overlays || []).find((o) => o.id === id);
 const keysOf = (target) => { if (target === 'camera') return S.camera.keys; const o = ovOf(target); if (o) return o.keys; const a = S.actors.find((x) => x.id === target); return a ? { ...a.keys, ...a.inputs } : {}; };
-const freeId = (base) => { let id = base, n = 1; while (S.actors.some((a) => a.id === id) || (S.overlays || []).some((o) => o.id === id) || (S.nests || []).some((o) => o.id === id)) id = `${base}-${++n}`; return id; };
-const EASES = { inout: 'smooth', linear: 'even', in: 'speeds up', out: 'slows down', back: 'overshoots', hold: 'holds, then jumps' };
+const crowdOf = (id) => S && (S.crowds || []).find((c) => c.id === id);
+const propName = (p) => PROPS[p] || (p.startsWith('color:') ? `Colour: ${p.slice(6)}` : p);
+// A character's colour slots and their options, from its built art on the stage.
+const slotsOf = (ch) => { const art = MON && MON.rigkit && MON.rigkit.art && MON.rigkit.art[ch]; return Object.fromEntries(Object.entries((art && art.meta.colors) || {}).map(([k, v]) => [k, Object.keys(v.options || {})])); };
+let OPEN = new Set(); // the groups unfolded on the timeline
+const freeId = (base) => { let id = base, n = 1; while (S.actors.some((a) => a.id === id) || (S.overlays || []).some((o) => o.id === id) || (S.nests || []).some((o) => o.id === id) || crowdOf(id)) id = `${base}-${++n}`; return id; };
+const EASES = { inout: 'smooth', linear: 'even', in: 'speeds up', out: 'slows down', back: 'overshoots', fall: 'drops', hold: 'holds, then jumps' };
 let LIST = [], CHARS = {}, NAME = null, S = null, WARN = [], ASSETS = '', SEL = null, T = 0, PX = 110, OWN = 0, HIST = [], FUT = [], MON = null, DUR = 10, VIDEO = null;
 const sample = (keys, t, d) => (window.rigkit && rigkit.scenario ? rigkit.scenario.sample(keys, t, d) : d);
 
@@ -183,9 +188,9 @@ async function show({ keepStage = false } = {}) {
 async function mount() {
   if (!MON || !MON.mount) return;
   const arts = {};
-  for (const a of [...S.actors, ...Object.values(S.nested || {}).flatMap((x) => x.actors || [])]) if (CHARS[a.character] && CHARS[a.character].art) arts[a.character] = CHARS[a.character].art;
+  for (const a of [S, ...Object.values(S.nested || {})].flatMap((x) => [...(x.actors || []), ...(x.crowds || [])])) if (CHARS[a.character] && CHARS[a.character].art) arts[a.character] = CHARS[a.character].art;
   DUR = (await MON.mount(S, arts, ASSETS, T)) || S.duration;
-  MON.select(SEL && SEL.actor && SEL.kind === 'actor' ? SEL.actor : null);
+  MON.select(SEL && SEL.kind === 'crowd' ? SEL.id : SEL && SEL.actor && SEL.kind === 'actor' ? SEL.actor : null);
 }
 const nameOf = (n) => (CHARS[n] && CHARS[n].label) || n;
 let CHQ = '', SAID = {}; // the shared pictures' and sounds' names, by file
@@ -216,7 +221,7 @@ async function op(o, { keepSel = true } = {}) {
   } catch (e) { say(e.message); }
 }
 // A free actor name like the one given (walker-2, walker-3…).
-function free(id) { const used = new Set([...S.actors.map((x) => x.id), ...S.overlays.map((x) => x.id)]); let n = id, i = 2; while (used.has(n)) n = `${id.replace(/-\d+$/, '')}-${i++}`; return n; }
+function free(id) { const used = new Set([...S.actors.map((x) => x.id), ...S.overlays.map((x) => x.id), ...(S.crowds || []).map((x) => x.id)]); let n = id, i = 2; while (used.has(n)) n = `${id.replace(/-\d+$/, '')}-${i++}`; return n; }
 // Another character plays an actor's part: the server puts the actor's animations on it (and rebuilds it).
 async function replaceActor(a, character, keep) {
   if (!S || character === a.character) return;
@@ -284,14 +289,13 @@ window.monitorSaid = (kind, a, b, c, done) => {
   if (kind === 'ready') { MON = $('mon').contentWindow; MON.safeArea($('safe').checked); if (S) mount(); else empty(); return; }
   if (kind === 'time') { T = r3(a); $('tc').textContent = `${T.toFixed(2)} s · frame ${Math.round(T * S.fps)}`; const ph = $('ph'); if (ph) ph.style.left = (130 + T * PX) + 'px'; follow(); return; }
   if (kind === 'ended') { $('play').textContent = '▶ Play'; return; }
-  if (kind === 'select') { SEL = !a ? null : ovOf(a) ? { kind: 'overlay', id: a } : { kind: 'actor', actor: a }; MON.select(a); timeline(); props(); return; }
+  if (kind === 'select') { SEL = !a ? null : crowdOf(a) ? { kind: 'crowd', id: a } : ovOf(a) ? { kind: 'overlay', id: a } : { kind: 'actor', actor: a }; MON.select(a); timeline(); props(); return; }
   if (kind === 'drag') {
-    const actor = S.actors.find((x) => x.id === a), ov = !actor && ovOf(a);
-    if (!actor && !ov) return;
-    const box = $('mon').contentDocument.querySelector(`[data-actor="${CSS.escape(a)}"], [data-overlay="${CSS.escape(a)}"]`);
-    if (!done) { if (box) box.style.translate = `${b}px ${c}px`; return; }
-    if (box) box.style.translate = '';
-    if (actor) moveActor(actor, b, c); else moveOverlay(ov, b, c);
+    const actor = S.actors.find((x) => x.id === a), ov = !actor && ovOf(a), crowd = !actor && !ov && crowdOf(a);
+    if (!actor && !ov && !crowd) return;
+    for (const box of $('mon').contentDocument.querySelectorAll(`[data-actor="${CSS.escape(a)}"], [data-overlay="${CSS.escape(a)}"]`)) box.style.translate = done ? '' : `${b}px ${c}px`;
+    if (!done) return;
+    if (crowd) moveCrowd(crowd, b, c); else if (actor) moveActor(actor, b, c); else moveOverlay(ov, b, c);
   }
 };
 // A drag on the stage: keys x and y at the playhead when the actor moves over time, else moves its place.
@@ -313,6 +317,13 @@ function moveActor(a, dx, dy) {
   }
   else ops.push({ do: 'actor-set', id: a.id, values: { x: Math.round(x), y: Math.round(y) } });
   op({ do: 'batch', ops });
+}
+// A crowd moves as one: its nearest and farthest rows, and where they start and end.
+function rowEnds(c) { const l = rigkit.scenario.rowsOf(c, S.width, S.height); return { near: l[0], far: l[l.length - 1] }; }
+function moveCrowd(c, dx, dy) {
+  const { near, far } = rowEnds(c), values = {};
+  for (const [w, r] of [['near', near], ...((c.rows || 0) > 1 ? [['far', far]] : [])]) { values[`${w}.y`] = Math.round(r.y + dy); values[`${w}.from`] = Math.round(r.from + dx); values[`${w}.to`] = Math.round(r.to + dx); }
+  op({ do: 'crowd-set', id: c.id, values });
 }
 // The same for an effect (its first key keeps its old place until then).
 function moveOverlay(o, dx, dy) {
@@ -337,8 +348,18 @@ function timeline() {
   for (const m of S.markers) ticks += `<div class="marker${SEL && SEL.kind === 'marker' && SEL.t === m.t ? ' sel' : ''}" data-marker="${m.t}" style="left:${m.t * PX}px" title="${esc(m.name)} at ${m.t}s"><span>${esc(m.name)}</span></div>`;
   row('ruler', '<span class="hint">Time</span>', ticks, 'id="ruler"', 26);
   const end = (a, i) => (a.clips[i + 1] ? a.clips[i + 1].t : Math.max(DUR, S.duration));
+  for (const c of S.crowds || []) {
+    const n = rigkit.scenario.crowd(c, S).length;
+    row(`crowd${SEL && SEL.kind === 'crowd' && SEL.id === c.id ? ' selrow' : ''}`, `<b title="A crowd: ${n} in all">⁂ ${esc(c.id)}</b><span class="hint">${n}</span>`, `<div class="clip" data-crowd="${esc(c.id)}" style="left:0;width:${Math.max(8, Math.max(DUR, S.duration) * PX - 2)}px;cursor:pointer" title="${esc(c.id)}: ${esc(c.state || '')} in ${c.rows || 1} rows">${esc(c.state || '')}</div>`, `data-row="${esc(c.id)}" data-kind="crowd"`, 30);
+  }
+  const headed = new Set();
   for (const a of S.actors) {
     const selA = SEL && SEL.actor === a.id;
+    if (a.group) {
+      const open = OPEN.has(a.group);
+      if (!headed.has(a.group)) { headed.add(a.group); const n = S.actors.filter((x) => x.group === a.group).length; row('group', `<button class="b sm" type="button" data-group="${esc(a.group)}" aria-expanded="${open}" title="${open ? 'Fold' : 'Show'} the actors in this group">${open ? '▾' : '▸'}</button><b>${esc(a.group)}</b><span class="hint">${n}</span>`, '', '', 26); }
+      if (!open && !selA) continue;
+    }
     const clips = a.clips.map((c, i) => `<div class="clip${SEL && SEL.kind === 'clip' && SEL.actor === a.id && SEL.t === c.t ? ' sel' : ''}" data-clip="${c.t}" data-actor="${esc(a.id)}" style="left:${c.t * PX}px;width:${Math.max(8, (end(a, i) - c.t) * PX - 2)}px" title="${esc(c.state)} from ${c.t}s">${esc(c.state)}</div>`).join('');
     row(`actor${selA ? ' selrow' : ''}`, `<b>${esc(a.id)}</b><span class="hint">${a.id !== a.character ? esc(a.character) : ''}</span>`, clips, `data-row="${esc(a.id)}" data-kind="clips"`, 30);
     row(`keys${selA ? ' selrow' : ''}`, '<span class="hint">keys</span>', keyDiamonds(a.id, { ...a.keys, ...a.inputs }), `data-row="${esc(a.id)}" data-kind="keys"`, 22);
@@ -384,6 +405,10 @@ $('tl').addEventListener('pointerdown', (ev) => {
   const twice = Date.now() - LAST.at < 450 && Math.abs(ev.clientX - LAST.x) < 6;
   LAST = { at: twice ? 0 : Date.now(), x: ev.clientX };
   if (twice) { ev.preventDefault(); return dbl(ev); }
+  const fold = el.closest('[data-group]');
+  if (fold) { ev.preventDefault(); const g = fold.dataset.group; if (OPEN.has(g)) OPEN.delete(g); else OPEN.add(g); return timeline(); }
+  const cr = el.closest('[data-kind="crowd"]');
+  if (cr) { SEL = { kind: 'crowd', id: cr.dataset.row }; MON && MON.select(cr.dataset.row); timeline(); return props(); }
   if (el.closest('.lab')) { const r = el.closest('.trow'); const id = r && r.dataset.row; if (id && S.actors.some((a) => a.id === id)) { SEL = { kind: 'actor', actor: id }; MON && MON.select(id); timeline(); props(); } else if (id && ovOf(id)) { SEL = { kind: 'overlay', id }; MON && MON.select(id); timeline(); props(); } else if (id === 'camera') { SEL = { kind: 'camera' }; timeline(); props(); } return; }
   const item = el.closest('.clip, .key, .marker');
   if (!item) {
@@ -458,9 +483,14 @@ function props() {
     const states = (CHARS[a.character] || {}).states || [];
     P.innerHTML = `<div class="props"><label>Animation</label><select id="cState">${states.map((s) => `<option${s === c.state ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select><span></span>
       <label>From (s)</label><input id="cT" type="number" step="0.042" min="0" value="${c.t}"><span></span>
+      <label title="How far into the animation it starts">Starts in (s)</label><input id="cFrom" type="number" step="0.1" min="0" value="${c.from || 0}"><span></span>
+      <label title="1 is as drawn, 2 is twice as fast">Speed</label><input id="cSpeed" type="number" step="0.1" min="0" value="${c.speed != null ? c.speed : 1}"><span></span>
       <span class="full hint">It plays until ${esc(a.id)}'s next clip.</span>
       <button class="b full" id="cRm" type="button">Remove clip</button></div>`;
-    $('cState').onchange = () => op({ do: 'clip', actor: a.id, t: c.t, state: $('cState').value });
+    const put = (ch) => { const n = { from: c.from, speed: c.speed, ...ch }; op({ do: 'clip', actor: a.id, t: c.t, state: ch.state || c.state, ...(n.from != null ? { from: n.from } : {}), ...(n.speed != null ? { speed: n.speed } : {}) }); };
+    $('cState').onchange = () => put({ state: $('cState').value });
+    $('cFrom').onchange = () => put({ from: +$('cFrom').value || 0 });
+    $('cSpeed').onchange = () => put({ speed: $('cSpeed').value === '' ? 1 : +$('cSpeed').value });
     $('cT').onchange = () => { const to = +$('cT').value; op({ do: 'clip-move', actor: a.id, from: c.t, t: to }); SEL.t = r3(to); };
     $('cRm').onclick = () => { SEL = { kind: 'actor', actor: a.id }; op({ do: 'clip', actor: a.id, t: c.t, state: null }); };
     return;
@@ -470,7 +500,7 @@ function props() {
     const here = Object.entries(keys).map(([prop, l]) => [prop, l.find((k) => k[0] === sel.t)]).filter(([, k]) => k);
     if (!here.length) { SEL = null; return props(); }
     $('pTitle').textContent = `Keys at ${sel.t}s: ${target === 'camera' ? 'camera' : target}`;
-    P.innerHTML = `<div class="props">${here.map(([prop, k]) => `<label>${esc((target === 'camera' ? CAMS : ovOf(target) ? OVS : PROPS)[prop] || prop)}</label><input data-kp="${esc(prop)}" type="${typeof k[1] === 'number' ? 'number' : 'text'}" step="any" value="${esc(k[1])}"><select data-ke="${esc(prop)}" title="How it moves to the next key">${Object.entries(EASES).map(([e, l]) => `<option value="${e}"${(k[2] || 'inout') === e ? ' selected' : ''}>${l}</option>`).join('')}</select>`).join('')}
+    P.innerHTML = `<div class="props">${here.map(([prop, k]) => `<label>${esc(target === 'camera' ? CAMS[prop] || prop : ovOf(target) ? OVS[prop] || prop : propName(prop))}</label><input data-kp="${esc(prop)}" type="${typeof k[1] === 'number' ? 'number' : 'text'}" step="any" value="${esc(k[1])}"><select data-ke="${esc(prop)}" title="How it moves to the next key">${Object.entries(EASES).map(([e, l]) => `<option value="${e}"${(k[2] || 'inout') === e ? ' selected' : ''}>${l}</option>`).join('')}</select>`).join('')}
       <label>At (s)</label><input id="kT" type="number" step="0.042" min="0" value="${sel.t}"><span></span>
       <button class="b full" id="kRm" type="button">Remove these keys</button></div>`;
     for (const i of P.querySelectorAll('[data-kp]')) i.onchange = () => { const k = keys[i.dataset.kp].find((x) => x[0] === sel.t); op({ do: 'key', target, prop: i.dataset.kp, t: sel.t, value: i.type === 'number' ? +i.value : i.value, ease: k[2] }); };
@@ -520,6 +550,11 @@ function props() {
     };
     return;
   }
+  if (sel.kind === 'crowd') {
+    const c = crowdOf(sel.id); if (!c) { SEL = null; return props(); }
+    crowdProps(P, c);
+    return;
+  }
   if (sel.kind === 'camera') {
     $('pTitle').textContent = 'Camera';
     P.innerHTML = keyRows('camera', S.camera.keys, CAMS, { x: S.width / 2, y: S.height / 2, zoom: 1, rot: 0, shake: 0 }) + '<p class="hint">◆ keys a value at the playhead; with keys, changing a value keys it there.</p>';
@@ -529,7 +564,7 @@ function props() {
   if (a) {
     $('pTitle').textContent = `Actor: ${a.id}`;
     const ch = CHARS[a.character] || { states: [], inputs: {} };
-    const base = { x: a.x, y: a.y, scale: a.scale != null ? a.scale : 1, rot: a.rot || 0, opacity: a.opacity != null ? a.opacity : 1, z: a.z || 0, flip: !!a.flip };
+    const base = { x: a.x, y: a.y, scale: a.scale != null ? a.scale : 1, rot: a.rot || 0, opacity: a.opacity != null ? a.opacity : 1, z: a.z || 0, blur: a.blur || 0, bright: a.bright != null ? a.bright : 1, glow: a.glow || 0, flip: !!a.flip }, span = a.span || [];
     const inDefaults = Object.fromEntries(Object.entries(ch.inputs || {}).map(([k, d]) => [k, d.default != null ? d.default : 0]));
     P.innerHTML = `<div class="props">
       <label>Name</label><input id="aId" type="text" value="${esc(a.id)}"><span></span>
@@ -540,13 +575,19 @@ function props() {
       })()}</select><label class="hint" style="display:flex;align-items:center;gap:4px;white-space:nowrap" title="Leave this actor as it is and add a copy beside it, played by the character you pick"><input id="aKeep" type="checkbox">keep both</label>
       <label>Width (px)</label><input id="aW" type="number" step="1" value="${a.width}"><span></span>
       <label>Plays now</label><select id="aPlay"><option value="">(choose to start one here)</option>${ch.states.map((s) => `<option>${esc(s)}</option>`).join('')}</select><span></span></div>
+      <div class="props"><label title="It comes on the stage at this time">Appears (s)</label><input id="aFrom" type="number" step="0.1" min="0" value="${span[0] != null ? span[0] : ''}" placeholder="the start"><span></span>
+      <label title="It's gone from this time on">Leaves (s)</label><input id="aUntil" type="number" step="0.1" min="0" value="${span[1] != null ? span[1] : ''}" placeholder="the end"><span></span>
+      <label title="Actors in one group fold into one row on the timeline">Group</label><input id="aGroup" type="text" value="${esc(a.group || '')}" placeholder="none"><span></span></div>
       ${holdRows(a)}
       <h2>Place and look</h2>${(a.holds || []).length ? '<p class="hint">Its own place, for when nobody holds it.</p>' : ''}${keyRows(a.id, a.keys, PROPS, base)}
+      ${a.glow || (a.keys.glow || []).length ? `<div class="props"><label>Glow colour</label><input id="aGlow" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(a.glowColor) ? a.glowColor : '#ffc873')}"><span></span></div>` : ''}
+      ${colorRows(a)}
       ${Object.keys(ch.inputs || {}).length ? `<h2>Its variables</h2>${keyRows(a.id, a.inputs, Object.fromEntries(Object.keys(ch.inputs).map((k) => [k, k])), inDefaults, ch.inputs)}` : ''}
       <p class="hint">Drag it on the stage to move it. ◆ keys a value at the playhead; once something has keys, changing it keys it there.</p>
       <div class="props"><button class="b" id="aDup" type="button" title="Another actor with the same motion, beside this one">Duplicate</button><button class="b" id="aUp" type="button" title="Up a row on the timeline">↑</button><button class="b" id="aDown" type="button" title="Down a row">↓</button><button class="b" id="aRm" type="button">Remove ${esc(a.id)}</button></div>`;
     $('aId').onchange = () => { const v = $('aId').value.trim(); SEL = { kind: 'actor', actor: v }; op({ do: 'actor-set', id: a.id, values: { id: v } }); };
-    wireHold(a);
+    wireHold(a); wireColors(a);
+    for (const [id, k] of [['aFrom', 'from'], ['aUntil', 'until'], ['aGroup', 'group'], ['aGlow', 'glowColor']]) if ($(id)) $(id).onchange = () => { if (k === 'group' && $(id).value.trim()) OPEN.add($(id).value.trim()); op({ do: 'actor-set', id: a.id, values: { [k]: $(id).value.trim() } }); };
     $('aChar').onchange = () => replaceActor(a, $('aChar').value, $('aKeep').checked);
     $('aDup').onclick = () => { const id = free(`${a.id}-2`); SEL = { kind: 'actor', actor: id }; op({ do: 'actor-dup', id: a.id, as: id, dx: Math.round(S.width / 6) }); };
     $('aW').onchange = () => op({ do: 'actor-set', id: a.id, values: { width: +$('aW').value } });
@@ -575,6 +616,9 @@ function props() {
     <span class="full sect" title="Another scenario played inside this one, like a nested sequence: its characters, effects, captions and sounds, moved and scaled into this frame">Scenarios inside</span>
     ${(S.nests || []).map((n) => `<span class="full" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(n.id)}">${esc(n.scenario)} at ${+n.t || 0}s${n.in != null || n.out != null ? ` (its ${+n.in || 0}–${n.out != null ? n.out + 's' : 'end'})` : ''}</span><button class="b" type="button" data-nest-edit="${esc(n.id)}">Change…</button><button class="b" type="button" data-nest-open="${esc(n.scenario)}" title="Open ${esc(n.scenario)} to edit it">Open</button><button class="b" type="button" data-nest-rm="${esc(n.id)}" aria-label="Remove ${esc(n.id)}">✕</button></span>`).join('')}
     <button class="b sm full" id="nestPick" type="button" title="Another scenario of this project, starting at the playhead" ${LIST.some((x) => x.name !== S.name) ? '' : 'disabled'}>+ Scenario at the playhead…</button>
+    <span class="full sect" title="Rows of one character crossing the stage, smaller and fainter the farther they are">Crowds</span>
+    ${(S.crowds || []).map((c) => `<button class="b sm full" type="button" data-crowd-open="${esc(c.id)}">${esc(c.id)}…</button>`).join('')}
+    <button class="b sm full" id="crPick" type="button" title="Many of one character at once" ${Object.values(CHARS).some((c) => c.art) ? '' : 'disabled'}>+ Crowd…</button>
     <span class="full sect">Effects</span>
     <div class="full addrow"><button class="b sm" id="ovPic" type="button" title="A picture on the stage: a prop, a light, a burst, a balloon…">+ Picture…</button><button class="b sm" id="ovText" type="button" title="Words on the stage: a sign, a speech balloon, a title">+ Text…</button><button class="b sm" id="ovBox" type="button" title="A coloured box: a flash, a fade to black, a frame">+ Box…</button></div>
   </div>
@@ -604,6 +648,8 @@ function props() {
   $('bdClear').onclick = () => op({ do: 'set', values: { backdrop: '' } });
   $('sndPick').onclick = () => upload('audio/*', (file) => op({ do: 'audio', file, t: T }));
   $('mkPick').onclick = addMarker;
+  $('crPick').onclick = addCrowd;
+  for (const b of P.querySelectorAll('[data-crowd-open]')) b.onclick = () => { SEL = { kind: 'crowd', id: b.dataset.crowdOpen }; MON && MON.select(SEL.id); timeline(); props(); };
   // Scenarios inside this one.
   const nestForm = (n) => UI.form({ title: n ? `Change ${n.id}` : 'A scenario inside this one', ok: n ? 'Change' : 'Add', intro: 'It plays from its own “from” to “to” (empty: all of it), starting here at “at”, its frame centred on x, y and scaled.', fields: [
     ...(n ? [] : [{ k: 'scenario', label: 'Scenario', value: (LIST.find((x) => x.name !== S.name) || {}).name, options: LIST.filter((x) => x.name !== S.name).map((x) => [x.name, `${x.title || x.name} (${x.duration}s)`]) }]),
@@ -663,6 +709,70 @@ function uploadTo(accept, then, backdrop = false) {
   shown.then(hush);
   tryIt(paint);
 }
+// ---- crowds: rows of one character ----
+async function addCrowd() {
+  const names = Object.keys(CHARS).filter((n) => CHARS[n].art && CHARS[n].kind !== 'prop');
+  if (!names.length) return say('Draw a character first.');
+  const v = await UI.form({ title: 'A crowd', ok: 'Add', intro: 'Rows of one character crossing the stage. The far rows are smaller, slower and fainter.', fields: [{ k: 'character', label: 'Made of', value: names[0], options: names.map((n) => [n, nameOf(n)]) }, { k: 'rows', label: 'Rows', value: '5' }, { k: 'way', label: 'Walking', value: 'right', options: [['right', 'To the right'], ['left', 'To the left'], ['stand', 'Standing still']] }] });
+  if (!v) return;
+  const states = (CHARS[v.character] || {}).states || [], pick = (re) => states.find((x) => re.test(x));
+  const state = (v.way === 'stand' ? pick(/idle|stand|rest/i) : pick(/walk/i) || pick(/run|march/i)) || states[0], id = freeId(`${v.character}-crowd`), w = Math.round(S.height * 0.2);
+  SEL = { kind: 'crowd', id };
+  op({ do: 'crowd-add', id, character: v.character, width: w, state, values: { rows: +v.rows || 5, ...(v.way === 'stand' ? { speed: 0 } : {}), ...(v.way === 'left' ? { 'near.from': S.width + w, 'near.to': -w } : {}) } });
+}
+const CROWD_ROWS = { y: 'Down', scale: 'Size', from: 'Starts across', to: 'Ends across', opacity: 'Opacity', blur: 'Soft', bright: 'Light' };
+function crowdProps(P, c) {
+  const n = rigkit.scenario.crowd(c, S).length, ch = CHARS[c.character] || { states: [], inputs: {} }, ends = rowEnds(c), ex = c.exit || {};
+  const numb = (k, l, v, hint) => `<label${hint ? ` title="${esc(hint)}"` : ''}>${l}</label><input data-c="${k}" type="number" step="any" value="${v == null ? '' : r3(v)}"><span></span>`;
+  const pickState = (k, v, none) => `<select data-c="${k}">${none ? `<option value="">${none}</option>` : ''}${ch.states.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select><span></span>`;
+  const side = (w) => `<h2>${w === 'near' ? 'Nearest row' : 'Farthest row'}</h2><div class="props">${Object.entries(CROWD_ROWS).map(([k, l]) => numb(`${w}.${k}`, l, ends[w][k])).join('')}</div>`;
+  const slots = slotsOf(c.character);
+  $('pTitle').textContent = `Crowd: ${c.id}`;
+  P.innerHTML = `<div class="props">
+    <label>Name</label><input data-c="id" type="text" value="${esc(c.id)}"><span></span>
+    <label>Made of</label><select data-c="character">${Object.keys(CHARS).filter((x) => CHARS[x].art).map((x) => `<option value="${esc(x)}"${x === c.character ? ' selected' : ''}>${esc(nameOf(x))}</option>`).join('')}</select><span></span>
+    <label>Plays</label>${pickState('state', c.state)}
+    ${numb('rows', 'Rows', c.rows)}${numb('width', 'Width (px)', c.width, 'Of one of them, at full size')}
+    ${numb('gap', 'Apart (px)', c.gap, 'Between one and the next in the nearest row; farther rows keep the same look')}${numb('speed', 'Moves (px/s)', c.speed, 'At full size: farther rows go slower')}
+    ${numb('pace', 'Step speed', c.pace != null ? c.pace : 1, 'How fast the animation plays: 1 is as drawn')}
+    ${numb('jitter', 'Unevenness', c.jitter, '0: in step and evenly spaced; 1: all over the place')}${numb('seed', 'Shuffle', c.seed, 'Another number lays them out another way')}
+    ${numb('slant', 'Slope', c.slant || 0, 'How much a row goes down as it goes across')}${numb('z', 'In front', c.z || 0)}
+    <span class="full hint">${n} in all over the scenario.</span></div>
+    ${side('near')}${(c.rows || 1) > 1 ? side('far') : ''}
+    <h2>At the end of a row</h2><div class="props"><label>Plays</label>${pickState('exit.state', ex.state, 'nothing: it just leaves')}
+    ${ex.state ? numb('exit.for', 'For (s)', ex.for != null ? ex.for : 1.5) + numb('exit.out', 'Goes on (px)', ex.out || 0) + numb('exit.drop', 'Drops (px)', ex.drop || 0) + numb('exit.spin', 'Turns (°)', ex.spin || 0) + numb('exit.blur', 'Softens', ex.blur || 0) + `<label>Fades out</label><input data-c="exit.fade" type="checkbox" ${ex.fade !== false ? 'checked' : ''} style="width:auto;justify-self:start"><span></span>` : ''}</div>
+    ${Object.keys(slots).length ? `<h2>Colours</h2><div class="props">${Object.entries(slots).map(([k, l]) => `<label>${esc(k)}</label><select data-cc="${esc(k)}"><option value="">as drawn</option>${l.map((x) => `<option${(c.colors || {})[k] === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select><span></span>`).join('')}</div>` : ''}
+    ${Object.keys(ch.inputs || {}).length ? `<h2>Its variables</h2><div class="props">${Object.entries(ch.inputs).map(([k, d]) => { const v = (c.inputs || {})[k] != null ? c.inputs[k] : d.default; return `<label>${esc(k)}</label>${d.type === 'boolean' ? `<input data-ci="${esc(k)}" type="checkbox" ${v ? 'checked' : ''} style="width:auto;justify-self:start">` : `<input data-ci="${esc(k)}" type="number" step="any" value="${esc(v == null ? '' : v)}">`}<span></span>`; }).join('')}</div>` : ''}
+    <p class="hint">Drag any of them on the stage to move the crowd.</p>
+    <div class="props"><button class="b full" id="crSplit" type="button" title="Each becomes an actor of its own, in one group, to change by hand">Make them separate actors…</button><button class="b full" id="crRm" type="button">Remove ${esc(c.id)}</button></div>`;
+  const set = (values) => op({ do: 'crowd-set', id: c.id, values });
+  for (const i of P.querySelectorAll('[data-c]')) i.onchange = () => { const k = i.dataset.c, v = i.type === 'checkbox' ? i.checked : i.value.trim(); if (k === 'id') SEL = { kind: 'crowd', id: v }; set({ [k]: v }); };
+  for (const i of P.querySelectorAll('[data-cc]')) i.onchange = () => set({ colors: { [i.dataset.cc]: i.value } });
+  for (const i of P.querySelectorAll('[data-ci]')) i.onchange = () => set({ inputs: { [i.dataset.ci]: i.type === 'checkbox' ? i.checked : i.value === '' ? '' : +i.value } });
+  $('crSplit').onclick = async () => { if (await UI.confirm(`Make ${c.id} separate actors?`, `It becomes ${n} actors in one group. They no longer change together (Undo puts the crowd back).`, { ok: 'Separate them' })) { SEL = null; op({ do: 'crowd-split', id: c.id }); } };
+  $('crRm').onclick = () => { SEL = null; op({ do: 'crowd-rm', id: c.id }); };
+}
+// An actor's colours: an option of each slot, or keyed so it changes over time.
+const colorNow = (a, slot) => { const l = (a.keys['color:' + slot] || []).filter((k) => k[0] <= T + 1e-6); const f = (a.keys['color:' + slot] || [])[0]; return l.length ? l[l.length - 1][1] : f ? f[1] : (a.colors || {})[slot]; };
+function colorRows(a) {
+  const slots = slotsOf(a.character);
+  if (!Object.keys(slots).length) return '';
+  return `<h2>Colours</h2><div class="props">${Object.entries(slots).map(([k, l]) => {
+    const v = colorNow(a, k), list = a.keys['color:' + k] || [], here = list.some((x) => Math.abs(x[0] - T) < 1e-3);
+    const own = v != null && !l.includes(v) ? `<option selected value="${esc(v)}">${esc(v)}</option>` : '';
+    return `<label>${esc(k)}</label><select data-col="${esc(k)}">${list.length ? '' : '<option value="">as drawn</option>'}${own}${l.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select><button class="kb${here ? ' here' : list.length ? ' has' : ''}" data-colk="${esc(k)}" type="button" title="${here ? 'Remove the key at the playhead' : 'Key this colour at the playhead: it blends from one key to the next'}">◆</button>`;
+  }).join('')}</div>`;
+}
+function wireColors(a) {
+  const P = $('props');
+  for (const i of P.querySelectorAll('[data-col]')) i.onchange = () => { const k = i.dataset.col; op((a.keys['color:' + k] || []).length ? { do: 'key', target: a.id, prop: 'color:' + k, t: T, value: i.value } : { do: 'actor-set', id: a.id, values: { colors: { [k]: i.value } } }); };
+  for (const b of P.querySelectorAll('[data-colk]')) b.onclick = () => {
+    const k = b.dataset.colk, prop = 'color:' + k;
+    if ((a.keys[prop] || []).some((x) => Math.abs(x[0] - T) < 1e-3)) return op({ do: 'unkey', target: a.id, prop, t: T });
+    const v = colorNow(a, k) || slotsOf(a.character)[k][0];
+    if (v) op({ do: 'key', target: a.id, prop, t: T, value: v });
+  };
+}
 // In someone's hand: who, which hand, from when until when, and how it sits there.
 function holdRows(a) {
   const others = S.actors.filter((x) => x.id !== a.id && (CHARS[x.character] || {}).kind !== 'prop');
@@ -672,12 +782,12 @@ function holdRows(a) {
     <label>From (s)</label><input data-h="${i}" data-hk="t" type="number" step="0.1" min="0" value="${h.t}"><span></span>
     <label>Until (s)</label><input data-h="${i}" data-hk="to" type="number" step="0.1" min="0" value="${h.to != null ? h.to : ''}" placeholder="the end"><span></span>
     <label>Across</label><input data-h="${i}" data-hk="dx" type="number" value="${h.dx || 0}"><span></span><label>Down</label><input data-h="${i}" data-hk="dy" type="number" value="${h.dy || 0}"><span></span>
-    <label>Turn</label><input data-h="${i}" data-hk="rot" type="number" value="${h.rot || 0}"><span></span><button class="b sm full" type="button" data-hrm="${i}">Take it out of the hand</button></div>`).join('')}
+    <label>Turn</label><input data-h="${i}" data-hk="rot" type="number" value="${h.rot || 0}"><span></span><label title="It hangs straight however the hand turns: a lamp, a bag">Stays upright</label><input data-h="${i}" data-hk="hang" type="checkbox" ${h.hang ? 'checked' : ''} style="width:auto;justify-self:start"><span></span><button class="b sm full" type="button" data-hrm="${i}">Take it out of the hand</button></div>`).join('')}
     ${others.length ? `<button class="b sm" type="button" id="aHold" title="It follows the hand as the character moves">Put it in a hand…</button>` : ''}`;
 }
 function wireHold(a) {
   const P = $('props');
-  for (const i of P.querySelectorAll('[data-hk]')) i.onchange = () => op({ do: 'hold-set', id: a.id, i: +i.dataset.h, values: { [i.dataset.hk]: i.value } });
+  for (const i of P.querySelectorAll('[data-hk]')) i.onchange = () => op({ do: 'hold-set', id: a.id, i: +i.dataset.h, values: { [i.dataset.hk]: i.type === 'checkbox' ? i.checked : i.value } });
   for (const b of P.querySelectorAll('[data-hrm]')) b.onclick = () => op({ do: 'hold-rm', id: a.id, i: +b.dataset.hrm });
   if ($('aHold')) $('aHold').onclick = async () => {
     const others = S.actors.filter((x) => x.id !== a.id && (CHARS[x.character] || {}).kind !== 'prop');
@@ -849,6 +959,7 @@ addEventListener('keydown', (e) => {
     if (s.kind === 'caption') { SEL = null; return op({ do: 'caption', t: s.t, text: null }); }
     if (s.kind === 'audio') { const a = S.audio[s.i]; SEL = null; return op({ do: 'audio', file: a.file, t: a.t, remove: true }); }
     if (s.kind === 'overlay') { SEL = null; return op({ do: 'overlay-rm', id: s.id }); }
+    if (s.kind === 'crowd') { SEL = null; return op({ do: 'crowd-rm', id: s.id }); }
   }
 });
 

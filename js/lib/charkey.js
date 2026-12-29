@@ -66,7 +66,7 @@ function rekey(cfgFile, cfg, ch, to) {
   const SC = require('./scenario');
   for (const x of SC.list(cfgFile)) {
     const s = SC.read(cfgFile, x.name); let hit = false;
-    for (const a of s.actors) {
+    for (const a of [...s.actors, ...s.crowds]) {
       if (a.character === from) { a.character = to; hit = true; }
       if (Array.isArray(a.cast) && a.cast.includes(from)) { a.cast = a.cast.map((c) => (c === from ? to : c)); hit = true; }
     }

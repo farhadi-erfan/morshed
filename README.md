@@ -787,7 +787,11 @@ A scenario is a sequence, like one in a video editor: several of the project's b
 - **In the studio:** the **Scenarios** tab shows the stage, the characters list, a properties panel and a timeline.
   - Add a character from the list, and drag it on the stage to place it.
   - Double-click its row to start an animation there; the animation plays until that character's next clip.
-  - ◆ keys a value (place, size, turn, opacity, front-to-back, or any of the character's variables) at the playhead. Keys ease into the next one: smooth, even, speeds up, slows down, overshoots, or holds.
+  - ◆ keys a value (place, size, turn, opacity, front-to-back, or any of the character's variables) at the playhead. Keys ease into the next one: smooth, even, speeds up, slows down, overshoots, drops, or holds.
+  - Under **Place and look** are also **Soft** (blur), **Light** (dims or brightens) and **Glow**, a halo of any colour. A character's colour slots are listed under **Colours**: pick an option, or key it and it blends from one to the next.
+  - **Appears** and **Leaves** say when an actor is on the stage. Actors in one **Group** fold into one timeline row.
+  - A clip has **Starts in**, so walkers needn't be in step, and **Speed**.
+  - **Crowds** (+ Crowd, in the scenario's settings) are rows of one character crossing the stage. See [Crowds](#crowds-many-of-one-character).
   - **Effects** are pictures, text and boxes on the stage, added from the scenario's settings (+ Picture, + Text, + Box). Use them for props, a light beam, a speech balloon, a burst, a flash or a fade to black.
     - Each one gets a timeline row and is keyed like a character: place, size, turn and opacity. Its text, colours and corners can be keyed too, and those switch at their keys.
     - **On the screen** keeps it still above everything, which suits a flash or a fade. Otherwise it's in the world and moves with the camera.
@@ -817,6 +821,11 @@ rigkit scenario actor intro replace cat mouse --keep     # …or keep cat and ad
 rigkit scenario key intro cat x 3 1200 --ease back       # actor x y scale rot opacity z, or an input
 rigkit scenario key intro camera zoom 4 1.4              # camera x y zoom rot shake
 rigkit scenario caption intro 2 "Hello" --dur 2
+rigkit scenario actor intro set cat --glow 0.4 --glow-color "#ffb765" --from 1 --until 6 --group leads
+rigkit scenario clip intro cat 2 walk --from 0.3 --speed 0.8        # 0.3s into its walk, slower
+rigkit scenario key intro cat color:fur 3 grey          # colour slots blend between keys
+rigkit scenario crowd intro add cat --id march --state walk --rows 6
+rigkit scenario apply intro changes.json                # many changes in one save (- reads them from stdin)
 rigkit scenario effect intro add burst --picture burst.svg --x 900 --y 400 --width 300
 rigkit scenario effect intro add fade --box --fill "#000" --screen    # a whole-screen box
 rigkit scenario key intro fade opacity 7 1                            # effects key like actors
@@ -1158,8 +1167,24 @@ rigkit scenario hold intro lamp by pip --hand R --at 2 --to 6
 - **From a drawing (SVG):** its shapes come in as shapes, to edit and recolour, whatever it's made of: groups, transforms, styles, rectangles and circles, re-used symbols. A piece rigkit has no shape for (a gradient, a filter, text, a mask) stays exactly as drawn, as a picture of its own between the shapes; `--as shapes` makes gradients one flat colour instead, and `--as picture` keeps the whole drawing as one picture.
 - **From pixels (PNG, JPG, WebP, GIF):** it stays a picture, and small pixel art keeps its hard edges at any size. `--as shapes --colors 8` draws it again in flat colours, as shapes to edit; pixel art keeps its exact pixels and colours.
 - **Both in one part:** `rigkit parts <char> picture <part> <file>` puts a drawing or pixels in any part of a prop or a character, and `rigkit parts <char> to-shapes <part> [path]` turns a picture that's there into shapes. In the studio's shape editor: **Add a picture…** and **Turn into shapes…**. A picture moves, turns and scales like a shape. (The optional Rive export leaves pictures out.)
-- **In a hand:** a held prop follows the hand (or the forearm's end) in whichever view shows, from `--at` to `--to`; `--dx`, `--dy` and `--rot` place it there. Dragging it on the stage moves it in the hand.
+- **In a hand:** a held prop follows the hand (or the forearm's end) in whichever view shows, from `--at` to `--to`; `--dx`, `--dy` and `--rot` place it there. Dragging it on the stage moves it in the hand. **Stays upright** (`--hang`) keeps it hanging straight however the hand turns, as a lamp or a bag does.
 - **Sharing:** a `.golzar` carries the assets that belong to its character, and a `.hatami` the tags of what it uses. What's said about assets is kept in `scenarios/_library/assets.json`.
+
+### Crowds: many of one character
+
+```bash
+rigkit scenario crowd intro add cat --id march --state walk --rows 6 --gap 140 --speed 110 \
+  --near y=900,scale=1 --far y=420,scale=0.3,opacity=0.3,blur=1
+rigkit scenario crowd intro set march --exit state=jump,for=1.2,drop=300
+rigkit scenario crowd intro split march                # each becomes an actor, to change by hand
+```
+
+A crowd is one line in the scenario and as many characters as its rows hold. You set the nearest and farthest row (place, size, opacity, softness, light, where a row starts and ends), and the rows between recede evenly, with farther ones closer together and slower.
+
+- **Out of step:** each starts at its own point in the animation, at a slightly different speed. **Unevenness** sets how much and **Shuffle** lays them out another way. The same settings always give the same crowd, in the studio, the page and the video.
+- **At the end of a row** they leave, or play another animation while they go on, drop, turn, soften and fade.
+- **Looks:** a crowd takes colour options and variables like an actor.
+- **On the stage** drag any of them to move the crowd. The player only draws who is on the stage at that moment.
 
 ### Pictures and sounds every scenario can use
 

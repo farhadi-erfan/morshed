@@ -11,12 +11,13 @@ const path = require('path');
 
 const FORMAT = 1;
 const NAME = /^[a-z][a-z0-9-]*$/;
-const PROPS = ['x', 'y', 'scale', 'rot', 'opacity', 'z', 'flip']; // flip: true faces the other way (steps, never eases)
+const PROPS = ['x', 'y', 'scale', 'rot', 'opacity', 'z', 'blur', 'bright', 'glow', 'flip']; // flip: true faces the other way (steps, never eases)
+const isColor = (p) => /^color:[\w-]+$/.test(p || ''); // color:<slot>: one of the character's colour slots, blended between keys
 const CAMERA = ['x', 'y', 'zoom', 'rot', 'shake'];
 // Overlays (effects): pictures, text and boxes. These can be keyed; NUMERIC ease.
 const OVERLAY = ['x', 'y', 'width', 'height', 'scale', 'rot', 'opacity', 'z', 'text', 'size', 'color', 'fill', 'line', 'lineWidth', 'radius'];
 const OVERLAY_NUM = ['x', 'y', 'width', 'height', 'scale', 'rot', 'opacity', 'z', 'size', 'lineWidth'];
-const EASES = ['linear', 'in', 'out', 'inout', 'back', 'hold'];
+const EASES = ['linear', 'in', 'out', 'inout', 'back', 'fall', 'hold'];
 const KIT = path.join(__dirname, '..', '..');
 
 const dirOf = (cfgFile) => path.join(path.dirname(cfgFile), 'scenarios');
@@ -30,7 +31,7 @@ function blank(name, o = {}) {
     'rigkit-scenario': FORMAT, name, title: o.title || name,
     width: +o.width || 1920, height: +o.height || 1080, fps: +o.fps || 24, duration: +o.duration || 10,
     background: o.background || '#ffffff', backdrop: null,
-    actors: [], overlays: [], camera: { keys: {} }, markers: [], captions: [], audio: [], nests: [],
+    actors: [], overlays: [], camera: { keys: {} }, markers: [], captions: [], audio: [], nests: [], crowds: [],
   };
 }
 
@@ -39,7 +40,7 @@ function list(cfgFile) {
   if (!fs.existsSync(d)) return [];
   return fs.readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => {
     const name = f.slice(0, -5);
-    try { const s = read(cfgFile, name); return { name, title: s.title || name, duration: s.duration, width: s.width, height: s.height, fps: s.fps, actors: s.actors.map((a) => a.character) }; } catch (e) { return { name, error: e.message }; }
+    try { const s = read(cfgFile, name); return { name, title: s.title || name, duration: s.duration, width: s.width, height: s.height, fps: s.fps, actors: [...s.actors, ...s.crowds].map((a) => a.character) }; } catch (e) { return { name, error: e.message }; }
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -55,7 +56,7 @@ function normalize(s, name) {
   const b = blank(name || s.name);
   const out = { ...b, ...s, 'rigkit-scenario': FORMAT, name: name || s.name };
   out.camera = { keys: { ...((s.camera || {}).keys || {}) } };
-  for (const k of ['markers', 'captions', 'audio', 'actors', 'overlays', 'nests']) out[k] = Array.isArray(s[k]) ? s[k] : [];
+  for (const k of ['markers', 'captions', 'audio', 'actors', 'overlays', 'nests', 'crowds']) out[k] = Array.isArray(s[k]) ? s[k] : [];
   delete out.nested; // filled in for playing, never saved
   const sortKeys = (o) => { for (const k of Object.keys(o)) o[k] = (o[k] || []).filter((x) => Array.isArray(x) && x.length >= 2).sort((a, b) => a[0] - b[0]); return o; };
   sortKeys(out.camera.keys);
@@ -81,6 +82,14 @@ function check(cfgFile, s) {
     let states = null;
     try { states = Object.keys(require('./config').setupFor(cfg, ch).states); } catch (e) { /* not drawn */ }
     if (states) for (const c of a.clips) if (!states.includes(c.state)) out.push(`${a.id} at ${c.t}s: ${a.character} has no animation called ${c.state}`);
+  }
+  for (const c of s.crowds || []) {
+    if (ids.has(c.id)) out.push(`${c.id} names an actor and a crowd`);
+    ids.add(c.id);
+    const ch = cfg.characters.find((x) => x.name === c.character);
+    if (!ch) { out.push(`${c.id}: there's no character called ${c.character}`); continue; }
+    if (!fs.existsSync(path.join(cfg.out, ch.name + '.rigkit.js'))) out.push(`${c.character} isn't built yet: build it to see it here`);
+    try { const states = Object.keys(require('./config').setupFor(cfg, ch).states); for (const st of [c.state, c.exit && c.exit.state]) if (st && !states.includes(st)) out.push(`${c.id}: ${c.character} has no animation called ${st}`); } catch (e) { /* not drawn */ }
   }
   for (const a of s.actors) for (const h of a.holds || []) {
     const by = s.actors.find((x) => x.id === h.by), ch = by && cfg.characters.find((c) => c.name === by.character);
@@ -135,8 +144,39 @@ function write(cfgFile, s) {
 // ---- operations (one change each; the studio, CLI and MCP share them) ----
 const num = (v, what) => { const x = +v; if (!Number.isFinite(x)) throw new Error(`${what} is a number`); return x; };
 const overlayOf = (s, id) => { const o = s.overlays.find((x) => x.id === id); if (!o) throw new Error(`there's no effect ${id} (${s.overlays.map((x) => x.id).join(', ') || 'none yet'})`); return o; };
-const taken = (s, id) => s.actors.some((a) => a.id === id) || s.overlays.some((o) => o.id === id) || (s.nests || []).some((n) => n.id === id);
+const taken = (s, id) => s.actors.some((a) => a.id === id) || s.overlays.some((o) => o.id === id) || (s.nests || []).some((n) => n.id === id) || (s.crowds || []).some((c) => c.id === id);
 const nestOf = (s, id) => { const n = (s.nests || []).find((x) => x.id === id); if (!n) throw new Error(`there's no scenario placed as ${id} (${(s.nests || []).map((x) => x.id).join(', ') || 'none yet'})`); return n; };
+const crowdOf = (s, id) => { const c = (s.crowds || []).find((x) => x.id === id); if (!c) throw new Error(`there's no crowd ${id} (${(s.crowds || []).map((x) => x.id).join(', ') || 'none yet'})`); return c; };
+// What a crowd is made of (js/runtime/scenario.js, crowd()): its own numbers, its nearest and farthest row, and what happens at the end of a row.
+const CROWD = { nums: ['width', 'rows', 'gap', 'speed', 'jitter', 'seed', 'slant', 'pace', 'z'], row: ['y', 'scale', 'from', 'to', 'opacity', 'blur', 'bright'], exit: ['state', 'for', 'out', 'drop', 'spin', 'blur', 'fade'] };
+// {rows: 6, "near.y": 800, "far.scale": 0.4, "exit.state": "fall", inputs: {…}, colors: {…}} onto a crowd; empty puts one back.
+function crowdValues(c, values) {
+  for (const [k, v] of Object.entries(values || {})) {
+    const [g, p] = k.split('.');
+    if (p === undefined && ['near', 'far', 'exit'].includes(g)) { if (v == null || v === '') delete c[g]; else crowdValues(c, Object.fromEntries(Object.entries(v).map(([q, x]) => [`${g}.${q}`, x]))); continue; }
+    if (['near', 'far', 'exit'].includes(g)) {
+      const ok = g === 'exit' ? CROWD.exit : CROWD.row;
+      if (!ok.includes(p)) throw new Error(`a crowd's ${g} has ${ok.join(', ')}`);
+      c[g] = c[g] || {};
+      if (v == null || v === '') delete c[g][p]; else c[g][p] = p === 'state' ? String(v) : p === 'fade' ? v === true || v === 'true' : num(v, k);
+      if (!Object.keys(c[g]).length || (g === 'exit' && !c[g].state && p === 'state')) delete c[g];
+    } else if (CROWD.nums.includes(k)) { if (v == null || v === '') delete c[k]; else c[k] = num(v, k); if (k === 'rows' && c.rows != null) c.rows = Math.max(1, Math.min(40, Math.round(c.rows))); if (k === 'gap' && c.gap != null && !(c.gap > 0)) throw new Error('the gap is more than 0'); }
+    else if (k === 'state' || k === 'character') c[k] = String(v);
+    else if (k === 'flip') c.flip = v === true || v === 'true';
+    else if (k === 'inputs' || k === 'colors') { c[k] = { ...(c[k] || {}), ...v }; for (const [q, x] of Object.entries(c[k])) if (x == null || x === '') delete c[k][q]; if (!Object.keys(c[k]).length) delete c[k]; }
+    else throw new Error(`${k} isn't a crowd setting (${[...CROWD.nums, 'state', 'character', 'flip', 'inputs', 'colors', ...CROWD.row.map((x) => 'near.' + x), 'far.…', ...CROWD.exit.map((x) => 'exit.' + x)].join(', ')})`);
+  }
+  return c;
+}
+// The runtime's own arithmetic (the player and the exports use the same).
+const RT = () => { require('../runtime/scenario.js'); return globalThis.rigkit.scenario; };
+// A clip's own start (seconds into the animation) and speed, when they aren't the plain ones.
+function clipOf(t, op) {
+  const c = { t, state: op.state };
+  if (op.from != null && op.from !== '') { c.from = r3(num(op.from, 'from')); if (c.from < 0) throw new Error('from is 0 or more'); }
+  if (op.speed != null && op.speed !== '' && +op.speed !== 1) { c.speed = r3(num(op.speed, 'speed')); if (c.speed < 0) throw new Error('speed is 0 or more'); }
+  return c;
+}
 const NEST = ['t', 'in', 'out', 'x', 'y', 'scale', 'z'];
 
 // The scenarios a scenario places (and those they place), by name, ready for
@@ -215,8 +255,16 @@ function apply(s, op) {
     case 'actor-set': {
       const a = actorOf(s, op.id);
       for (const [k, v] of Object.entries(op.values || {})) {
-        if (!['character', 'x', 'y', 'width', 'scale', 'rot', 'opacity', 'z', 'flip', 'blendMs', 'id'].includes(k)) throw new Error(`${k} isn't an actor setting`);
+        if (!['character', 'x', 'y', 'width', 'scale', 'rot', 'opacity', 'z', 'blur', 'bright', 'glow', 'glowColor', 'colors', 'from', 'until', 'group', 'flip', 'blendMs', 'id'].includes(k)) throw new Error(`${k} isn't an actor setting`);
         if (k === 'id') { if (!NAME.test(v) || taken(s, v)) throw new Error(`can't rename ${a.id} to ${v}`); for (const x of s.actors) for (const h of x.holds || []) if (h.by === a.id) h.by = v; a.id = v; continue; }
+        if (k === 'from' || k === 'until') { // on the stage only for a while
+          const sp = a.span || [null, null]; sp[k === 'from' ? 0 : 1] = v == null || v === '' ? null : r3(num(v, k));
+          if (sp[0] != null && sp[1] != null && sp[1] <= sp[0]) throw new Error('it leaves after it appears');
+          if (sp[0] == null && sp[1] == null) delete a.span; else a.span = sp;
+          continue;
+        }
+        if (k === 'colors') { a.colors = { ...(a.colors || {}), ...v }; for (const [q, x] of Object.entries(a.colors)) if (x == null || x === '') delete a.colors[q]; if (!Object.keys(a.colors).length) delete a.colors; continue; }
+        if (k === 'group' || k === 'glowColor') { if (v == null || v === '') delete a[k]; else a[k] = String(v); continue; }
         // The characters this slot has had stay listed, so it can switch back.
         if (k === 'character' && v !== a.character) a.cast = [...new Set([...(a.cast || []), a.character, v])];
         a[k] = k === 'character' ? v : k === 'flip' ? v === true || v === 'true' : num(v, k);
@@ -235,6 +283,37 @@ function apply(s, op) {
     }
     case 'actor-rm': { actorOf(s, op.id); s.actors = s.actors.filter((a) => a.id !== op.id); for (const a of s.actors) if (a.holds) { a.holds = a.holds.filter((h) => h.by !== op.id); if (!a.holds.length) delete a.holds; } return s; }
     case 'actor-move': { const a = actorOf(s, op.id); const i = s.actors.indexOf(a); const j = Math.max(0, Math.min(s.actors.length - 1, i + (op.by || 0))); s.actors.splice(i, 1); s.actors.splice(j, 0, a); return s; }
+    // Many at once: rows of one character crossing the stage, the far ones smaller.
+    case 'crowd-add': {
+      const id = op.id || `${op.character}-crowd`;
+      if (!NAME.test(id)) throw new Error('name a crowd with lowercase letters, digits and -');
+      if (taken(s, id)) throw new Error(`there's an actor, effect or crowd called ${id} already`);
+      if (!op.character) throw new Error('which character the crowd is made of');
+      const W = s.width, H = s.height, w = op.width != null ? num(op.width, 'width') : Math.round(H * 0.2);
+      const c = { id, character: op.character, width: w, rows: 5, gap: Math.round(w * 0.6), speed: 100, jitter: 0.5, seed: 1, state: op.state || 'idle',
+        near: { y: Math.round(H * 0.9), scale: 1, from: -w, to: W + w }, far: { y: Math.round(H * 0.5), scale: 0.45, opacity: 0.6 } };
+      s.crowds = [...(s.crowds || []), crowdValues(c, op.values)];
+      return s;
+    }
+    case 'crowd-set': {
+      const c = crowdOf(s, op.id), { id, ...values } = op.values || {};
+      if (id != null && id !== c.id) { if (!NAME.test(id) || taken(s, id)) throw new Error(`can't rename ${c.id} to ${id}`); c.id = id; }
+      crowdValues(c, values);
+      return s;
+    }
+    case 'crowd-rm': { crowdOf(s, op.id); s.crowds = s.crowds.filter((c) => c.id !== op.id); return s; }
+    case 'crowd-split': {
+      // Its walkers become actors of their own (in a group of its name), each to change by hand.
+      const c = crowdOf(s, op.id), l = RT().crowd(c, s);
+      if (l.length > 400) throw new Error(`${c.id} has ${l.length} walkers: too many to have a row each (400 at most)`);
+      s.crowds = s.crowds.filter((x) => x !== c);
+      for (const { crowd, ...a } of l) {
+        a.id = a.id.replace('/', '-'); a.group = c.id;
+        if (taken(s, a.id)) throw new Error(`there's an actor called ${a.id} already`);
+        s.actors.push(a);
+      }
+      return s;
+    }
     // Effects: a picture (file), text, or a box (fill, line, radius), centred on (x, y).
     case 'overlay-add': {
       const id = op.id;
@@ -295,6 +374,7 @@ function apply(s, op) {
       if (to != null && to <= from) throw new Error('it ends after it starts');
       const h = { t: from, ...(to != null ? { to } : {}), by: by.id, part: parts, at: op.at === 'middle' ? 'middle' : 'end' };
       for (const k of ['dx', 'dy', 'rot']) if (op[k] != null && op[k] !== '' && +op[k] !== 0) h[k] = r3(num(op[k], k));
+      if (op.hang === true || op.hang === 'true') h.hang = true;
       a.holds = [...(a.holds || []).filter((x) => Math.abs(x.t - from) > 1e-6), h].sort((x, y) => x.t - y.t);
       return s;
     }
@@ -302,7 +382,8 @@ function apply(s, op) {
       const a = actorOf(s, op.id), h = (a.holds || [])[op.i || 0];
       if (!h) throw new Error(`${a.id} isn't held then`);
       for (const [k, v] of Object.entries(op.values || {})) {
-        if (!['t', 'to', 'dx', 'dy', 'rot'].includes(k)) throw new Error(`${k} isn't a setting of a hold (t, to, dx, dy, rot)`);
+        if (k === 'hang') { if (v === true || v === 'true') h.hang = true; else delete h.hang; continue; }
+        if (!['t', 'to', 'dx', 'dy', 'rot'].includes(k)) throw new Error(`${k} isn't a setting of a hold (t, to, dx, dy, rot, hang)`);
         if (v === '' || v == null) { if (k === 't') h.t = 0; else delete h[k]; } else h[k] = r3(num(v, k));
       }
       if (h.to != null && h.to <= h.t) throw new Error('it ends after it starts');
@@ -314,7 +395,7 @@ function apply(s, op) {
     case 'clip': {
       const a = actorOf(s, op.actor);
       a.clips = a.clips.filter((c) => Math.abs(c.t - t) > 1e-6);
-      if (op.state) a.clips.push({ t, state: op.state });
+      if (op.state) a.clips.push(clipOf(t, op));
       a.clips.sort((x, y) => x.t - y.t);
       return s;
     }
@@ -331,7 +412,7 @@ function apply(s, op) {
       const cam = op.target === 'camera';
       const ov = !cam && !s.actors.some((x) => x.id === op.target) && s.overlays.find((x) => x.id === op.target);
       const a = cam || ov ? null : actorOf(s, op.target);
-      const input = !cam && !ov && !PROPS.includes(op.prop);
+      const input = !cam && !ov && !PROPS.includes(op.prop) && !isColor(op.prop);
       if (cam && !CAMERA.includes(op.prop)) throw new Error(`the camera has ${CAMERA.join(', ')}`);
       if (ov && !OVERLAY.includes(op.prop)) throw new Error(`an effect has ${OVERLAY.join(', ')}`);
       if (op.ease && !EASES.includes(op.ease)) throw new Error(`ease is one of ${EASES.join(', ')}`);
@@ -345,7 +426,7 @@ function apply(s, op) {
       }
       into[op.prop] = into[op.prop] || [];
       if (op.do === 'unkey') { into[op.prop] = into[op.prop].filter((k) => Math.abs(k[0] - t) > 1e-6); if (!into[op.prop].length) delete into[op.prop]; return s; }
-      const v = op.prop === 'flip' && !input ? flipOf(op.value) : input ? value(String(op.value)) : num(op.value, op.prop);
+      const v = !cam && isColor(op.prop) ? String(op.value) : op.prop === 'flip' && !input ? flipOf(op.value) : input ? value(String(op.value)) : num(op.value, op.prop);
       setKey(into[op.prop], t, v, op.prop === 'flip' && !input ? null : op.ease);
       return s;
     }
@@ -356,7 +437,7 @@ function apply(s, op) {
       // Everything at or after `t` moves by `by` seconds (making room, or closing a gap).
       const by = num(op.by, 'by'), mv = (x) => (x >= t ? r3(Math.max(0, x + by)) : x);
       const keys = (o) => { for (const k of Object.values(o)) for (const x of k) x[0] = mv(x[0]); };
-      for (const a of s.actors) { for (const c of a.clips) c.t = mv(c.t); keys(a.keys); keys(a.inputs); for (const h of a.holds || []) { h.t = mv(h.t); if (h.to != null) h.to = mv(h.to); } }
+      for (const a of s.actors) { if (a.span) a.span = a.span.map((x) => (x == null ? x : mv(x))); for (const c of a.clips) c.t = mv(c.t); keys(a.keys); keys(a.inputs); for (const h of a.holds || []) { h.t = mv(h.t); if (h.to != null) h.to = mv(h.to); } }
       for (const o of s.overlays) keys(o.keys);
       keys(s.camera.keys);
       for (const k of ['markers', 'captions', 'audio', 'nests']) for (const x of s[k]) x.t = mv(x.t);
@@ -422,7 +503,7 @@ function artFiles(cfgFile, s) {
   const cfg = require('./config').load(cfgFile);
   const out = {};
   const nested = Object.values(nestedOf(cfgFile, s));
-  for (const a of [...s.actors, ...nested.flatMap((x) => x.actors)]) {
+  for (const a of [s, ...nested].flatMap((x) => [...x.actors, ...(x.crowds || [])])) {
     if (out[a.character]) continue;
     const f = path.join(cfg.out, a.character + '.rigkit.js');
     if (!fs.existsSync(f)) throw new Error(`${a.character} isn't built yet: run rigkit build (or Build in the studio) first`);
@@ -581,19 +662,34 @@ rigkit scenario actor <name> replace <id> <character> [--keep] [--id copy-id]
                   copy beside it playing the new character. The actor remembers who played it.)
 rigkit scenario actor <name> dup <id> [--id copy-id] [--character c]
 rigkit scenario actor <name> rm <id>
+                 (set also takes --blur px, --bright k (1: as drawn), --glow 0..1 and --glow-color c (a soft light
+                  behind it), --color slot=option|#hex (one of its colour slots, for this actor), --from s and
+                  --until s (on the stage only then; "" undoes one) and --group g (rows that fold together))
+rigkit scenario crowd <name> add <character> [--id id] [--state walk] [settings]
+rigkit scenario crowd <name> set <id> [settings] [--rename id] | rm <id> | split <id>
+                 (rows of one character crossing the stage, each a little out of step, the far rows smaller:
+                  --rows n --gap px --speed px/s --jitter 0..1 --seed n --pace k --slant px-down-per-px-across --width px --z n
+                  --near "y=900,scale=1,from=-100,to=2000" --far "y=500,scale=0.4,opacity=0.5,blur=1"
+                  --exit "state=fall,for=1.5,out=100,drop=500,spin=0,blur=4,fade=true" (at the end of a row)
+                  --input name=value --color slot=option. Gap and speed are for a walker drawn at scale 1.
+                  split gives every walker a row of its own, to change by hand)
+rigkit scenario apply <name> <changes.json | ->   (many changes at once, in one save: a JSON list of operations,
+                  [{"do":"actor-add",…},{"do":"key",…}]; all of them or none. For scenes laid out by a script)
 rigkit scenario effect <name> add <id> --picture file | --text "…" | --box   [--x px] [--y px] [--width px] [--height px]
                  [--size px] [--color c] [--fill c] [--line c] [--line-width px] [--radius px|50%] [--z n] [--screen]
                  (a picture, text or box centred on x, y; --screen keeps it still above everything, for flashes and fades)
 rigkit scenario effect <name> set <id> [same settings] [--rename id] [--world]
 rigkit scenario effect <name> rm <id>
-rigkit scenario hold <name> <actor> by <actor> [--hand L|R | --part p] [--at t] [--to t] [--dx px] [--dy px] [--rot deg]
+rigkit scenario hold <name> <actor> by <actor> [--hand L|R | --part p] [--at t] [--to t] [--dx px] [--dy px] [--rot deg] [--hang]
                  (puts a prop in a character's hand: it follows the hand from --at until --to, default all along;
-                  dx, dy and rot place it in the hand. Before and after, it's at its own place.)
+                  dx, dy and rot place it in the hand; --hang keeps it upright however the hand turns (a lamp, a bag). Before and after, it's at its own place.)
 rigkit scenario hold <name> <actor> rm
-rigkit scenario clip <name> <actor> <t> <state>          (the state from t until the next clip; state - removes it)
+rigkit scenario clip <name> <actor> <t> <state> [--from s] [--speed k]
+                 (the state from t until the next clip; state - removes it. --from starts it s seconds in,
+                  so a crowd is out of step; --speed 0.5 plays it at half speed)
 rigkit scenario clip <name> <actor> --move <t> --to <t>
-rigkit scenario key <name> <actor|effect|camera> <prop> <t> <value> [--ease linear|in|out|inout|back|hold]
-                 (actor props: x y scale rot opacity z flip, or any input of its character; camera: x y zoom rot shake;
+rigkit scenario key <name> <actor|effect|camera> <prop> <t> <value> [--ease linear|in|out|inout|back|fall|hold]
+                 (actor props: x y scale rot opacity z blur bright glow flip, color:<slot>, or any input of its character; camera: x y zoom rot shake;
                   flip is true or false and switches at its key, so an actor can turn round;
                   effect: x y width height scale rot opacity z text size color fill line lineWidth radius)
 rigkit scenario unkey <name> <actor|effect|camera> <prop> <t>
@@ -609,10 +705,15 @@ rigkit scenario rm <name>
 rigkit scenario export <name> [--html out.html] [--mp4 out.mp4] [--fps n] [--from t] [--to t] [--no-captions]
 rigkit scenario frame <name> <t> --out frame.png`;
 
+// "a=1,b=red" -> {a: '1', b: 'red'}
+function pairs(text) {
+  return Object.fromEntries(String(text).split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const i = x.indexOf('='); if (i < 1) throw new Error(`"${x}": give it as name=value`); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; }));
+}
+
 async function cmd(argv, { config } = {}) {
   const C = require('./cli');
   const { pos, opt } = C.parseArgs(argv);
-  C.checkFlags(opt, new Set(['keep', 'hand', 'part', 'middle', 'dx', 'dy', 'keep-stand-in', 'config', 'json', 'title', 'width', 'height', 'fps', 'duration', 'background', 'backdrop', 'backdrop-box', 'id', 'x', 'y', 'state', 'scale', 'rot', 'opacity', 'z', 'flip', 'character', 'rename', 'move', 'to', 'ease', 'dur', 'at', 'gain', 'html', 'mp4', 'from', 'no-captions', 'out', 'help', 'picture', 'text', 'box', 'size', 'color', 'fill', 'line', 'line-width', 'radius', 'screen', 'world', 'hatami', 'no-characters']), 'rigkit scenario');
+  C.checkFlags(opt, new Set(['keep', 'hang', 'hand', 'part', 'middle', 'dx', 'dy', 'keep-stand-in', 'config', 'json', 'title', 'width', 'height', 'fps', 'duration', 'background', 'backdrop', 'backdrop-box', 'id', 'x', 'y', 'state', 'scale', 'rot', 'opacity', 'z', 'flip', 'character', 'rename', 'move', 'to', 'blur', 'bright', 'glow', 'glow-color', 'until', 'group', 'speed', 'rows', 'gap', 'jitter', 'seed', 'pace', 'slant', 'near', 'far', 'exit', 'input', 'ease', 'dur', 'at', 'gain', 'html', 'mp4', 'from', 'no-captions', 'out', 'help', 'picture', 'text', 'box', 'size', 'color', 'fill', 'line', 'line-width', 'radius', 'screen', 'world', 'hatami', 'no-characters']), 'rigkit scenario');
   const cfgFile = path.resolve(opt.config || config || 'rigkit.config.js');
   const [sub, name, ...rest] = pos;
   const say = (text, data) => (opt.json ? console.log(JSON.stringify(data !== undefined ? data : { ok: true, text }, null, 2)) : console.log(text));
@@ -663,9 +764,10 @@ async function cmd(argv, { config } = {}) {
     const lines = [`${s.name}: "${s.title}", ${s.width}x${s.height}, ${s.fps} fps, ${s.duration}s, background ${s.background}${s.backdrop ? `, backdrop ${s.backdrop}` : ''}`];
     for (const a of s.actors) {
       lines.push(`  ${a.id} (${a.character}) at ${a.x},${a.y} width ${a.width}${a.scale !== 1 ? ` scale ${a.scale}` : ''}${a.flip ? ' flipped' : ''}`);
-      lines.push(`    clips: ${a.clips.map((c) => `${c.t}s ${c.state}`).join(', ') || 'none'}`);
+      lines.push(`    clips: ${a.clips.map((c) => `${c.t}s ${c.state}${c.from ? ` from ${c.from}s in` : ''}${c.speed != null ? ` at ${c.speed}x` : ''}`).join(', ') || 'none'}`);
       for (const [k, v] of Object.entries({ ...a.keys, ...a.inputs })) lines.push(`    ${k}: ${v.map((x) => `${x[0]}s=${x[1]}${x[2] ? ` (${x[2]})` : ''}`).join(', ')}`);
     }
+    for (const c of s.crowds) lines.push(`  crowd ${c.id}: ${c.rows} rows of ${c.character}, ${c.state}, ${RT().crowd(c, s).length} walkers in all${c.exit ? `; at the end of a row: ${c.exit.state}` : ''}`);
     for (const [k, v] of Object.entries(s.camera.keys)) lines.push(`  camera ${k}: ${v.map((x) => `${x[0]}s=${x[1]}${x[2] ? ` (${x[2]})` : ''}`).join(', ')}`);
     for (const n of s.nests) lines.push(`  ${n.id}: the scenario ${n.scenario} at ${n.t}s${n.in != null || n.out != null ? `, its ${n.in || 0}s to ${n.out != null ? n.out + 's' : 'end'}` : ''}${n.x != null || n.y != null ? `, centred on ${n.x != null ? n.x : s.width / 2},${n.y != null ? n.y : s.height / 2}` : ''}${n.scale != null && n.scale !== 1 ? ` scale ${n.scale}` : ''}`);
     if (s.markers.length) lines.push(`  markers: ${s.markers.map((m) => `${m.t}s ${m.name}`).join(', ')}`);
@@ -698,7 +800,7 @@ async function cmd(argv, { config } = {}) {
     if (!who || !['by', 'rm'].includes(what)) throw new Error('rigkit scenario hold <name> <actor> by <actor> [--hand L|R], or <actor> rm');
     if (what === 'rm') return save(apply(s, { do: 'hold-rm', id: who }), `${name}: ${who} isn't held any more`);
     const b = actorOf(s, by), g = opt.part ? { part: String(opt.part).split(','), at: opt.middle ? 'middle' : 'end' } : handOf(cfgFile, b.character, opt.hand);
-    return save(apply(s, { do: 'hold', id: who, by, ...g, t: opt.at, to: opt.to, dx: opt.dx, dy: opt.dy, rot: opt.rot }), `${name}: ${by} holds ${who} (${g.part.join(', ')})`);
+    return save(apply(s, { do: 'hold', id: who, by, ...g, t: opt.at, to: opt.to, dx: opt.dx, dy: opt.dy, rot: opt.rot, hang: !!opt.hang }), `${name}: ${by} holds ${who} (${g.part.join(', ')})`);
   }
   if (sub === 'actor') {
     const [what, who] = rest;
@@ -721,11 +823,38 @@ async function cmd(argv, { config } = {}) {
     if (what === 'dup') return save(apply(s, { do: 'actor-dup', id: who, as: opt.id, character: opt.character }), `${name}: copied ${who}`);
     if (what === 'set') {
       const values = {};
-      for (const k of ['x', 'y', 'width', 'scale', 'rot', 'opacity', 'z', 'flip', 'character']) if (opt[k] != null) values[k] = opt[k];
+      for (const k of ['x', 'y', 'width', 'scale', 'rot', 'opacity', 'z', 'blur', 'bright', 'glow', 'from', 'until', 'group', 'flip', 'character']) if (opt[k] != null) values[k] = opt[k] === true && k !== 'flip' ? '' : opt[k];
+      if (opt['glow-color'] != null) values.glowColor = opt['glow-color'] === true ? '' : opt['glow-color'];
+      if (opt.color && opt.color !== true) values.colors = pairs(opt.color);
       if (opt.rename) values.id = opt.rename;
       return save(apply(s, { do: 'actor-set', id: who, values }), `${name}: ${who} set ${Object.keys(values).join(', ')}`);
     }
     throw new Error('rigkit scenario actor <name> add|set|replace|dup|rm …');
+  }
+  if (sub === 'crowd') {
+    const [what, who] = rest, values = {};
+    for (const k of [...CROWD.nums, 'state', 'character', 'flip']) if (opt[k] != null) values[k] = opt[k] === true && k !== 'flip' ? '' : opt[k];
+    for (const g of ['near', 'far', 'exit']) if (opt[g] != null) { if (opt[g] === true || opt[g] === '' || opt[g] === 'none') values[g] = null; else for (const [k, v] of Object.entries(pairs(opt[g]))) values[`${g}.${k}`] = v; }
+    if (opt.input) values.inputs = Object.fromEntries(Object.entries(pairs(opt.input)).map(([k, v]) => [k, value(v)]));
+    if (opt.color) values.colors = pairs(opt.color);
+    if (what === 'add') {
+      const { state, width, character, ...more } = values, id = opt.id || `${who}-crowd`;
+      const n = apply(s, { do: 'crowd-add', character: who, id, width, state: state || statesOf(cfgFile, who)[0], values: more });
+      return save(n, `${name}: added the crowd ${id}: ${RT().crowd(crowdOf(n, id), n).length} walkers in all`);
+    }
+    if (what === 'set') { if (opt.rename) values.id = opt.rename; return save(apply(s, { do: 'crowd-set', id: who, values }), `${name}: ${who} set ${Object.keys(values).join(', ') || 'nothing'}`); }
+    if (what === 'rm') return save(apply(s, { do: 'crowd-rm', id: who }), `${name}: removed the crowd ${who}`);
+    if (what === 'split') { const n = apply(s, { do: 'crowd-split', id: who }); return save(n, `${name}: ${who} is ${n.actors.length - s.actors.length} actors now`); }
+    throw new Error('rigkit scenario crowd <name> add|set|rm|split …');
+  }
+  if (sub === 'apply') {
+    const f = rest[0];
+    if (!f) throw new Error('rigkit scenario apply <name> <changes.json | ->');
+    let ops; try { ops = JSON.parse(f.trim().startsWith('[') ? f : fs.readFileSync(f === '-' ? 0 : path.resolve(f), 'utf8')); } catch (e) { throw new Error(`the changes don't read as a JSON list: ${e.message}`); }
+    if (!Array.isArray(ops)) throw new Error('the changes are a JSON list of operations');
+    let n = s;
+    ops.forEach((o, i) => { try { if (o.do === 'hold' && !o.part) Object.assign(o, handOf(cfgFile, actorOf(n, o.by).character, o.hand)); n = apply(n, o); } catch (e) { throw new Error(`change ${i + 1} (${o && o.do}${o && (o.id || o.actor || o.target) ? ` ${o.id || o.actor || o.target}` : ''}): ${e.message}; nothing was saved`); } });
+    return save(n, `${name}: ${ops.length} changes`);
   }
   if (sub === 'nest') {
     const [what, who] = rest;
@@ -771,7 +900,7 @@ async function cmd(argv, { config } = {}) {
   if (sub === 'clip') {
     const [actor, t, state] = rest;
     if (opt.move != null) return save(apply(s, { do: 'clip-move', actor, from: opt.move, t: opt.to }), `${name}: ${actor}'s clip at ${opt.move}s moved to ${opt.to}s`);
-    return save(apply(s, { do: 'clip', actor, t, state: state === '-' ? null : state }), state === '-' ? `${name}: removed ${actor}'s clip at ${t}s` : `${name}: ${actor} plays ${state} from ${t}s`);
+    return save(apply(s, { do: 'clip', actor, t, state: state === '-' ? null : state, from: opt.from, speed: opt.speed }), state === '-' ? `${name}: removed ${actor}'s clip at ${t}s` : `${name}: ${actor} plays ${state} from ${t}s`);
   }
   if (sub === 'key') { const [target, prop, t, v] = rest; return save(apply(s, { do: 'key', target, prop, t, value: v, ease: opt.ease }), `${name}: ${target} ${prop} = ${v} at ${t}s`); }
   if (sub === 'unkey') { const [target, prop, t] = rest; return save(apply(s, { do: 'unkey', target, prop, t }), `${name}: removed ${target}'s ${prop} key at ${t}s`); }
@@ -826,6 +955,7 @@ function exportHatami(cfgFile, name, { characters = true } = {}) {
     const x = n === s.name ? s : read(cfgFile, n);
     files.push({ name: `scenarios/${n}.json`, data: Buffer.from(JSON.stringify(x, null, 2)) });
     for (const a of x.actors) { chars.add(a.character); for (const c of a.clips || []) (played[a.character] = played[a.character] || new Set()).add(c.state); }
+    for (const c of x.crowds) { chars.add(c.character); for (const st of [c.state, c.exit && c.exit.state]) if (st) (played[c.character] = played[c.character] || new Set()).add(st); }
     const dir = assetsOf(cfgFile, n);
     if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (fs.statSync(path.join(dir, f)).isFile()) files.push({ name: `scenarios/${n}/${f}`, data: fs.readFileSync(path.join(dir, f)) });
   }
