@@ -45,7 +45,9 @@
 // part (an expression option, a hat): under `parent`, after `after`, turning
 // about `pivot` (stage pixels), at rest opacity `opacity`; group/option put it
 // in an expression group (see edits/expressions.json). order: the
-// editor's stacking order; it reorders sibling parts. drawRules (Rive's Draw
+// editor's stacking order: siblings, a part against the shapes of the part it
+// hangs from, and (lifted out, as a draw rule does) parts of other groups; what
+// can't be drawn that way is reported (stackLike). drawRules (Rive's Draw
 // Order rules; Spine keeps draw order apart from bones the same way): a part
 // drawn above or below a part in another group, while it still moves with its
 // own: it's taken out of its group and wrapped in follow
@@ -281,6 +283,9 @@ function apply(rig, charDir, warn = () => {}, pe = read(charDir)) {
   }
   const out = JSON.parse(JSON.stringify(rig));
   const runs = runsOf(out);
+  const artOf = new Map(); // shape -> the run it belongs to, kept through the edits below
+  const tag = (file, shapes) => { for (const c of shapes) if (c.kind !== 'part') artOf.set(c, file); };
+  for (const [file, run] of runs) tag(file, run.node.children.slice(run.from, run.to));
   const toRig = (view) => {
     const m = out.views_meta[view];
     const k = m.scale;
@@ -366,6 +371,8 @@ function apply(rig, charDir, warn = () => {}, pe = read(charDir)) {
     SK.attach(run.node.name, base, keyed, require('./svg').shapeSvg, warn);
   }
   replaced.sort((x, y) => y[0].from - x[0].from);
+  const fileOfRun = new Map([...runs].map(([file, run]) => [run, file]));
+  for (const [run, shapes] of replaced) tag(fileOfRun.get(run), shapes);
   for (const [run, shapes] of replaced) run.node.children.splice(run.from, run.to - run.from, ...shapes);
   const taken = new Set();
   for (const root of Object.values(out.views)) { const w = (n) => { if (n.kind !== 'part') return; taken.add(n.name); n.children.forEach(w); }; w(root); }
@@ -425,9 +432,19 @@ function apply(rig, charDir, warn = () => {}, pe = read(charDir)) {
     const rank = new Map(pe.order.map((n, i) => [fileName(n), i]));
     const walk = (node) => {
       if (node.kind !== 'part') return;
-      const slots = [], kids = [];
-      node.children.forEach((c, i) => { if (c.kind === 'part' && rank.has(c.name)) { slots.push(i); kids.push(c); } });
-      kids.sort((a, b) => rank.get(a.name) - rank.get(b.name)).forEach((c, j) => (node.children[slots[j]] = c));
+      // What's stacked here: each child part, and the part's own art between them
+      // (a foot can go in front of the shin it hangs from). Masked art stays put.
+      const own = !node.children.some((c) => c.maskName);
+      const items = [];
+      for (const c of node.children) {
+        const file = c.kind === 'part' ? (c.variant ? c.variant.of : c.name) : own ? artOf.get(c) : null;
+        const last = items[items.length - 1];
+        if (c.kind !== 'part' && last && last.art && last.file === file) last.nodes.push(c);
+        else items.push({ file, art: c.kind !== 'part', nodes: [c] });
+      }
+      const ranked = items.filter((x) => x.file && rank.has(x.file)).sort((a, b) => rank.get(a.file) - rank.get(b.file));
+      let k = 0;
+      node.children = items.flatMap((x) => (x.file && rank.has(x.file) ? ranked[k++] : x).nodes);
       node.children.forEach(walk);
     };
     Object.values(out.views).forEach(walk);
@@ -440,7 +457,61 @@ function apply(rig, charDir, warn = () => {}, pe = read(charDir)) {
     Object.assign(rules, kept);
   }
   if (Object.keys(rules).length) drawRules(out, rules, unnamed, warn);
+  if (pe.order) stackLike(out, pe, artOf, unnamed, warn);
   return out;
+}
+
+// The order's moves across groups (Bring forward past another limb): what
+// restacking inside each group can't do. The fewest parts that are out of place
+// are lifted next to the part they were put by, moving as before (drawRules).
+// A view it can't be made exact in keeps its own stacking, and says so.
+function stackLike(rig, pe, artOf, unnamed, warn) {
+  const rank = new Map(pe.order.map((n, i) => [fileName(n), i]));
+  const placed = new Set([...Object.keys(pe.drawRules || {}), ...Object.keys(pe.parents || {})].flatMap((n) => [n, unnamed[n]].filter(Boolean)));
+  const drawn = (root) => { // the ranked art, back to front: [{file, node}]
+    const seq = [];
+    const walk = (n, from) => {
+      if (placed.has(n.name)) return; // its own rule says where it's drawn
+      const at = n.variant ? from : n;
+      for (const c of n.children) {
+        if (c.kind === 'part') walk(c, n);
+        else { const f = artOf.get(c) || n.name; if (rank.has(f) && !(seq.length && seq[seq.length - 1].file === f)) seq.push({ file: f, node: at }); }
+      }
+    };
+    walk(root, root);
+    return seq;
+  };
+  const sorted = (q) => q.every((x, i) => !i || rank.get(q[i - 1].file) <= rank.get(x.file));
+  for (const [view, root] of Object.entries(rig.views)) {
+    const seq = drawn(root);
+    if (sorted(seq)) continue;
+    // The longest run already in order stays (of two, the one with more hanging
+    // from it: a foot is lifted, not the torso); the rest are lifted.
+    const size = (n) => 1 + n.children.reduce((k, c) => k + (c.kind === 'part' ? size(c) : 0), 0);
+    const own = seq.map((x) => 1 + size(x.node) / 1e4), len = own.slice(), prev = seq.map(() => -1);
+    seq.forEach((x, i) => { for (let j = 0; j < i; j++) if (rank.get(seq[j].file) <= rank.get(x.file) && len[j] + own[i] > len[i]) { len[i] = len[j] + own[i]; prev[i] = j; } });
+    const stay = new Set();
+    for (let i = len.indexOf(Math.max(...len)); i >= 0; i = prev[i]) stay.add(i);
+    const out = seq.filter((x, i) => !stay.has(i));
+    const want = seq.slice().sort((a, b) => rank.get(a.file) - rank.get(b.file));
+    const holds = (a, b) => a === b || a.children.some((c) => c.kind === 'part' && holds(c, b));
+    const attempt = JSON.parse(JSON.stringify(root)), copyOf = new Map();
+    const pair = (a, b) => { copyOf.set(a, b); if (a.kind === 'part') a.children.forEach((c, i) => pair(c, b.children[i])); };
+    pair(root, attempt);
+    for (const [a, b] of copyOf) if (artOf.has(a)) artOf.set(b, artOf.get(a));
+    for (const x of out.sort((a, b) => rank.get(a.file) - rank.get(b.file))) {
+      const i = want.indexOf(x);
+      const under = want.slice(0, i).reverse().find((y) => !holds(x.node, y.node) && !holds(y.node, x.node));
+      const over = want.slice(i + 1).find((y) => !holds(x.node, y.node) && !holds(y.node, x.node));
+      const rule = under ? { above: under.node.name } : over ? { below: over.node.name } : null;
+      if (rule) drawRules({ views: { [view]: attempt } }, { [x.node.name]: rule }, {}, () => {});
+    }
+    if (sorted(drawn(attempt))) rig.views[view] = attempt;
+    else {
+      const names = [...new Set(out.map((x) => x.node.name))];
+      warn(`edits/parts.json: ${names.join(', ')}: put between layers of another part, which moving art can't follow; drawn in ${names.length > 1 ? 'their' : 'its'} own place${Object.keys(rig.views).length > 1 ? ` (${view})` : ''}. rigkit parts <char> order <part> --after <p> puts it over that whole part`);
+    }
+  }
 }
 
 // Parents (see the top): each part under its new parent, in file order.
