@@ -170,6 +170,12 @@ function checkResult(t, result) {
   const req = (t.input && t.input.schema && t.input.schema.required) || [];
   const missing = req.filter((k) => !(k in j) && k !== 'changed'); // "changed" may be left out: nothing changed directly
   if (missing.length) throw new Error(`the answer is missing ${missing.join(', ')} (input.schema requires ${req.join(', ')})`);
+  // Answers made of operations: each is tried on a copy first (the task says on what).
+  const c = t.input && t.input.check;
+  if (c && c.kind === 'scenario' && j.changed) {
+    const SC = require('./scenario'), wrong = require('./scenarioassist').problems(j, c.scenario, { apply: SC.apply, normalize: SC.normalize, handOf: (n, side) => SC.handOf(c.config, n, side) });
+    if (wrong.length) throw new Error(`nothing was laid out: ${wrong.length} operation${wrong.length === 1 ? '' : 's'} can't be applied. Fix them and send the whole answer again.\n- ${wrong.join('\n- ')}`);
+  }
   return { ...result, json: j };
 }
 // The user stops waiting for a task (the agent went quiet): it's cancelled, so
@@ -214,8 +220,8 @@ function wait(root, id, { claimMs = harness(root) ? 30 * 60000 : 30000, timeoutM
 }
 
 // The studio's assistants, through the agent: {prompt, schema, name, image} -> the JSON answer.
-async function chat(root, prompt, schema, name, image, title, effort) {
-  const id = submit(root, 'chat', { prompt: `${prompt}\n\n${HARNESS}`, schema, name, ...(effort ? { effort } : {}), ...(image ? { image: `data:${image.mime};base64,${image.data}` } : {}) }, title || `assistant: ${name}`);
+async function chat(root, prompt, schema, name, image, title, effort, check) {
+  const id = submit(root, 'chat', { prompt: `${prompt}\n\n${HARNESS}`, schema, name, ...(effort ? { effort } : {}), ...(check ? { check } : {}), ...(image ? { image: `data:${image.mime};base64,${image.data}` } : {}) }, title || `assistant: ${name}`);
   const r = await wait(root, id);
   const j = r && (r.json !== undefined ? r.json : r);
   if (typeof j === 'string') { try { return JSON.parse(j); } catch (e) { throw new Error('your agent\'s answer wasn\'t JSON'); } }

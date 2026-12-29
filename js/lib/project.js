@@ -104,6 +104,7 @@ function validate(p) {
   }
   for (const [name, c] of Object.entries(p.characters || {})) {
     viewsSpec(c.views, `characters.${name}.views`);
+    if (c.scale != null && !(Number.isFinite(c.scale) && c.scale > 0)) throw new Error(`characters.${name}.scale: how big it is in the game, a number above 0 (1: as drawn)`);
     if (c.eyes != null) {
       if (!Array.isArray(c.eyes)) throw new Error(`characters.${name}.eyes: a list`);
       c.eyes.forEach((e, i) => {
@@ -292,6 +293,13 @@ async function eyes(cfgFile, { characters = null, states = null, frames = [0, 15
               const [a, b, c, d] = [await shot(''), await shot(tint), await shot(hide), await shot(hide + tint)];
               const visible = (await page.compare(a, b, { tolerance: 40 })).pixels;
               const total = (await page.compare(c, d, { tolerance: 40 })).pixels;
+              // The near eye is clear of what covers the far one.
+              let near = null;
+              if (e.near && e.occluder) {
+                const nt = `${own(e.near)} { fill: #ff00ff !important; stroke: #ff00ff !important; }`;
+                const seen = (await page.compare(a, await shot(nt), { tolerance: 40 })).pixels, all = (await page.compare(c, await shot(hide + nt), { tolerance: 40 })).pixels;
+                near = all ? +(seen / all).toFixed(2) : 0;
+              }
               const expect = e.expect || (e.occluder ? 'partial' : 'visible');
               let problem = null;
               if (!total) problem = 'the far eye is missing';
@@ -299,8 +307,10 @@ async function eyes(cfgFile, { characters = null, states = null, frames = [0, 15
               else if (expect === 'partial' && visible >= total * 0.98) problem = `the far eye is fully exposed: ${e.occluder || 'the occluder'} doesn't cover it`;
               else if (expect === 'visible' && visible < total * 0.5) problem = 'the far eye is mostly hidden';
               else if (expect === 'hidden' && visible > 0) problem = 'the far eye shows';
+              if (!problem && near === 0) problem = 'the near eye is missing or fully hidden';
+              else if (!problem && near != null && near < 0.95) problem = `the near eye is partly covered by ${e.occluder}`;
               const mark = problem && isAccepted(p, { check: 'eyes', character: ch.name, view: dir || '(as set)' });
-              out.push({ character: ch.name, view: dir || '(as set)', state, frame: f, far: e.far, occluder: e.occluder || null, visible, total, share: total ? +(visible / total).toFixed(2) : 0, ok: !problem || !!mark, problem, ...(mark ? { asIntended: mark.note || true } : {}) });
+              out.push({ character: ch.name, view: dir || '(as set)', state, frame: f, far: e.far, occluder: e.occluder || null, visible, total, share: total ? +(visible / total).toFixed(2) : 0, ok: !problem || !!mark, problem, ...(near != null ? { near: e.near, nearShare: near } : {}), ...(mark ? { asIntended: mark.note || true } : {}) });
             }
           }
         }
@@ -309,6 +319,49 @@ async function eyes(cfgFile, { characters = null, states = null, frames = [0, 15
   } finally { if (!open && page.close) await page.close(); }
   return out;
 }
+
+// How big the characters are next to each other: each one's drawn bounds (its
+// shadow left out) in rig units times its scale in the game
+// (characters.<name>.scale, 1 by default), against a reference character, and
+// a sheet of them all at one scale, `px` pixels tall for the reference.
+// -> {reference, characters: [{character, view, scale, width, height, ratio}], sheet: PNG}
+async function sizes(cfgFile, { characters = null, reference = null, view = null, state = null, frame = 0, px = 96, open } = {}) {
+  const C = require('./config'), cfg = C.load(cfgFile), p = read(cfgFile) || {}, R = require('./render'), PNG = require('./png');
+  const names = cfg.characters.map((c) => c.name);
+  for (const n of [...(characters || []), ...(reference ? [reference] : [])]) if (!names.includes(n)) throw new Error(`no character "${n}" (${names.join(', ')})`);
+  const list = cfg.characters.filter((c) => (!characters || characters.includes(c.name) || c.name === reference) && fs.existsSync(path.join(cfg.out, `${c.name}.rigkit.js`)));
+  if (!list.length) throw new Error('nothing is built yet: rigkit build');
+  const page = open ? await open() : await R.open({ root: path.dirname(cfgFile), size: 480 });
+  const none = '[class*="shadow" i] { visibility: hidden !important; }';
+  const found = [];
+  try {
+    for (const ch of list) {
+      const art = path.resolve(cfg.out, `${ch.name}.rigkit.js`);
+      await page.load(ch.name, art);
+      delete require.cache[art];
+      const meta = require(art).meta || {}, box = C.readRig(ch).box;
+      const inputs = {};
+      let shown = null;
+      if (view) for (const [n, d] of Object.entries(meta.inputs || {})) { const i = (d.views || []).findIndex((c) => (c.mirror ? `${c.view}:mirror` : c.view) === view); if (i >= 0) { inputs[n] = i; shown = view; break; } }
+      const st = state && meta.states.includes(state) ? state : meta.states[0];
+      const im = PNG.decode(await page.frame(ch.name, st, frame, { inputs, css: none }));
+      let x0 = im.width, y0 = im.height, x1 = -1, y1 = -1;
+      for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) { const i = (y * im.width + x) * 4; if (im.data[i + 3] > 20 && (im.data[i] < 245 || im.data[i + 1] < 245 || im.data[i + 2] < 245)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      const scale = ((p.characters || {})[ch.name] || {}).scale || 1, unit = (boxWidth(box) / im.width) * scale;
+      found.push({ character: ch.name, view: shown, state: st, scale, width: x1 < 0 ? 0 : +((x1 - x0 + 1) * unit).toFixed(1), height: y1 < 0 ? 0 : +((y1 - y0 + 1) * unit).toFixed(1), art: boxWidth(box) * scale, inputs });
+    }
+    const ref = (reference && found.find((f) => f.character === reference)) || found.reduce((a, b) => (b.height > a.height ? b : a));
+    const per = ref.height ? px / ref.height : 1, was = page.size, cells = [];
+    for (const f of found) {
+      page.size = Math.max(8, Math.round(f.art * per));
+      cells.push({ label: `${f.character} ${ref.height ? Math.round((100 * f.height) / ref.height) : 0}%`, png: await page.frame(f.character, f.state, frame, { inputs: f.inputs }) });
+    }
+    page.size = was;
+    const rows = []; for (let i = 0; i < cells.length; i += 8) rows.push({ label: '', cells: cells.slice(i, i + 8) });
+    return { reference: ref.character, characters: found.map(({ art, inputs, ...f }) => ({ ...f, ratio: ref.height ? +(f.height / ref.height).toFixed(3) : 0 })), sheet: await page.sheet(`Next to ${ref.character}, ${px} px tall${view ? ` (${view})` : ''}`, rows, { floor: true }) };
+  } finally { if (!open && page.close) await page.close(); }
+}
+const boxWidth = (b) => (Array.isArray(b) ? (b.length === 4 ? b[2] : b[0]) : b.w || b.width);
 
 // Findings marked "as intended": later checks list them as such, and agents
 // leave that art alone. A mark matches by check and character, and by view and
@@ -448,4 +501,4 @@ function harnesses(root) {
   };
 }
 
-module.exports = { viewsOf, viewsOfRoot, viewsOfSettings, setOf, REPORT_ONLY, isAccepted, accept, setupOfProject, runMake, rigNote, KEY_NAMES, KEY_PAGES, keys, saveKey, harnesses, readRoot, aiOf, VERSION, PERSPECTIVES, AI_MODES, HARNESSES, IMAGES, fileOf, exists, read, write, validate, warnings, check, eyes, removeCharacter, setupOf };
+module.exports = { sizes, viewsOf, viewsOfRoot, viewsOfSettings, setOf, REPORT_ONLY, isAccepted, accept, setupOfProject, runMake, rigNote, KEY_NAMES, KEY_PAGES, keys, saveKey, harnesses, readRoot, aiOf, VERSION, PERSPECTIVES, AI_MODES, HARNESSES, IMAGES, fileOf, exists, read, write, validate, warnings, check, eyes, removeCharacter, setupOf };

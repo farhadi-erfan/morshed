@@ -203,9 +203,10 @@ async function openChromium({ root, size = 240, virtual = true, browser: browser
       return { ...r, diff: Buffer.from(r.diff, 'base64') };
     },
     // A contact sheet: rows of labelled images. rows: [{label, cells: [{label, png}]}] -> PNG
-    async sheet(title, rows) {
+    // floor: images stand on the cells' bottom edge (characters side by side), instead of hanging from the top.
+    async sheet(title, rows, { floor = false } = {}) {
       const data = rows.map((r) => ({ label: r.label, cells: r.cells.map((c) => ({ label: c.label, png: c.png ? c.png.toString('base64') : null, bad: !!c.bad })) }));
-      const b64 = await page.evaluate(async ({ title, data }) => {
+      const b64 = await page.evaluate(async ({ title, data, floor }) => {
         const img = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/png;base64,' + src; });
         const ims = await Promise.all(data.flatMap((r) => r.cells.map((c) => (c.png ? img(c.png) : null))));
         const cw = Math.max(80, ...ims.filter(Boolean).map((i) => i.width)), ch = Math.max(80, ...ims.filter(Boolean).map((i) => i.height));
@@ -220,12 +221,12 @@ async function openChromium({ root, size = 240, virtual = true, browser: browser
           r.cells.forEach((cell, ci) => {
             const im = ims[k++], cx = lw + ci * (cw + 6);
             x.strokeStyle = cell.bad ? '#d0021b' : '#ddd'; x.lineWidth = cell.bad ? 3 : 1; x.strokeRect(cx - 1, y - 1, cw + 2, ch + 2);
-            if (im) x.drawImage(im, cx, y);
+            if (im) x.drawImage(im, cx, floor ? y + ch - im.height : y);
             x.fillStyle = cell.bad ? '#d0021b' : '#555'; x.font = '11px sans-serif'; x.fillText(cell.label, cx, y + ch + 12);
           });
         });
         return c.toDataURL('image/png').split(',')[1];
-      }, { title, data });
+      }, { title, data, floor });
       return Buffer.from(b64, 'base64');
     },
     close: () => browser.close(),

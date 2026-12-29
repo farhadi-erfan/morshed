@@ -120,4 +120,17 @@ assert.notStrictEqual(r.status, 0);
 assert.match(r.stderr, /isn.t in a git repository/);
 
 fs.rmSync(tmp, { recursive: true, force: true });
+// Opening a project leaves git clean: SQLite's files beside an open project file are ignored in this clone.
+{
+  const G = require('../js/lib/gitview'), B2 = require('../js/lib/barare'), { execFileSync: run } = require('child_process');
+  const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rigkit-gitopen-')), git = (...a) => run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: d, encoding: 'utf8' });
+  git('init', '-q');
+  const f = path.join(d, 'one.barare'); { const p = B2.open(f, { create: true }); p.put('a.json', '{}'); p.close(); }
+  git('add', '-A'); git('commit', '-qm', 'x');
+  assert.strictEqual(G.ignoreOpenFiles(d), true); assert.strictEqual(G.ignoreOpenFiles(d), false, 'once');
+  fs.writeFileSync(f + '-wal', ''); fs.writeFileSync(f + '-shm', '');
+  assert.strictEqual(git('status', '--short'), '');
+  fs.rmSync(d, { recursive: true, force: true });
+  assert.strictEqual(G.ignoreOpenFiles(require('os').tmpdir()), false, 'not a git folder: nothing to do');
+}
 console.log('git view: ok');

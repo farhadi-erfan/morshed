@@ -51,7 +51,7 @@ const cfg = require(path.join(tmp, 'js/lib/config')).load(cfgFile);
   assert.strictEqual(r.by, 'your command');
   assert.strictEqual(r.applied, 7);
   assert.strictEqual(r.errors.length, 1);
-  assert.match(r.errors[0], /^clip: there's no actor nobody/);
+  assert.match(r.errors[0], /^clip nobody \(operation \d+\): there's no actor nobody/);
   assert.deepStrictEqual(r.missing, ['a wave: used idle']);
   assert.strictEqual(r.scenario.duration, 6);
   assert.deepStrictEqual(r.scenario.actors[0].clips.map((c) => [c.t, c.state]), [[0, 'idle'], [1, 'walk']]);
@@ -66,6 +66,20 @@ const cfg = require(path.join(tmp, 'js/lib/config')).load(cfgFile);
   assert.strictEqual(q.scenario, null);
   const bad = SA.normalize({ reply: 'x', changed: true, ops_json: '{not json', missing: [], beats: [] }, SC.read(cfgFile, 'ad'), { apply: SC.apply, normalize: SC.normalize });
   assert.match(bad.errors[0], /weren't readable/);
+
+  // An agent's answer is checked whole before its task is done: one bad actor id refuses it, with every
+  // operation it broke, and the task stays the agent's to send again.
+  const AG = require(path.join(tmp, 'js/lib/agent')), ST = require(path.join(tmp, 'js/lib/state'));
+  const ad = SC.read(cfgFile, 'ad'), before = JSON.stringify(ad);
+  assert.match(SA.prompt({ scenario: ad, characters: [], others: [] }, 'x'), /lowercase letters, digits and -/);
+  const id = AG.submit(tmp, 'chat', { schema: SA.schema(), check: { kind: 'scenario', scenario: ad, config: cfgFile } });
+  AG.claim(tmp, id, 'test');
+  const answer = (tack) => ({ json: { reply: 'ok', changed: true, missing: [], beats: [], ops_json: JSON.stringify([{ do: 'actor-add', character: 'scout', id: tack }, { do: 'key', target: tack, prop: 'x', t: 0, value: 1 }, { do: 'marker', t: 3, name: 'Ambush' }]) } });
+  assert.throws(() => AG.complete(tmp, id, answer('rearTack')), (e) => /2 operations can't be applied/.test(e.message) && /actor-add rearTack \(operation 1\)/.test(e.message) && /key rearTack \(operation 2\)/.test(e.message));
+  assert.strictEqual(AG.get(tmp, id).state, 'claimed');
+  assert.strictEqual(AG.complete(tmp, id, answer('rear-tack')).state, 'done');
+  assert.strictEqual(JSON.stringify(SC.read(cfgFile, 'ad')), before, 'the scenario itself is untouched');
+  ST.close(tmp);
 
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('scenario assistant: ok');

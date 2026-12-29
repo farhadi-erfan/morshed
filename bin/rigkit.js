@@ -13,7 +13,8 @@ const KIT = path.join(__dirname, '..');
 const HELP = `rigkit - vector characters drawn in code, animated as SVG (Rive: an opt-in fallback export)
 
   rigkit project [show] | check [--strict] | set '<json>' [--yes] | start <char>
-                 | remove <char> | eyes [char…] | accept|unaccept <char> --check eyes|gait
+                 | remove <char> | eyes [char…] [--states a,b --frames 0,15]
+                 | sizes [char…] [--reference c --view v --at 96] | accept|unaccept <char> --check eyes|gait
                              the project's settings: the views every character is
                              drawn in (views.drawn: name and kind), the AI setup,
                              required directions; check lists each character's
@@ -658,6 +659,7 @@ function openProjectFile(file, { hosted = false } = {}) {
   // Saving: the working copy's changes go into the file, and what changed in
   // the file elsewhere comes out (told to the studio's pages, follow.js).
   const F = require('../js/lib/follow'), B = require('../js/lib/barare');
+  if (['editor', 'mcp'].includes(cmd)) require('../js/lib/gitview').ignoreOpenFiles(path.dirname(path.resolve(file)));
   let busy = false, logAt = 0;
   try { logAt = F.end(B.open(file)); } catch (e) { /* read when first saved */ }
   const save = () => {
@@ -755,23 +757,35 @@ try {
     (async () => {
       const cfgFile = path.resolve(opt('--config') || 'rigkit.config.js');
       const P = require('../js/lib/project'), sub = args[1] || 'show';
+      // Names after the subcommand, without options and their values.
+      const names = (from) => args.slice(from).filter((x, i, l) => !x.startsWith('--') && !(i && /^--(states|frames|reference|view|state|frame|at|out|config)$/.test(l[i - 1])));
       if (sub === 'show') return console.log(JSON.stringify({ settings: P.read(cfgFile) || {}, keys: Object.fromEntries(Object.entries(P.keys()).map(([k, v]) => [k, v.set ? 'set' : 'not set'])) }, null, 2));
       if (sub === 'check') {
         const r = P.check(cfgFile);
+        if (flag('--json')) { console.log(JSON.stringify(r, null, 2)); if (flag('--strict') && r.some((c) => c.error || c.missing.length)) process.exit(1); return; }
         console.log(`project views: ${P.viewsOf(cfgFile).map((v) => (v.kind === v.name ? v.name : `${v.name} (${v.kind})`)).join(', ')}`);
         for (const c of r) if (c.error) console.log(`${c.character.padEnd(12)} broken: ${c.error}`); else console.log(`${c.character.padEnd(12)} ${('has ' + (c.views || []).join(', ')).padEnd(26)} ${c.missing.length ? 'missing ' + c.missing.join(', ') : 'all required directions'}${c.directions.filter((d) => d.fallback).map((d) => `; ${d.direction} uses ${d.view} (fallback)`).join('')}${c.unverified.length ? `; unverified: ${c.unverified.join(', ')} (no eye rules)` : ''}`);
         if (flag('--strict') && r.some((c) => c.error || c.missing.length)) process.exit(1);
         return;
       }
       if (sub === 'eyes') {
-        const only = args.slice(2).filter((x) => !x.startsWith('--'));
-        const r = await P.eyes(cfgFile, { characters: only.length ? only : null });
+        const only = names(2), split = (k) => (opt(k) ? opt(k).split(',').map((x) => x.trim()).filter(Boolean) : null);
+        const r = await P.eyes(cfgFile, { characters: only.length ? only : null, states: split('--states'), ...(split('--frames') ? { frames: split('--frames').map(Number) } : {}) });
+        if (flag('--json')) { console.log(JSON.stringify(r, null, 2)); if (flag('--strict') && r.some((x) => !x.ok)) process.exit(1); return; }
         if (!r.length) return console.log('no eye rules: add characters.<name>.eyes to rigkit.project.json');
         for (const x of r) console.log(`${x.asIntended ? 'ok* ' : x.ok ? 'ok  ' : 'FAIL'} ${x.character} ${x.view} ${x.state}@${x.frame}: far eye ${x.far} ${Math.round(x.share * 100)}% visible${x.problem ? ` — ${x.problem}` : ''}`);
         if (r.some((x) => x.asIntended)) console.log('ok* = marked as intended (rigkit project accept)');
         if (r.some((x) => !x.ok)) console.log(P.REPORT_ONLY);
         if (flag('--strict') && r.some((x) => !x.ok)) process.exit(1);
         return;
+      }
+      if (sub === 'sizes') {
+        const r = await P.sizes(cfgFile, { characters: names(2).length ? names(2) : null, reference: opt('--reference') || null, view: opt('--view') || null, state: opt('--state') || null, frame: +opt('--frame', 0), px: +opt('--at', 96) });
+        const f = path.resolve(opt('--out') || path.join(process.env.RIGKIT_PROJECT_FILE ? path.dirname(path.resolve(process.env.RIGKIT_PROJECT_FILE)) : path.dirname(cfgFile), 'rigkit-render', 'sizes.png'));
+        fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, r.sheet);
+        if (flag('--json')) return console.log(JSON.stringify({ reference: r.reference, characters: r.characters, sheet: f }, null, 2));
+        for (const c of r.characters) console.log(`${c.character.padEnd(14)} ${String(c.height).padStart(7)} tall ${String(c.width).padStart(7)} wide  ${Math.round(c.ratio * 100)}% of ${r.reference}${c.scale !== 1 ? `  (scale ${c.scale})` : ''}`);
+        return console.log(`side by side: ${path.relative(process.cwd(), f)}`);
       }
       if (sub === 'accept' || sub === 'unaccept') {
         const who = args[2];

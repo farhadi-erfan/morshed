@@ -25,6 +25,16 @@ assert.strictEqual(L.projectDir(path.join(proj, 'characters', 'pip', 'edits', 'p
 assert.strictEqual(L.projectDir(tmp, H), null);
 assert.strictEqual(L.projectDir(path.join(tmp, 'nope'), H), null);
 
+// Asking for access before reading: says when it's waiting, and which folders it may not read.
+(async () => {
+  const said = [], err = (code) => Object.assign(new Error(code), { code });
+  const readdir = async (d) => { if (/slow/.test(d)) await new Promise((r) => setTimeout(r, 60)); if (/shut/.test(d)) throw err('EPERM'); if (/\.barare$/.test(d)) throw err('ENOTDIR'); if (/gone/.test(d)) throw err('ENOENT'); return []; };
+  assert.deepStrictEqual(await L.askAccess(['/a/slow', '/a/quick', '/a/shut', '/a/gone', '/a/shut/x.barare', '/a/x.barare', null], { readdir, after: 20, waiting: (d) => said.push(d) }), ['/a/shut', '/a/shut/x.barare']);
+  assert.deepStrictEqual(said, ['/a/slow']);
+  assert.strictEqual(L.askedFor('/u/me/Documents/x/y', '/u/me'), '/u/me/Documents');
+  assert.strictEqual(L.askedFor('/u/me/code/y', '/u/me'), '/u/me/code/y');
+})().catch((e) => { console.error(e); process.exit(1); });
+
 // Versions.
 assert.strictEqual(L.cmpVersion('0.21.0', '0.22.1'), -1);
 assert.strictEqual(L.cmpVersion('1.0.0', '0.99.9'), 1);

@@ -58,6 +58,20 @@ const scout = cfg.characters.find((c) => c.name === 'scout');
   assert.deepStrictEqual(r.findings.filter((f) => /skate|ground|airborne|arms/.test(f.kind)), [], JSON.stringify(r.findings));
   assert.ok(r.info.some((i) => /walk, side view: planted feet carry the character 20\.0/.test(i)), r.info.join('\n'));
 }
+// Declared attachments: a foot whose drawing leaves the body it hangs on is caught, with where and by how much.
+{
+  const pair = (more) => ({ ...scout.options, gait: { attach: [{ foot: 'footL', to: 'body', ...more }] } });
+  const far = () => { const p = topdown.poses({ step: 10 }); p.walk.parts.footL = { ...p.walk.parts.footL, y: M.swing(1, 0, 30) }; return p; };
+  const det = (ch) => C.analyse(cfg, ch).findings.filter((f) => f.kind === 'detached');
+  assert.deepStrictEqual(det({ ...scout, options: pair() }), [], 'scout\'s feet stay under the body');
+  assert.deepStrictEqual(det({ ...scout, poses: far }), [], 'nothing declared, nothing checked');
+  const [f] = det({ ...scout, poses: far, options: pair() });
+  assert.ok(f && f.state === 'walk' && f.view === 'down' && f.part === 'footL' && f.to === 'body' && f.gap > 10 && f.frames > 1 && f.frame > 0, JSON.stringify(f));
+  assert.deepStrictEqual(det({ ...scout, poses: far, options: pair({ max: 60 }) }), [], 'max allows a gap');
+  assert.ok(det({ ...scout, options: pair({ at: [0, 0], on: [0, 5] }) }).length, 'points instead of shapes');
+  assert.match(det({ ...scout, options: { gait: { attach: [{ foot: 'bootL', to: 'body' }] } } })[0].text, /not checked/);
+  assert.throws(() => C.analyse(cfg, { ...scout, options: { gait: { attach: [{ foot: 'footL' }] } } }), /foot, to/);
+}
 // A sine walk (eased feet, arms with the same-side foot) and a wrong ground are caught.
 {
   const sine = () => ({

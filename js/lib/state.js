@@ -31,57 +31,91 @@ function sqlite() {
   return DatabaseSync;
 }
 
-const SCHEMA = `
+const KEPT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS work_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS work_tasks (id TEXT PRIMARY KEY, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS work_tasks_state ON work_tasks (state, created);
-CREATE TABLE IF NOT EXISTS work_changes (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS work_versions (id TEXT NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL, by TEXT, note TEXT, auto INTEGER NOT NULL DEFAULT 0, files TEXT NOT NULL, PRIMARY KEY (name, id));
 CREATE TABLE IF NOT EXISTS work_blobs (hash TEXT PRIMARY KEY, data BLOB NOT NULL);
 `;
+const SCHEMA = `${KEPT_SCHEMA}
+CREATE TABLE IF NOT EXISTS work_tasks (id TEXT PRIMARY KEY, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS work_tasks_state ON work_tasks (state, created);
+CREATE TABLE IF NOT EXISTS work_changes (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, body TEXT NOT NULL);
+`;
 
 const DBS = new Map(); // project root -> open database
-let depth = 0; // inside a transaction (tx)
-// The state's file: .rigkit/state.db in the project, or, for a project kept as
-// one file (opened through its working copy, .rigkit/work), that file itself
-// (its tables are named work_*, apart from the project's own).
-// A hosted studio keeps it apart (RIGKIT_STATE_APART, bin/rigkit.js): git commits
-// and replaces its project file, and working state would make a commit by itself.
+const KEPT = new Map(); // project root -> its project file, open for what's kept in it
+const DEPTH = new Map(); // open database -> inside a transaction (on)
+// Working state is this computer's: .rigkit/state.db in the project's folder (a
+// project file's is in its working copy). Opening a project must not change
+// what git sees, so an agent's heartbeat, its tasks and the change log stay here.
+const fileOf = (root) => path.join(path.resolve(root), '.rigkit', 'state.db');
+// What belongs to the project itself goes along with a project kept as one
+// file: the saved versions and the chat (KEEP_KEYS) are in that file, in
+// tables named work_*, apart from its content. It's written only when a
+// version is saved or a message is sent.
+// A hosted studio keeps these apart too (RIGKIT_STATE_APART, bin/rigkit.js):
+// git commits and replaces its project file, and they'd make a commit by themselves.
+const KEEP_KEYS = new Set(['coordinator']);
 function projectFileOf(root) {
   if (process.env.RIGKIT_STATE_APART) return null;
   if (path.basename(root) !== 'work' || path.basename(path.dirname(root)) !== '.rigkit') return null;
   const d = path.dirname(path.dirname(root));
   try { const l = fs.readdirSync(d).filter((x) => /\.barare$/i.test(x)); return l.length === 1 ? path.join(d, l[0]) : null; } catch (e) { return null; }
 }
-const fileOf = (root) => projectFileOf(path.resolve(root)) || path.join(path.resolve(root), '.rigkit', 'state.db');
+const tablesOf = (d, schema = 'main') => new Set(d.prepare(`SELECT name FROM ${schema}.sqlite_master WHERE type = 'table'`).all().map((r) => r.name));
+
+// The database that keeps versions and the chat: the project file, else the
+// state's own. For reading, null when the file has none yet (nothing is made).
+function kept(root, write = false) {
+  const key = path.resolve(root), f = projectFileOf(key);
+  if (!f) return db(root);
+  let d = KEPT.get(key);
+  if (d && !DEPTH.get(d) && !fs.existsSync(f)) { try { d.close(); } catch (e) { /* gone */ } KEPT.delete(key); d = null; }
+  if (!d) {
+    d = new (sqlite())(f);
+    d.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
+    KEPT.set(key, d);
+  }
+  const have = tablesOf(d);
+  if (!write) return have.has('work_kv') && have.has('work_versions') ? d : null;
+  if (!have.has('work_kv') || !have.has('work_versions')) d.exec(KEPT_SCHEMA);
+  // An earlier rigkit kept the working state here too: it's in state.db now.
+  if (have.has('work_tasks') || have.has('work_changes')) {
+    db(root);
+    on(d, () => d.exec(`DROP TABLE IF EXISTS work_tasks; DROP TABLE IF EXISTS work_changes; DELETE FROM work_kv WHERE key NOT IN (${[...KEEP_KEYS].map((k) => `'${k}'`).join(', ')})`));
+  }
+  return d;
+}
 
 function db(root) {
   const key = path.resolve(root);
   const f = fileOf(key);
   let d = DBS.get(key);
   // Someone removed .rigkit/ while it was open: start a fresh file, as another process would.
-  if (d && !depth && !fs.existsSync(f)) { try { d.close(); } catch (e) { /* gone */ } DBS.delete(key); d = null; }
+  if (d && !DEPTH.get(d) && !fs.existsSync(f)) { try { d.close(); } catch (e) { /* gone */ } DBS.delete(key); d = null; }
   if (d) return d;
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const DB = sqlite();
   d = new DB(f);
   d.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
   // Tables from before they were named work_* (a state.db made by an earlier rigkit).
-  const have = new Set(d.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
-  if (!f.endsWith('.barare')) for (const t of ['kv', 'tasks', 'changes', 'versions', 'blobs']) if (have.has(t) && !have.has('work_' + t)) d.exec(`ALTER TABLE ${t} RENAME TO work_${t}`);
+  const have = tablesOf(d);
+  for (const t of ['kv', 'tasks', 'changes', 'versions', 'blobs']) if (have.has(t) && !have.has('work_' + t)) d.exec(`ALTER TABLE ${t} RENAME TO work_${t}`);
   d.exec(SCHEMA);
   DBS.set(key, d);
-  // A project file whose working copy had its own state.db: bring it in once.
-  const old = path.join(key, '.rigkit', 'state.db');
-  if (f.endsWith('.barare') && fs.existsSync(old)) {
+  // An earlier rigkit kept this inside the project file: copied from there once.
+  const pf = projectFileOf(key);
+  if (pf && fs.existsSync(pf) && d.prepare('PRAGMA user_version').get().user_version < 1) {
     try {
-      const o = new DB(old), names = new Set(o.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name)); o.close();
-      d.exec(`ATTACH DATABASE '${old.replace(/'/g, "''")}' AS old`);
-      tx(key, () => { for (const t of ['kv', 'tasks', 'changes', 'versions', 'blobs']) { const from = names.has('work_' + t) ? 'work_' + t : names.has(t) ? t : null; if (from) d.exec(`INSERT OR IGNORE INTO work_${t} SELECT * FROM old.${from}`); } });
-      d.exec('DETACH DATABASE old');
-      fs.renameSync(old, old + '.moved');
-      for (const x of ['-wal', '-shm']) fs.rmSync(old + x, { force: true });
-    } catch (e) { /* keep using it as it is */ }
+      d.exec(`ATTACH DATABASE '${pf.replace(/'/g, "''")}' AS pf`);
+      try {
+        const from = tablesOf(d, 'pf');
+        on(d, () => {
+          if (from.has('work_kv')) d.exec(`INSERT OR IGNORE INTO work_kv SELECT * FROM pf.work_kv WHERE key NOT IN (${[...KEEP_KEYS].map((k) => `'${k}'`).join(', ')})`);
+          for (const t of ['work_tasks', 'work_changes']) if (from.has(t)) d.exec(`INSERT OR IGNORE INTO ${t} SELECT * FROM pf.${t}`);
+        });
+      } finally { d.exec('DETACH DATABASE pf'); }
+    } catch (e) { /* the file is busy or unreadable: start afresh, it's only working state */ }
   }
   if (d.prepare('PRAGMA user_version').get().user_version < 1) {
     tx(key, () => { if (d.prepare('PRAGMA user_version').get().user_version < 1) { migrate(key, d); d.exec('PRAGMA user_version = 1'); } });
@@ -89,34 +123,36 @@ function db(root) {
   }
   return d;
 }
-function close(root) { const k = path.resolve(root); const d = DBS.get(k); if (d) { try { d.close(); } catch (e) { /* closed */ } DBS.delete(k); } }
+function close(root) { const k = path.resolve(root); for (const M of [DBS, KEPT]) { const d = M.get(k); if (d) { try { d.close(); } catch (e) { /* closed */ } M.delete(k); } } }
 
 // One read-modify-write at a time across every process: BEGIN IMMEDIATE takes
 // the write lock up front (other writers wait up to busy_timeout).
-function tx(root, fn) {
-  const d = DBS.get(path.resolve(root)) || db(root);
-  if (depth) return fn(d);
+function on(d, fn) {
+  if (DEPTH.get(d)) return fn(d);
   d.exec('BEGIN IMMEDIATE');
-  depth++;
+  DEPTH.set(d, 1);
   try { const r = fn(d); d.exec('COMMIT'); return r; }
   catch (e) { try { d.exec('ROLLBACK'); } catch (e2) { /* none open */ } throw e; }
-  finally { depth--; }
+  finally { DEPTH.delete(d); }
 }
+const tx = (root, fn) => on(DBS.get(path.resolve(root)) || db(root), fn);
 
 // ---- kv ------------------------------------------------------------------------
 function get(root, key, dflt = null) {
-  const r = db(root).prepare('SELECT value FROM work_kv WHERE key = ?').get(key);
+  const d = KEEP_KEYS.has(key) ? kept(root) : db(root);
+  const r = d && d.prepare('SELECT value FROM work_kv WHERE key = ?').get(key);
   if (!r) return dflt;
   try { return JSON.parse(r.value); } catch (e) { return dflt; }
 }
+const kvOf = (root, key) => (KEEP_KEYS.has(key) ? kept(root, true) : db(root)); // for writing
 function set(root, key, value) {
-  db(root).prepare('INSERT INTO work_kv (key, value, at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, at = excluded.at').run(key, JSON.stringify(value), Date.now());
+  kvOf(root, key).prepare('INSERT INTO work_kv (key, value, at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, at = excluded.at').run(key, JSON.stringify(value), Date.now());
   return value;
 }
-function del(root, key) { db(root).prepare('DELETE FROM work_kv WHERE key = ?').run(key); }
+function del(root, key) { kvOf(root, key).prepare('DELETE FROM work_kv WHERE key = ?').run(key); }
 // Read, change, write one value under the write lock. fn(value) returns the new value (or mutates it).
 function change(root, key, fn, dflt = null) {
-  return tx(root, () => { const v = get(root, key, dflt); const n = fn(v); const out = n === undefined ? v : n; set(root, key, out); return out; });
+  return on(kvOf(root, key), () => { const v = get(root, key, dflt); const n = fn(v); const out = n === undefined ? v : n; set(root, key, out); return out; });
 }
 
 // ---- tasks ---------------------------------------------------------------------
@@ -152,11 +188,11 @@ function logEnd(root, dflt = 0) { const r = db(root).prepare('SELECT MAX(seq) AS
 
 // ---- versions ----------------------------------------------------------------------
 const rowVersion = (r) => (r ? { id: r.id, name: r.name, at: r.at, by: r.by || '', note: r.note || '', auto: !!r.auto, files: JSON.parse(r.files) } : null);
-function versionList(root, name) { return db(root).prepare('SELECT * FROM work_versions WHERE name = ? ORDER BY at DESC, id DESC').all(name).map(rowVersion); }
-function versionGet(root, name, id) { return rowVersion(db(root).prepare('SELECT * FROM work_versions WHERE name = ? AND id = ?').get(name, id)); }
+function versionList(root, name) { const d = kept(root); return d ? d.prepare('SELECT * FROM work_versions WHERE name = ? ORDER BY at DESC, id DESC').all(name).map(rowVersion) : []; }
+function versionGet(root, name, id) { const d = kept(root); return d ? rowVersion(d.prepare('SELECT * FROM work_versions WHERE name = ? AND id = ?').get(name, id)) : null; }
 // meta: {id, name, at, by, note, auto, files: {rel: hash}}; data: {hash: Buffer} for the files not stored yet.
 function versionPut(root, meta, data = {}) {
-  return tx(root, (d) => {
+  return on(kept(root, true), (d) => {
     const put = d.prepare('INSERT OR IGNORE INTO work_blobs (hash, data) VALUES (?, ?)');
     for (const [h, buf] of Object.entries(data)) put.run(h, buf);
     d.prepare('INSERT INTO work_versions (id, name, at, by, note, auto, files) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(name, id) DO UPDATE SET at = excluded.at, by = excluded.by, note = excluded.note, auto = excluded.auto, files = excluded.files')
@@ -165,9 +201,10 @@ function versionPut(root, meta, data = {}) {
   });
 }
 // A character's key changed (charkey.js): its versions follow it.
-function versionRename(root, from, to) { return tx(root, (d) => d.prepare('UPDATE work_versions SET name = ? WHERE name = ?').run(to, from).changes); }
+function versionRename(root, from, to) { const k = kept(root); return k ? on(k, (d) => d.prepare('UPDATE work_versions SET name = ? WHERE name = ?').run(to, from).changes) : 0; }
 function versionDrop(root, name, id) {
-  tx(root, (d) => { d.prepare('DELETE FROM work_versions WHERE name = ? AND id = ?').run(name, id); gcBlobs(d); });
+  const k = kept(root);
+  if (k) on(k, (d) => { d.prepare('DELETE FROM work_versions WHERE name = ? AND id = ?').run(name, id); gcBlobs(d); });
 }
 function gcBlobs(d) {
   const used = new Set();
@@ -175,8 +212,8 @@ function gcBlobs(d) {
   const del = d.prepare('DELETE FROM work_blobs WHERE hash = ?');
   for (const r of d.prepare('SELECT hash FROM work_blobs').all()) if (!used.has(r.hash)) del.run(r.hash);
 }
-function hasBlob(root, h) { return !!db(root).prepare('SELECT 1 AS x FROM work_blobs WHERE hash = ?').get(h); }
-function blob(root, h) { const r = db(root).prepare('SELECT data FROM work_blobs WHERE hash = ?').get(h); return r ? Buffer.from(r.data) : null; }
+function hasBlob(root, h) { const d = kept(root); return !!d && !!d.prepare('SELECT 1 AS x FROM work_blobs WHERE hash = ?').get(h); }
+function blob(root, h) { const d = kept(root), r = d && d.prepare('SELECT data FROM work_blobs WHERE hash = ?').get(h); return r ? Buffer.from(r.data) : null; }
 
 // ---- the files this used to be --------------------------------------------------------
 const OLD = ['agent/heartbeat.json', 'agent/presence.json', 'agent/tasks', 'agent.json', 'agent-control.json', 'changes.jsonl', 'coordinator.json', 'versions'];
@@ -229,4 +266,4 @@ function cleanOld(root) {
   try { if (!fs.readdirSync(path.join(dir, 'agent')).length) fs.rmdirSync(path.join(dir, 'agent')); } catch (e) { /* not there */ }
 }
 
-module.exports = { sqlite, db, close, tx, fileOf, get, set, del, change, taskGet, taskPut, taskList, taskDrop, logAdd, logSince, logEnd, versionList, versionGet, versionPut, versionDrop, versionRename, hasBlob, blob, KEEP };
+module.exports = { sqlite, db, kept, close, tx, fileOf, get, set, del, change, taskGet, taskPut, taskList, taskDrop, logAdd, logSince, logEnd, versionList, versionGet, versionPut, versionDrop, versionRename, hasBlob, blob, KEEP };

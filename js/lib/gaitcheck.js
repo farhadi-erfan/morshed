@@ -8,6 +8,10 @@
 //   facing     a front or back view whose face looks to one side
 //   feet-turn  front or back feet drawn pointing to one side
 //   hidden     a foot mostly covered by parts drawn in front of it
+//   detached   a foot that comes away from what it hangs on, for the pairs the
+//              character declares: gait: { attach: [{ foot: 'footL', to: 'body' }] }
+//              (max: rig units allowed, 0.5 by default; views: only these;
+//              at and on: a point on each instead of the drawn shapes)
 //
 // Travel direction per view, in the view's own drawing (screen x right, y
 // down): from its name (side/right +x, left -x, down/front +y, up/back -y,
@@ -86,6 +90,36 @@ function flatten(root) {
   return { parts, shapes };
 }
 
+// The attachment pairs a character declares, checked.
+function attachOf(list, who) {
+  if (list == null) return [];
+  if (!Array.isArray(list)) throw new Error(`${who}: gait.attach is a list of pairs, [{ foot: 'footL', to: 'body' }]`);
+  const pt = (v) => v == null || (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite));
+  return list.map((a, i) => {
+    if (!a || typeof a.foot !== 'string' || typeof a.to !== 'string' || !pt(a.at) || !pt(a.on) || (a.max != null && !(a.max >= 0)) || (a.views != null && !Array.isArray(a.views))) throw new Error(`${who}: gait.attach[${i}] is { foot, to, max?, views?, at?: [x, y], on?: [x, y] }`);
+    return { ...a, max: a.max == null ? 0.5 : a.max };
+  });
+}
+const stroked = (shape) => !!(shape.paint && shape.paint.stroke && shape.paint.stroke !== 'none');
+const filledOrLine = (shape) => filled(shape) || stroked(shape);
+const lineHalf = (shape) => (stroked(shape) ? (+(shape.paint.width != null ? shape.paint.width : shape.paint.strokeWidth) || 0) / 2 : 0);
+// How far apart two sets of drawn shapes are (0 when any touch or overlap; line widths count).
+function gapOf(as, bs) {
+  const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const side = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const cross = (a, b, c, d) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+  const segs = (s) => (s.pts.length === 1 ? [[s.pts[0], s.pts[0]]] : s.pts.slice(1).map((p, i) => [s.pts[i], p]).concat(s.closed ? [[s.pts[s.pts.length - 1], s.pts[0]]] : []));
+  let best = Infinity;
+  for (const a of as) for (const b of bs) {
+    if ((b.closed && inside(a.pts[0], b.pts)) || (a.closed && inside(b.pts[0], a.pts))) return 0;
+    for (const [p, q] of segs(a)) for (const [r, t] of segs(b)) {
+      if (cross(p, q, r, t)) return 0;
+      best = Math.min(best, Math.min(seg(p, r, t), seg(q, r, t), seg(r, p, q), seg(t, p, q)) - a.pad - b.pad);
+    }
+  }
+  return Math.max(0, best);
+}
+
 function analyse(cfg, ch, { states: only } = {}) {
   const rig = readRig(ch);
   const Rz = resolve(rig, setupFor(cfg, ch), ch.options);
@@ -93,7 +127,9 @@ function analyse(cfg, ch, { states: only } = {}) {
   const axes = {};
   for (const v of Object.keys(rig.views || { main: 1 })) axes[v] = dirOf(v, opt.axes && Object.prototype.hasOwnProperty.call(opt.axes, v) ? opt.axes[v] : undefined);
   const findings = [];
-  const add = (kind, where, text, fix) => findings.push({ kind, where, text, fix });
+  const add = (kind, where, text, fix, more) => findings.push({ kind, where, text, fix, ...more });
+  const attach = attachOf(opt.attach, ch.name);
+  const attached = new Set();
   const views = rig.views || { main: rig };
   const states = Rz.states.filter((s) => (only ? only.includes(s.name) : /walk|run|jog|trot|sprint/i.test(s.name)));
   for (const n of only || []) if (!Rz.states.some((s) => s.name === n)) throw new Error(`${ch.name} has no state "${n}"`);
@@ -206,6 +242,25 @@ function analyse(cfg, ch, { states: only } = {}) {
           if (hiddenFrames / total > 0.3) add('hidden', `${where}, ${f.name}`, `${f.name} is mostly hidden (under 25% visible) in ${Math.round((100 * hiddenFrames) / total)}% of the cycle, so the walk reads as hopping on one foot`, `keep the feet visible through the step: draw them in front of the hem (Parts order), shorten or open the hem, or step less far up the screen (a smaller \`step\`/stride)`);
         }
       }
+      // Feet that must stay on what they hang on, measured every frame.
+      for (const a of attach) {
+        if (a.views && !a.views.includes(view)) continue;
+        if (!byName[a.foot] || !byName[a.to]) continue; // another view's parts
+        attached.add(a);
+        const under = (n, top) => { for (let p = byName[n]; p; p = byName[p.parent]) if (p.name === top) return true; return false; };
+        const drawn = (name, not) => polysOf(name).filter((x) => filledOrLine(x.node) && !(under(not, name) && under(x.owner, not)));
+        const A = a.at ? null : drawn(a.foot, a.to), Bs = a.on ? null : drawn(a.to, a.foot);
+        if ((A && !A.length) || (Bs && !Bs.length)) { add('detached', `${where}, ${a.foot}`, `can't tell whether ${a.foot} stays on ${a.to}: ${A && !A.length ? a.foot : a.to} has no shapes in this view`, 'name a point on it (at, on) in the pair'); continue; }
+        let worst = { gap: 0, frame: 0 }, apart = 0;
+        for (let fr = 0; fr < N; fr++) {
+          const t = fr / N;
+          const put = (list, pt, name) => (list ? list.map((x) => ({ pts: polygon(x.node.paths[0]).map((p) => ap(matrixAt(x.owner, s, t), p)), pad: lineHalf(x.node), closed: filled(x.node) })) : [{ pts: [ap(matrixAt(name, s, t), pt)], pad: 0, closed: false }]);
+          const gap = gapOf(put(A, a.at, a.foot), put(Bs, a.on, a.to));
+          if (gap > a.max) apart++;
+          if (gap > worst.gap) worst = { gap, frame: fr };
+        }
+        if (apart) add('detached', `${where}, ${a.foot}`, `${a.foot} comes away from ${a.to} by up to ${worst.gap.toFixed(1)} units (frame ${worst.frame} of ${N}; apart in ${apart} frame${apart === 1 ? '' : 's'})`, `draw a leg between them that reaches (longer, or its own part under ${a.to} turned toward the foot), or shorten the step or the lift`, { state: s.name, view, part: a.foot, to: a.to, frame: worst.frame, gap: +worst.gap.toFixed(3), frames: apart });
+      }
       if (!dir) continue;
       // k 0: travel is level (a side view; lifting is up the screen, apart from
       // travel); else lifting and travel share the screen's y.
@@ -308,6 +363,8 @@ function analyse(cfg, ch, { states: only } = {}) {
       }
     }
   }
+  // A pair no checked view has: a typo, or parts renamed since.
+  if (states.length) for (const a of attach) if (!attached.has(a)) add('detached', `${a.foot} and ${a.to}`, `not checked: no view a walk shows has both ${a.foot} and ${a.to}${a.views ? ` (views: ${a.views.join(', ')})` : ''}`, 'use the part names as drawn in that view (rigkit parts lists them)');
   // Per state: do the feet carry the character as far as it moves, in every view?
   for (const [st, c] of Object.entries(carried)) {
     const list = Object.entries(c.views).map(([v, d]) => `${v} ${d.toFixed(1)}`).join(', ');

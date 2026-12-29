@@ -26,6 +26,30 @@ function shellPath({ env = process.env, platform = process.platform, run = requi
   return [...new Set([...m[1].split(':'), ...String(env.PATH || '').split(':')].filter(Boolean))].join(':');
 }
 
+// The folder macOS asks about for a path (Documents, Desktop, Downloads), else the path itself.
+function askedFor(dir, homeDir = require('os').homedir()) {
+  const rel = path.relative(homeDir, dir).split(path.sep);
+  return ['Documents', 'Desktop', 'Downloads'].includes(rel[0]) ? path.join(homeDir, rel[0]) : dir;
+}
+
+// The first time an app looks into Documents, Desktop or Downloads, macOS asks
+// the person, and the read waits for their answer. Asked here off the main
+// thread, so the window shows and can say what it's waiting for.
+// waiting(folder) is called when a read takes longer than `after` ms.
+// -> the folders it may not read.
+async function askAccess(dirs, { waiting = () => {}, after = 1200, readdir = fs.promises.readdir } = {}) {
+  const refused = [];
+  for (const d of [...new Set(dirs.filter(Boolean).map((x) => path.resolve(String(x))))]) {
+    const t = setTimeout(() => waiting(d), after);
+    try { await readdir(d); }
+    catch (e) {
+      if (e.code === 'ENOTDIR') { try { await readdir(path.dirname(d)); } catch (e2) { if (/^(EPERM|EACCES)$/.test(e2.code)) refused.push(path.dirname(d)); } }
+      else if (/^(EPERM|EACCES)$/.test(e.code)) refused.push(d);
+    } finally { clearTimeout(t); }
+  }
+  return refused;
+}
+
 // A folder, a project file or a file inside a project -> the project folder, or null.
 function projectDir(p, home) {
   if (!p) return null;
@@ -94,4 +118,4 @@ function menuTemplate({ mac, recent = [] }) {
   ];
 }
 
-module.exports = { KIT, packaged, shellPath, projectDir, cmpVersion, versionCheck, updatePlan, menuTemplate };
+module.exports = { askedFor, askAccess, KIT, packaged, shellPath, projectDir, cmpVersion, versionCheck, updatePlan, menuTemplate };
