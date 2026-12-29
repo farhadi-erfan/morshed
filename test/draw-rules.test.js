@@ -42,6 +42,17 @@ try {
   assert.ok(r.ok, r.out);
   assert.deepStrictEqual(PE.read(charDir).drawRules, { armL: { above: 'legR' }, armR: { above: 'legR' } });
 
+  // A part against the one it hangs from: plain stacking, no rule.
+  {
+    const order = () => OPS.layoutOf(charDir).layout.map((e) => e[0].split('|').pop());
+    const before = fs.readFileSync(PE.fileOf(charDir), 'utf8');
+    r = rk('parts', 'cat', 'order', 'armL', '--before', 'torso');
+    assert.ok(r.ok && /restacked armL/.test(r.out), r.out);
+    assert.ok(order().indexOf('armL') < order().indexOf('torso'), 'behind the torso it hangs from');
+    assert.ok(!(PE.read(charDir).drawRules || {}).armL);
+    fs.writeFileSync(PE.fileOf(charDir), before);
+  }
+
   // 2. The tree: each arm in a follow group of the torso, above the legs, in the order made.
   ({ rig } = load());
   const front = rig.views.front;
