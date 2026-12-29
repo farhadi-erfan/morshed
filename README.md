@@ -1294,6 +1294,8 @@ rigkit barare art.barare unpack ./out   # lay it out as files again
 
 **Follow edits** (at the top of the studio, on by default): when the project is edited from outside the window, by an agent, a `rigkit` command or a program saving its files, the studio goes to what's being edited: the character, tab, animation, part or scenario. It stays put while you're using it or have unsaved changes, and says what changed. After the window was hidden, it opens at the latest edit.
 
+**Saves reach every tab.** While a studio is open, any change to a character (a save in Parts, Rig or Animate, a `rigkit` command, an agent, a program saving its files) is built right away, and Scenarios, Assets and Behavior's preview take the new art, in every open window. If it can't be built, the studio says why and they keep the last good art. **Build** is still there for everything at once, and for exports.
+
 **Working alongside an agent.** An open studio follows an agent's MCP edits as they happen. It switches to the character, tab, state and part the agent edited, and reloads what changed.
 
 While the agent works:

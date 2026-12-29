@@ -31,11 +31,12 @@ async function assetsTab() {
 }
 async function assetsLoad() {
   const j = await assetCall();
+  AS.v = Date.now(); // a character's picture is drawn when asked: never the browser's old one
   Object.assign(AS, { items: j.items, own: j.own, kinds: j.kinds, at: j.at });
   if (AS.tag && !j.items.some((a) => a.tags.includes(AS.tag))) AS.tag = '';
   assetsPaint();
 }
-const assetPic = (a) => (a.thumb ? `<img src="${esc(U(a.thumb))}" alt="" loading="lazy">` : `<span class="asnone" aria-hidden="true">${a.kind === 'sound' ? '♪' : '?'}</span>`);
+const assetPic = (a) => (a.thumb ? `<img src="${esc(U(a.thumb) + (a.thumb.includes('asset-picture') ? `&v=${AS.v}` : ''))}" alt="" loading="lazy">` : `<span class="asnone" aria-hidden="true">${a.kind === 'sound' ? '♪' : '?'}</span>`);
 const ownerLabel = (key) => (AS.items.find((a) => a.id === `char:${key}`) || { label: key }).label;
 function assetsPaint() {
   const count = (k) => AS.items.filter((a) => !k || a.kind === k).length;

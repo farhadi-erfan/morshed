@@ -723,6 +723,8 @@ function blog(t, cls) {
   const l = $('bLog'); const line = el('div', { class: cls || '', text: `${(performance.now() / 1000).toFixed(1).padStart(6)}  ${t}` });
   l.append(line); while (l.childNodes.length > 300) l.firstChild.remove(); l.scrollTop = l.scrollHeight;
 }
+// Characters were built again: the preview takes their new art next time it's played.
+window.behaviorArt = (names) => { for (const n of names) delete BV.arts[n]; };
 async function artOf(name) {
   if (BV.arts[name]) return BV.arts[name];
   const r = await fetch(U(`/studio/${encodeURIComponent(name)}`));

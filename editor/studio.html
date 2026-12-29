@@ -1039,7 +1039,7 @@ $('jSave').onclick = async () => {
   if (!r.ok) return say(await r.text(), true);
   const sel = J.sel;
   await loadChar(); joints(); if (sel) select(sel);
-  say(`Saved ${Object.keys(out).length} joint edit(s). Build puts it in the app.`); refreshStatus();
+  say(`Saved ${Object.keys(out).length} joint edit(s). every tab follows.`); refreshStatus();
 };
 $('jRevert').onclick = () => { joints(); say('Discarded unsaved joint changes.'); };
 
@@ -1767,7 +1767,7 @@ async function editKeyShape(part, file, label, key) {
       const c = await post({ check: true });
       await reloadAnim(); refreshStatus();
       if (c.problem) { say(`Saved, but ${label} can't blend into "${key}": ${c.problem}. Keep the same points as the drawing.`, true); return true; }
-      say(`Saved: ${label}'s key shape "${key}". Key how much of it shows with the "Shape: ${key}" property. Build puts it in the app.`);
+      say(`Saved: ${label}'s key shape "${key}". Key how much of it shows with the "Shape: ${key}" property. every tab follows.`);
       return true;
     },
   });
@@ -1815,7 +1815,7 @@ async function isolatePart(part, file = null) {
       const r = await fetch(U(`/svg/${encodeURIComponent(cur.dir)}/${target}`), { method: 'POST', body: text });
       if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
       await reloadAnim(); refreshStatus();
-      say(e.scope === 'this' ? `Saved: ${label} in ${state} only (expression: ${look}). Build puts it in the app.` : `Saved: ${label} in every animation. Build puts it in the app.`);
+      say(e.scope === 'this' ? `Saved: ${label} in ${state} only (expression: ${look}). every tab follows.` : `Saved: ${label} in every animation. every tab follows.`);
       return true;
     },
   });
@@ -3277,7 +3277,7 @@ async function applyProposal(m) {
   const r = await fetch(U(`/studio/${encodeURIComponent(cur.name)}/apply-anim`), { method: 'POST', body: JSON.stringify({ proposal: m.proposal }) });
   if (!r.ok) { hist().past.pop(); say(await r.text(), true); }
   await reloadAnim(); refreshStatus();
-  if (r.ok) say('Applied. Undo takes it back; Build puts it in the app.');
+  if (r.ok) say('Applied. Undo takes it back; every tab follows.');
 }
 async function discardProposal(m) { m.live = false; await reloadAnim(); say('Discarded.'); }
 
@@ -3364,7 +3364,7 @@ addEventListener('message', (ev) => {
 addEventListener('message', (ev) => {
   if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.rigkit !== 'parts-renamed') return;
   D = null; refreshStatus();
-  say(`Renamed ${ev.data.from} to ${ev.data.to}; Build puts it in the app.`);
+  say(`Renamed ${ev.data.from} to ${ev.data.to}; every tab follows.`);
 });
 // The parts editor's "Ask the assistant about this part": open the panel, on
 // the part's view, with the part named in the message box.
@@ -3410,7 +3410,7 @@ async function pApply(m) {
   (PHIST[cur.name] = PHIST[cur.name] || []).push(before);
   m.live = false; m.applied = true; PPROP = null; $('pPreview').hidden = true;
   $('partsFrame').contentWindow.location.reload(); D = null; refreshStatus(); pLog();
-  say('Applied to the parts edits. Build puts it in the app.');
+  say('Applied to the parts edits. every tab follows.');
 }
 async function pUndo() {
   const h = PHIST[cur.name] || [];
@@ -3730,7 +3730,7 @@ async function projectForm({ first = false, focus = null } = {}) {
       await loadChars();
       if (cur && cur.name === n) await pickByName(key, tab);
       await show('project');
-      toast(key !== n ? `${n} is ${key} now${v.label !== charLabel(n) ? `, shown as ${v.label}` : ''}. Build puts it in the app.` : `Shown as ${v.label} now; the app still calls it ${n}.`);
+      toast(key !== n ? `${n} is ${key} now${v.label !== charLabel(n) ? `, shown as ${v.label}` : ''}. every tab follows.` : `Shown as ${v.label} now; the app still calls it ${n}.`);
     } catch (err) { toast(String(err.message || err)); }
   });
   chEl.addEventListener('click', async (e) => {
@@ -3994,9 +3994,20 @@ function byWords(by) {
   const said = [...new Set((by || []).map((b) => w[b]).filter(Boolean))];
   return said.length ? said.join(' and ') : 'from outside the studio';
 }
+// Characters were built again after a change: what shows the built ones follows.
+function onBuilt({ built, failed }) {
+  refreshStatus();
+  if (built.length) {
+    if (tab === 'assets') assetsLoad().catch(() => {});
+    try { $('scFrame').contentWindow.recast(built); } catch (e) { /* Scenarios isn't open */ }
+    if (window.behaviorArt) window.behaviorArt(built);
+  }
+  for (const f of failed || []) toast(`${charLabel(f.name)} couldn't be built after that change, so Scenarios still shows it as it was: ${f.error}`, true);
+}
 async function onLive(ev) {
     let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
     if (msg.agent) return agentLive(msg.agent);
+    if (msg.built) return onBuilt(msg);
     if (msg.change) return onChange(msg.change);
     const frame = $('partsFrame').contentWindow;
     const own = Math.max(OWN, (frame && frame.RIGKIT_OWN) || 0);
