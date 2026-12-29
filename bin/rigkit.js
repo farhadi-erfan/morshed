@@ -241,6 +241,13 @@ commands prints JSON, for scripts and agents. --config <file> for another config
                                  part's group, a draw rule (it's drawn there and
                                  still moves with its group, like Rive's Draw
                                  Order rules)
+      picture <part> <file or a picture of the project's> [--as shapes|picture]
+             [--colors 8] [--x --y --width]
+                                 put a picture in a part: a drawing as shapes to
+                                 edit, pixels as they are (--as shapes: drawn
+                                 again in flat colours)
+      to-shapes <part> [path] [--colors 8]
+                                 turn a picture that's in a part into shapes
       shapes <part> move <i,j> --dx N --dy N | scale <i> --by K | rotate <i> --by DEG
                                  Edit shapes: paths inside one part
       path <part> <i> --d "M..."  one path's outline (the point editor's edit;

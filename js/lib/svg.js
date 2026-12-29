@@ -25,7 +25,7 @@ function shapeSvg(s) {
   if (s.kind === 'svg' && s.image && s.paths[0] && s.paths[0].segs.length >= 3) {
     // A picture: its box's corners (top left, top right, bottom right, bottom left) place it.
     const [a, b, , d] = [s.paths[0].start, ...s.paths[0].segs.map((g) => g.p)];
-    return `<image width="1" height="1" preserveAspectRatio="none" transform="matrix(${[b[0] - a[0], b[1] - a[1], d[0] - a[0], d[1] - a[1], a[0], a[1]].map(n).join(' ')})" href="${s.image}"${s.paint && s.paint.alpha != null && s.paint.alpha !== 1 ? ` opacity="${n(s.paint.alpha)}"` : ''}/>`;
+    return `<image width="1" height="1" preserveAspectRatio="none" transform="matrix(${[b[0] - a[0], b[1] - a[1], d[0] - a[0], d[1] - a[1], a[0], a[1]].map(n).join(' ')})"${s.crisp ? ' style="image-rendering:pixelated"' : ''} href="${s.image}"${s.paint && s.paint.alpha != null && s.paint.alpha !== 1 ? ` opacity="${n(s.paint.alpha)}"` : ''}/>`;
   }
   if (s.kind === 'svg') {
     const d = s.paths

@@ -165,6 +165,8 @@ class Character:
                 shape = {'kind': 'svg', 'paths': subs, 'paint': paint}
                 if href and at.get('data-picture'):
                     shape['image'] = href  # drawn into the path's box (vec.picture)
+                    if at['data-picture'] == 'pixels': shape['crisp'] = True  # pixel art: hard edges
+                if at.get('data-name'): shape['name'] = at['data-name']
                 out.append(shape)
         return out
 

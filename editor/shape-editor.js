@@ -21,6 +21,7 @@
 //     extra: { get(), set(v) } | null,       // host state kept in each undo step
 //     done: async (svgText, ed) => true,     // Save; true closes
 //     cancel: () => {},
+//     picture: async (what) => ({svg, paths, shapes, pictures, notes}) | null,   // Add a picture, Turn into shapes
 //     title: 'Tail',                         // for the window title and the "?" list
 //   });
 'use strict';
@@ -148,6 +149,13 @@
     });
   }
 
+  // Asks the studio's server to put a picture in a drawing, or turn one into shapes.
+  const askPicture = (url) => async (what) => {
+    const r = await fetch(url, { method: 'POST', body: JSON.stringify(what) });
+    const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { /* words */ }
+    if (!r.ok || !j || j.error) throw new Error((j && j.error) || t || 'That didn\u2019t work.');
+    return j;
+  };
   function open(o) {
     const mount = o.mount;
     const root = document.createElement('div');
@@ -213,16 +221,31 @@
     const say = (t) => { $('.se-status').textContent = t || ''; };
     const model = new Map(); // path -> subs (parsed when first needed, written back on change)
     const subsOf = (p) => { if (!model.has(p)) model.set(p, parseD(p.getAttribute('d'))); return model.get(p); };
-    const commitPath = (p) => { p.setAttribute('d', writeD(subsOf(p))); };
+    const commitPath = (p) => { p.setAttribute('d', writeD(subsOf(p))); if (isPic(p)) follow(p); };
+    // A picture is an image and, after it, the empty path that is its box: the
+    // path is what the tools move, turn and scale, and the image follows it.
+    const isPic = (p) => p.hasAttribute('data-picture');
+    const imageOf = (p) => { const i = isPic(p) && p.previousElementSibling; return i && i.tagName === 'image' ? i : null; };
+    function follow(p) {
+      const i = imageOf(p), n = ((subsOf(p)[0] || {}).nodes || []);
+      if (!i || n.length < 4) return;
+      const [a, b, , d] = n;
+      for (const k of ['x', 'y', 'style']) i.removeAttribute(k);
+      i.setAttribute('width', 1); i.setAttribute('height', 1); i.setAttribute('preserveAspectRatio', 'none');
+      i.setAttribute('transform', `matrix(${[b.x - a.x, b.y - a.y, d.x - a.x, d.y - a.y, a.x, a.y].map((v) => +v.toFixed(3)).join(' ')})`);
+      if (p.getAttribute('data-picture') === 'pixels') i.setAttribute('style', 'image-rendering:pixelated');
+    }
+    const drop = (p) => { const i = imageOf(p); if (i) i.remove(); p.remove(); };
     const key = (pi, si, ni) => `${pi}:${si}:${ni}`;
     const unkey = (k) => k.split(':').map(Number);
 
     // Coordinates: a path's own units <-> the screen <-> the overlay (CSS pixels in the stage).
-    const ctm = (p) => p.getScreenCTM();
+    // A DOMMatrix: the browser's own answer here has no transformPoint.
+    const ctm = (p) => { const m = p.getScreenCTM(); return m && new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]); };
     const toScreen = (p, x, y) => new DOMPoint(x, y).matrixTransform(ctm(p));
     const toLocal = (p, cx, cy) => new DOMPoint(cx, cy).matrixTransform(ctm(p).inverse());
     const ov = (pt) => { const r = over.getBoundingClientRect(); return { x: pt.x - r.left, y: pt.y - r.top }; };
-    const pxUnit = () => 1 / (doc.getScreenCTM() ? doc.getScreenCTM().a : 1); // one screen pixel in the drawing's units
+    const pxUnit = () => 1 / (ctm(doc) ? ctm(doc).a : 1); // one screen pixel in the drawing's units
 
     // ---- history ---------------------------------------------------------------------
     const state = () => ({ html: doc.innerHTML, shapes: [...S.shapes].map(idx), pts: [...S.pts], extra: o.extra ? o.extra.get() : null });
@@ -291,7 +314,7 @@
       const outline = (p, cls) => {
         const m = ctm(p), r = over.getBoundingClientRect();
         const M = new DOMMatrix([m.a, m.b, m.c, m.d, m.e - r.left, m.f - r.top]);
-        add('path', { d: writeD(subsOf(p).map((sp) => ({ closed: sp.closed, nodes: sp.nodes.map((n) => ({ ...M.transformPoint(new DOMPoint(n.x, n.y)), in: n.in && M.transformPoint(new DOMPoint(n.in.x, n.in.y)), out: n.out && M.transformPoint(new DOMPoint(n.out.x, n.out.y)) })) }))), class: cls });
+        add('path', { d: writeD(subsOf(p).map((sp) => ({ closed: sp.closed, nodes: sp.nodes.map((n) => ({ x: M.transformPoint(new DOMPoint(n.x, n.y)).x, y: M.transformPoint(new DOMPoint(n.x, n.y)).y, in: n.in && M.transformPoint(new DOMPoint(n.in.x, n.in.y)), out: n.out && M.transformPoint(new DOMPoint(n.out.x, n.out.y)) })) }))), class: cls });
       };
       if (S.hover && S.hover.isConnected && !S.shapes.has(S.hover)) outline(S.hover, 'hov');
       const direct = ['direct', 'pen', 'add', 'del', 'convert'].includes(S.tool);
@@ -341,7 +364,7 @@
       return n ? { p, pi, si, ni, n } : null;
     }
     function pathNames() {
-      return nameAll(paths().map((p) => { const cs = getComputedStyle(p); let area = 0; try { const b = p.getBBox(); area = b.width * b.height; } catch (e) { /* hidden */ } return { fill: cs.fill, stroke: cs.stroke, area, subs: subsOf(p).length, name: p.getAttribute('data-name') }; }));
+      return nameAll(paths().map((p) => { const cs = getComputedStyle(p); let area = 0; try { const b = p.getBBox(); area = b.width * b.height; } catch (e) { /* hidden */ } return { fill: cs.fill, stroke: cs.stroke, area, subs: subsOf(p).length, name: p.getAttribute('data-name') || (isPic(p) ? 'Picture' : null) }; }));
     }
     function sidePanel() {
       const ps = paths(), fp = firstPt();
@@ -361,6 +384,7 @@
         h += `<div class="lrow${S.shapes.has(p) ? ' on' : ''}" data-pi="${i}" title="${esc(names[i])} (path ${i + 1} of ${ps.length}): click to select (Shift adds), double-click the name to rename"><i class="sw" style="${sw}"></i><span class="nm" data-rename="${i}">${esc(names[i])}</span><button class="b mini" data-close="${i}" title="${closed ? 'Open the path at its last segment' : 'Close the path'}">${closed ? 'Open' : 'Close'}</button></div>`;
       });
       h += '</div>';
+      if (o.picture) h += `<div class="acts"><button class="b mini" data-do="addpic" title="Put a picture in this part: a drawing comes in as shapes to edit, a photo or pixel art as a picture">Add a picture…</button>${ps.some((p) => S.shapes.has(p) && isPic(p)) ? '<button class="b mini" data-do="toshapes" title="Draw the selected picture again in flat shapes, to edit and recolour">Turn into shapes…</button>' : ''}</div>`;
       h += `<div class="group">Snap</div><div class="prow"><label class="pctl" title="A dragged point snaps to other points within a few pixels"><span class="pname">To points</span><input type="checkbox" data-snap="pts"${S.snapPts ? ' checked' : ''}></label></div><div class="prow"><label class="pctl" title="Points land on whole units of the drawing"><span class="pname">To pixel grid</span><input type="checkbox" data-snap="grid"${S.snapGrid ? ' checked' : ''}></label></div>`;
       const z = Math.round((vb0.w / vb.w) * 100);
       h += `<div class="group">View</div><div class="prow"><div class="pctl"><span class="pname">Zoom</span><span class="vals">${UI.hot(z, { k: 'zoom' }, 'Zoom')}<span class="unit">%</span></span></div></div><div class="acts">${all !== vb0 ? '<button class="b mini" data-do="fit" title="The whole character (⌘ 0)">Fit all</button>' : ''}<button class="b mini" data-do="fitpart" title="Zoom to the part (Shift+⌘ 0)">Fit part</button></div>`;
@@ -369,6 +393,8 @@
     side.addEventListener('click', (ev) => {
       const b = ev.target.closest('button'), row = ev.target.closest('.lrow');
       if (b && b.dataset.close != null) return toggleClosed(paths()[+b.dataset.close]);
+      if (b && b.dataset.do === 'addpic') return addPicture();
+      if (b && b.dataset.do === 'toshapes') return pictureToShapes();
       if (b && b.dataset.do === 'fit') return fit('all');
       if (b && b.dataset.do === 'fitpart') return fit('part');
       if (b && b.dataset.do === 'smooth') return convertPts(true);
@@ -447,13 +473,13 @@
         const subs = subsOf(p);
         list.sort((a, b) => b[0] - a[0] || b[1] - a[1]).forEach(([si, ni]) => subs[si] && subs[si].nodes.splice(ni, 1));
         for (let si = subs.length - 1; si >= 0; si--) if (subs[si].nodes.length < 2) subs.splice(si, 1);
-        if (!subs.length) { S.shapes.delete(p); model.delete(p); p.remove(); } else commitPath(p);
+        if (!subs.length) { S.shapes.delete(p); model.delete(p); drop(p); } else commitPath(p);
       }
       S.pts.clear(); render(); say('Removed the points');
     }
     function deleteShapes() {
       if (!S.shapes.size) return;
-      snap(); for (const p of S.shapes) { model.delete(p); p.remove(); }
+      snap(); for (const p of S.shapes) { model.delete(p); drop(p); }
       S.shapes.clear(); S.pts.clear(); render(); say('Removed the shapes');
     }
     function toggleClosed(p) {
@@ -532,7 +558,7 @@
       if (!P || P.nodes.length < 2) { render(); return; }
       snap();
       const p = document.createElementNS(NS, 'path');
-      const ref = paths()[0];
+      const ref = paths().find((x) => !isPic(x));
       p.setAttribute('fill', closed ? (ref && ref.getAttribute('fill')) || 'currentColor' : 'none');
       if (!closed || (ref && ref.getAttribute('stroke'))) { p.setAttribute('stroke', (ref && ref.getAttribute('stroke')) || 'currentColor'); p.setAttribute('stroke-width', (ref && ref.getAttribute('stroke-width')) || '2'); }
       // The pen draws in the document's own units (no transform).
@@ -544,7 +570,7 @@
 
     // ---- view: zoom and pan --------------------------------------------------------------
     function zoomAt(cx, cy, f) {
-      const M = doc.getScreenCTM(); if (!M) return;
+      const M = ctm(doc); if (!M) return;
       const u = new DOMPoint(cx, cy).matrixTransform(M.inverse());
       const w = vb.w / f, h = vb.h / f;
       if (w < vb0.w / 32 || w > Math.max(vb0.w, all.w) * 10) return;
@@ -752,6 +778,34 @@
       ]);
     }
 
+    // ---- pictures ---------------------------------------------------------------------
+    // o.picture(what) asks rigkit for the drawing with it done: {svg, paths, shapes, pictures, notes}.
+    async function redo(what, words) {
+      say('Working on it…');
+      let r;
+      try { r = await o.picture({ svg: cleanSvg(), ...what }); } catch (e) { return say(e.message); }
+      snap();
+      const t = new DOMParser().parseFromString(r.svg, 'image/svg+xml').documentElement;
+      doc.innerHTML = t.innerHTML; model.clear();
+      S.pts.clear(); S.shapes = new Set(paths().slice(r.paths[0], r.paths[1] + 1)); setTool('select'); render();
+      const n = (k, w) => (k ? `${k} ${w}${k === 1 ? '' : 's'}` : '');
+      say([`${words}: ${[n(r.shapes, 'shape'), n(r.pictures, 'picture')].filter(Boolean).join(' and ')}.`, ...r.notes.map((x) => x[0].toUpperCase() + x.slice(1) + '.')].join(' '));
+    }
+    const COLOURS = { k: 'colors', label: 'Colours', value: '8', options: [['4', '4, very simple'], ['8', '8'], ['16', '16'], ['32', '32, most detail']], title: 'Pixel art keeps its own colours' };
+    async function addPicture() {
+      const f = await new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.png,.jpg,.jpeg,.webp,.svg,.gif'; i.onchange = () => ok(i.files[0] || null); i.oncancel = () => ok(null); i.click(); });
+      if (!f) return root.focus();
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+      await redo({ data, ext: f.name.split('.').pop() }, `Added ${f.name.replace(/\.[^.]+$/, '')}`);
+      root.focus();
+    }
+    async function pictureToShapes() {
+      const p = paths().find((x) => S.shapes.has(x) && isPic(x)); if (!p) return;
+      const v = await UI.form({ title: 'Turn the picture into shapes', ok: 'Turn it', intro: 'It\u2019s drawn again in flat colours, as shapes you can move, reshape and recolour. Undo brings the picture back.', fields: [COLOURS] });
+      if (v) await redo({ path: idx(p), colors: +v.colors }, 'The picture is now');
+      root.focus();
+    }
+
     // ---- leaving ----------------------------------------------------------------------
     function cleanSvg() {
       const c = doc.cloneNode(true);
@@ -782,9 +836,9 @@
       el: root, doc, say, render, close, done, cancel, undo, snap, setTool, fit,
       paths, selected: () => [...S.shapes].filter((p) => p.isConnected),
       select: (ps) => { S.shapes = new Set(ps); S.pts.clear(); render(); },
-      remove: (ps) => { for (const p of ps) { model.delete(p); S.shapes.delete(p); p.remove(); } render(); },
+      remove: (ps) => { for (const p of ps) { model.delete(p); S.shapes.delete(p); drop(p); } render(); },
       // A copy of the document with only these paths (defs kept), as SVG text.
-      extract: (keep) => { const all = paths(), want = new Set(keep.map((p) => all.indexOf(p))); const c = doc.cloneNode(true); [...c.querySelectorAll('path')].filter((p) => !p.closest('defs, clipPath, mask')).forEach((p, i) => { if (!want.has(i)) p.remove(); }); for (const [k, v] of Object.entries({ viewBox: attr0.viewBox, width: attr0.width, height: attr0.height, preserveAspectRatio: attr0.pAR })) if (v == null) c.removeAttribute(k); else c.setAttribute(k, v); let s = c.outerHTML; if (!s.includes('xmlns=')) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'); return s; },
+      extract: (keep) => { const all = paths(), want = new Set(keep.map((p) => all.indexOf(p))); const c = doc.cloneNode(true); [...c.querySelectorAll('path')].filter((p) => !p.closest('defs, clipPath, mask')).forEach((p, i) => { if (!want.has(i)) drop(p); }); for (const [k, v] of Object.entries({ viewBox: attr0.viewBox, width: attr0.width, height: attr0.height, preserveAspectRatio: attr0.pAR })) if (v == null) c.removeAttribute(k); else c.setAttribute(k, v); let s = c.outerHTML; if (!s.includes('xmlns=')) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'); return s; },
       svg: cleanSvg,
       get history() { return S.past.slice(); },
       get touched() { return S.touched; },
@@ -816,5 +870,5 @@
     return new DOMMatrix([a, b, c, d, e, f]);
   }
 
-  window.ShapeEditor = { open, parseD, writeD, nameAll, hexOf, matchMatrix };
+  window.ShapeEditor = { askPicture, open, parseD, writeD, nameAll, hexOf, matchMatrix };
 })();

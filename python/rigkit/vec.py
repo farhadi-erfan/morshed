@@ -206,69 +206,16 @@ def bbox(elements):
     return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
 
 
-def _plain_svg(text):
-    """The <path> tags of an SVG made only of plain paths, else None (shapes,
-    gradients, transforms and styles are shown as a picture instead)."""
-    import re
-    body = re.sub(r'<\?.*?\?>|<!--.*?-->|<!DOCTYPE[^>]*>|<(title|desc|metadata)\b.*?</\1>', '', text, flags=re.S)
-    if any(t not in ('svg', 'path', 'g') for t in re.findall(r'<([\w:-]+)', body)):
-        return None
-    if any(a.strip() for a in re.findall(r'<g\b([^>]*)>', body)):
-        return None
-    root = re.search(r'<svg\b[^>]*>', body)
-    if not root or re.search(r'\s(fill|stroke|style|transform|class|opacity|stroke-width)=', root.group(0)):
-        return None
-    tags = re.findall(r'<path\b[^>]*>', body)
-    ok = {'d', 'fill', 'stroke', 'stroke-width', 'opacity', 'id', 'data-name', 'stroke-linecap', 'stroke-linejoin'}
-    for t in tags:
-        at = dict(re.findall(r'([\w:-]+)="([^"]*)"', t))
-        if set(at) - ok or 'url(' in t or re.search(r'[a-zSHVT]', at.get('d', 'x')):
-            return None
-    return tags or None
-
-
-def picture(path, x, y, w, h, largest=1400):
+def picture(path, x, y, w, h, largest=1400, how='auto', colors=8):
     """A picture file as art, filling the box (x, y, w, h): turn it, move it and
-    scale it like any other art. An SVG made of plain paths comes in as those
-    paths, so its shapes and colours can be edited; anything else stays a
-    picture (made smaller when it's over `largest` pixels, if Pillow is here)."""
-    import base64
-    import re
-    ext = path.rsplit('.', 1)[-1].lower()
+    scale it like any other art. An SVG comes in as shapes, so they can be
+    edited (a piece rigkit has no shape for, like a gradient, stays a picture
+    in its place). Pixels stay a picture (made smaller when it's over `largest`
+    pixels), with hard edges when it's pixel art. how='shapes' draws pixels
+    again in `colors` flat colours; how='picture' keeps an SVG whole."""
+    from . import pictures
     with open(path, 'rb') as f:
         data = f.read()
-    if ext == 'svg':
-        text = data.decode('utf-8', 'replace')
-        tags = _plain_svg(text)
-        at = dict(re.findall(r'([\w:-]+)="([^"]*)"', re.search(r'<svg\b[^>]*>', text).group(0)))
-        num = lambda v: float(re.match(r'[\d.]+', v).group(0))
-        vb = [float(v) for v in re.split(r'[\s,]+', at['viewBox'].strip())] if at.get('viewBox') else [0, 0, num(at.get('width', '100')), num(at.get('height', '100'))]
-        if tags:
-            kx, ky = w / vb[2], h / vb[3]
-            p = lambda q: f'{(q[0] - vb[0]) * kx + x:.2f} {(q[1] - vb[1]) * ky + y:.2f}'
-            out = []
-            for t in tags:
-                a = dict(re.findall(r'([\w:-]+)="([^"]*)"', t))
-                d = ''.join('M' + p(s['start']) + ''.join(f"C{p(g['c1'])} {p(g['c2'])} {p(g['p'])}" if 'c1' in g else 'L' + p(g['p']) for g in s['segs']) + (' Z' if s['closed'] else '') for s in to_cubics(a['d']))
-                stroke = a.get('stroke', 'none')
-                line_ = f' stroke="{stroke}" stroke-width="{num(a.get("stroke-width", "1")) * (kx + ky) / 2:.2f}" stroke-linecap="round" stroke-linejoin="round"' if stroke != 'none' else ''
-                out.append(f'<path d="{d}" fill="{a.get("fill", "#000000")}"{line_}' + (f' opacity="{a["opacity"]}"' if a.get('opacity') else '') + '/>')
-            return ''.join(out)
-    mime = {'jpg': 'jpeg', 'svg': 'svg+xml'}.get(ext, ext)
-    if ext in ('png', 'jpg', 'jpeg', 'webp'):
-        try:
-            import io
-            from PIL import Image
-            im = Image.open(io.BytesIO(data))
-            if max(im.size) > largest:
-                kind = im.format
-                im.thumbnail((largest, largest), Image.LANCZOS)
-                b = io.BytesIO()
-                im.save(b, kind)
-                data = b.getvalue()
-        except ImportError:
-            pass
-    href = f'data:image/{mime};base64,' + base64.b64encode(data).decode()
-    # The empty path is the picture's box: what rigkit moves, and draws the picture into.
-    return (f'<image x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" preserveAspectRatio="none" href="{href}"/>'
-            f'<path d="M{x:g} {y:g} L{x + w:g} {y:g} L{x + w:g} {y + h:g} L{x:g} {y + h:g} Z" fill="none" data-picture="1"/>')
+    ext = path.rsplit('.', 1)[-1].lower()
+    if how == 'auto' and ext != 'svg': return ''.join(pictures.picture_art(data, ext, x, y, w, h, largest))
+    return ''.join(pictures.art(data, ext, x, y, w, h, how, colors)['art'])

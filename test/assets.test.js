@@ -16,7 +16,7 @@ const project = (name) => {
   return path.join(d, 'rigkit.config.js');
 };
 // A 2x4 PNG, and an SVG of plain paths.
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAAECAIAAAArjXluAAAAEklEQVR4nGP4z8DAAMJA4j8DABjuA/1v8S0UAAAAAElFTkSuQmCC', 'base64');
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAAECAIAAAArjXluAAAAEElEQVR4nGP40KAARAzYKAC1nAyBuxnhNwAAAABJRU5ErkJggg==', 'base64');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M0 0 L100 0 L100 50 L0 50 Z" fill="#A64732"/></svg>';
 try {
   const cf = project('one');
