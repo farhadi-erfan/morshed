@@ -733,6 +733,20 @@ if (['build', 'check', 'gait', 'capture', 'project', 'export', 'import', 'init',
   catch (e) { console.error('rigkit:', e.message.replace(/ Known: .*/, ` (rigkit help lists them)`)); process.exit(1); }
 }
 
+// An open studio goes where a command just edited (place.js). Commands the
+// studio or an agent's server runs themselves already show there.
+if (['editor', 'mcp', 'home', 'app'].includes(cmd)) process.env.RIGKIT_INSIDE = '1';
+else if (!process.env.RIGKIT_INSIDE) {
+  process.on('exit', (code) => {
+    if (code) return;
+    try {
+      const P = require('../js/lib/place'), at = P.ofCommand(cmd, args.slice(1));
+      const config = path.resolve(opt('--config') || 'rigkit.config.js');
+      if (at && fs.existsSync(config)) P.note(path.dirname(config), at, 'cli');
+    } catch (e) { /* only a convenience */ }
+  });
+}
+
 try {
   if (cmd === 'build') build();
   else if (cmd === 'check') check();
