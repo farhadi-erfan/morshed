@@ -56,6 +56,17 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   fs.rmSync(path.join(work, 'characters/pip/behavior.json'));
   r = WC.sync(file, { by: 'test' });
   assert.deepStrictEqual(r.removed, ['characters/pip/behavior.json']);
+  // The rigkit that laid the copy out is gone: its scripts lead to this one again, and nothing is saved.
+  {
+    const p = B.open(file), rel = 'rigkit.config.js', f = path.join(WC.workOf(file), rel), right = fs.readFileSync(f, 'utf8');
+    assert.ok(right.includes(WC.KIT), 'the settings lead to rigkit');
+    const stale = (text) => { fs.writeFileSync(f, text); const w = WC.seen(p, WC.workOf(file)).get(rel); WC.mark(p, WC.workOf(file), rel, w.rev, B.hashOf(Buffer.from(text)), w.ehash); };
+    stale(right.split(WC.KIT).join(path.join(tmp, 'rigkit-gone')));
+    const got = WC.sync(file, { by: 'test' });
+    assert.deepStrictEqual([got.saved, got.written], [[], [rel]]);
+    assert.strictEqual(fs.readFileSync(f, 'utf8'), right);
+    assert.deepStrictEqual(WC.sync(file, { by: 'test' }).written, []);
+  }
   assert.strictEqual(q.get('characters/pip/behavior.json'), null);
 
   // 3. A clash: the same setting changed in the file and in the copy. The file wins; yours is kept as .mine.

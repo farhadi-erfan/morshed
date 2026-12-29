@@ -123,6 +123,17 @@ function forget(p, folder) { copiesDb(p.file).prepare('DELETE FROM copies WHERE 
 const sameEntry = (w, e) => w && (w.ehash ? w.ehash === e.hash : w.rev === e.rev);
 function write(work, rel, buf) { const f = path.join(work, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); }
 
+// A script in the copy whose paths lead to a rigkit that isn't there any more
+// (it moved, or the checkout that laid it out is gone): laid out again. One that
+// leads to another rigkit that's still there is left alone, so two don't fight.
+function lost(work, rel, p, hash) {
+  if (!POINTED.test(rel)) return false;
+  const abs = path.join(work, ...rel.split('/')), kept = p.blob(hash).toString('utf8');
+  if (!kept.includes('rigkit:') || !fs.existsSync(abs)) return false;
+  const text = fs.readFileSync(abs, 'utf8');
+  return text !== pointed(rel, kept) && neutral(rel, text, path.dirname(abs)) !== kept;
+}
+
 // Saves the copy's changes, then lays out the project file's -> {saved, merged, removed, written, deleted, clashes}.
 function sync(file, { by = 'rigkit' } = {}) {
   const p = B.open(file);
@@ -168,7 +179,7 @@ function sync(file, { by = 'rigkit' } = {}) {
     for (const e of p.list()) {
       inFile.add(e.path);
       const w = now.get(e.path);
-      if (sameEntry(w, e)) { if (!w.ehash) mark(p, work, e.path, w.rev, w.hash, e.hash); continue; }
+      if (sameEntry(w, e) && !lost(work, e.path, p, e.hash)) { if (!w.ehash) mark(p, work, e.path, w.rev, w.hash, e.hash); continue; }
       const buf = toCopy(e.path, p.blob(e.hash));
       write(work, e.path, buf);
       mark(p, work, e.path, e.rev, B.hashOf(buf), e.hash);
