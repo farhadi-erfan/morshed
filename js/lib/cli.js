@@ -24,6 +24,8 @@ function parseArgs(argv) {
     if (a.startsWith('--')) {
       const [k, v] = a.slice(2).split(/=(.*)/s);
       if (v !== undefined) opt[k] = v;
+      // --exit is a flag for behaviors and a setting for a crowd (--exit "state=fall,for=1.5").
+      else if (k === 'exit' && /^\w+=[^,]*(,\w+=|$)/.test(argv[i + 1] || '') && argv.includes('crowd')) opt[k] = argv[++i];
       else if (BOOL.has(k) || i + 1 >= argv.length || (argv[i + 1].startsWith('--') && !/^--?\d/.test(argv[i + 1]))) opt[k] = true;
       else opt[k] = argv[++i];
     } else pos.push(a);
@@ -723,7 +725,9 @@ function animCmd(argv) {
     const keysOf = (c) => {
       const cur = pp[c] !== undefined ? pp[c] : ((e.parts || {})[part] || {})[c];
       if (cur === undefined) return [];
-      return typeof cur === 'number' ? [{ t: 0, v: cur }, { t: 1, v: cur }] : cur.map((k) => ({ ...k }));
+      // A held value: a loop comes back to it, an action played once doesn't.
+      if (typeof cur === 'number') return e.loop ? [{ t: 0, v: cur }, { t: 1, v: cur }] : [{ t: 0, v: cur }];
+      return cur.map((k) => ({ ...k }));
     };
     const vals = {};
     for (const [flag, c] of Object.entries(CH)) if (opt[flag] !== undefined) vals[c] = num(opt[flag], flag);
@@ -748,9 +752,9 @@ function animCmd(argv) {
         ks.sort((a, b) => a.t - b.t);
         // A channel needs two keys to move: a lone key later than 0 moves from the
         // rest value at 0; a lone key at 0 holds to the end (later keys then
-        // animate away from it), never a second key at 0.
+        // animate away from it, and back only in a loop), never a second key at 0.
         if (ks.length === 1) {
-          if (ks[0].t < 0.5 / e.frames) ks.push({ t: 1, v });
+          if (ks[0].t < 0.5 / e.frames) { if (e.loop) ks.push({ t: 1, v }); }
           else ks.unshift({ t: 0, v: c === 'sx' || c === 'sy' || c === 'opacity' ? 1 : 0 }); // k:<key> rests at 0 (the drawing)
         }
         pp[c] = ks.length === 1 ? ks[0].v : ks;

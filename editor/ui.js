@@ -59,10 +59,14 @@
   function toast(text) {
     let box = document.getElementById('toasts');
     if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.setAttribute('aria-live', 'polite'); document.body.append(box); }
-    const t = document.createElement('div'); t.className = 'toast'; t.textContent = text;
-    box.append(t);
-    setTimeout(() => t.classList.add('out'), 4000);
-    setTimeout(() => t.remove(), 4700);
+    // The same words again (many quick edits): the one on screen stays longer. At most four show.
+    let t = [...box.children].find((x) => x.textContent === text);
+    if (t) { for (const id of t.timers) clearTimeout(id); t.classList.remove('out'); } else {
+      t = document.createElement('div'); t.className = 'toast'; t.textContent = text;
+      box.append(t);
+      while (box.children.length > 4) { for (const id of box.firstChild.timers) clearTimeout(id); box.firstChild.remove(); }
+    }
+    t.timers = [setTimeout(() => t.classList.add('out'), 4000), setTimeout(() => t.remove(), 4700)];
   }
 
   // ---- windows --------------------------------------------------------------------------
