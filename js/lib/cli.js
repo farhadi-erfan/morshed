@@ -314,7 +314,9 @@ function partsCmd(argv) {
         layout = OPS.layoutOf(charDir).layout;
       }
       let sibs = p.parent ? p.parent.children : [];
-      if (target && !sibs.some((n) => n.name === target)) {
+      // In front of or behind the part it hangs from: against that part's own art.
+      const holder = target && p.parent && [p.parent.name, p.parent.orig].includes(target) && p.parent.files.length ? p.parent : null;
+      if (target && !holder && !sibs.some((n) => n.name === target)) {
         const t = findPart(cfg, ch, target);
         if (t.view !== p.view) throw new Error(`${target} is in the ${t.view} view and ${p.node.name} in the ${p.view} view`);
         const holds = (a, b) => { const w = (n) => n.name === b.name || n.children.some(w); return w(a); };
@@ -328,8 +330,8 @@ function partsCmd(argv) {
       const rest = layout.filter((e) => !af.includes(fileName(e)));
       let at;
       if (target) {
-        const t = sibs.find((n) => n.name === target);
-        const idx = rest.map((e, i) => (subtree(t).includes(fileName(e)) ? i : -1)).filter((i) => i >= 0);
+        const against = holder ? holder.files : subtree(sibs.find((n) => n.name === target));
+        const idx = rest.map((e, i) => (against.includes(fileName(e)) ? i : -1)).filter((i) => i >= 0);
         at = opt.after || opt['in-front-of'] ? idx[idx.length - 1] + 1 : idx[0];
       } else if (opt.front || opt.back) {
         const all = sibs.flatMap(subtree).filter((f) => !af.includes(f));
