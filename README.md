@@ -1292,12 +1292,14 @@ rigkit barare art.barare unpack ./out   # lay it out as files again
 - **Don't edit `.rigkit/work` by hand while nothing is running:** it's saved at the next command, but treat it as rigkit's cache.
 
 
+**Follow edits** (at the top of the studio, on by default): when the project is edited from outside the window, by an agent, a `rigkit` command or a program saving its files, the studio goes to what's being edited: the character, tab, animation, part or scenario. It stays put while you're using it or have unsaved changes, and says what changed. After the window was hidden, it opens at the latest edit.
+
 **Working alongside an agent.** An open studio follows an agent's MCP edits as they happen. It switches to the character, tab, state and part the agent edited, and reloads what changed.
 
 While the agent works:
 - the Assistant button shows what it's doing;
 - a lock covers the workspace, so you watch rather than edit;
-- the lock's **follow it** switch stops the jumping.
+- **Follow edits**, at the top, stops the jumping.
 
 To take over, press ⏸ on the Assistant button. The agent's edits are refused with "paused" until you press ▶, though it can keep reading. After you resume, its next answer lists the files you changed, so it re-reads them and keeps your work. This works through files in `.rigkit/`, whether the agent runs `rigkit mcp` itself or uses the studio's `/mcp`.
 ### The Claude Code skill

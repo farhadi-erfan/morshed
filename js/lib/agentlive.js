@@ -43,6 +43,7 @@ function watchedFiles(config) {
     for (const ch of cfg.characters) {
       const d = path.dirname(ch.rig);
       add(ch.rig); add(path.join(d, 'parts', 'layout.json')); add(path.join(d, 'behavior.json')); add(path.join(d, 'draw.py'));
+      if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (/\.js$/.test(f)) add(path.join(d, f)); // motion written as code
       // The parts' drawings: draw.py --parts rewrites them without changing the layout.
       const pd = path.join(d, 'parts'); if (fs.existsSync(pd)) for (const f of fs.readdirSync(pd)) if (/\.svg$/.test(f)) add(path.join(pd, f));
       for (const sub of ['edits', path.join('edits', 'parts')]) { const e = path.join(d, sub); if (fs.existsSync(e)) for (const f of fs.readdirSync(e)) if (/\.(json|svg)$/.test(f)) add(path.join(e, f)); }

@@ -123,6 +123,7 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 // behavior file change on disk (a CLI, MCP or other edit; the studio's own
 // writes come through too and the page ignores those), and {agent} when the
 // agent's activity or pause changes. Polled once a second while someone listens.
+let STUDIO_WROTE = 0; // when a studio page last saved something
 function liveEvents(root, config, onChange, agentRoot = root) {
   const clients = new Set();
   let timer = null, last = null;
@@ -159,8 +160,22 @@ function liveEvents(root, config, onChange, agentRoot = root) {
     const msg = `data: ${JSON.stringify({ files: changed.map((f) => path.relative(root, f).split(path.sep).join('/')), ...(by && by.length ? { by } : {}) })}\n\n`;
     for (const res of clients) res.write(msg);
   };
+  // Edited from outside the studio: the studios go there (place.js). A command
+  // says where itself, so its files wait a moment for that.
+  const PLACE = require('./place');
+  const showFiles = (changed) => {
+    if (Date.now() - STUDIO_WROTE < 2500) return;
+    setTimeout(() => {
+      try {
+        if (PLACE.last(agentRoot, Date.now() - PLACE.RECENT) || L.status(agentRoot).working) return;
+        const at = PLACE.ofFiles(require('./config').load(config), agentRoot, changed);
+        if (at) PLACE.note(agentRoot, at, 'files');
+      } catch (e) { /* the settings don't load just now */ }
+    }, 1500).unref();
+  };
   // A project file's changes laid out here (follow.js): told at once, not at the next look.
   require('./follow').bus.on('laid-out', ({ files, by }) => {
+    if (!(by || []).every((b) => b === 'studio' || b === 'undo' || b === 'back')) showFiles(files);
     if (!clients.size) return;
     tellFiles(files, by);
     last = watched();
@@ -174,7 +189,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
       const changed = [];
       for (const [f, t] of now) if (last.get(f) !== t) changed.push(f);
       for (const f of last.keys()) if (!now.has(f)) changed.push(f);
-      if (changed.length) tellFiles(changed);
+      if (changed.length) { tellFiles(changed); showFiles(changed); }
     }
     last = now;
     const { a, key } = agentNow();
@@ -185,6 +200,9 @@ function liveEvents(root, config, onChange, agentRoot = root) {
     res.write(': rigkit live updates\n\n');
     res.write(`data: ${JSON.stringify({ agent: agentNow().a })}\n\n`);
     clients.add(res);
+    // Back on screen: the last place edited while it wasn't listening.
+    const away = +new URL(req.url, 'http://x').searchParams.get('since') || 0;
+    if (away) { const c = PLACE.last(agentRoot, away); if (c) res.write(`data: ${JSON.stringify({ change: c })}\n\n`); }
     if (!timer) { last = watched(); logAt = A.end(agentRoot); timer = setInterval(tick, 1000); }
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
     req.on('close', () => { clients.delete(res); clearInterval(ping); if (!clients.size) { clearInterval(timer); timer = null; } });
@@ -533,11 +551,11 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
   };
   // A request that fails answers with its error; it never takes the server down.
   // The assistant's effort for this request (the studio's per-area setting): read by assistant.ask.
-  const server = http.createServer((req, res) => require('./assistant').withEffort(req.headers['x-rigkit-effort'], () => require('./assistant').withUse(req.headers['x-rigkit-use'], () => handle(req, res))).catch((e) => {
+  const server = http.createServer((req, res) => { if (req.method !== 'GET' && !/^\/(mcp|studio\/agent)/.test(req.url.slice(BASE.length))) STUDIO_WROTE = Date.now(); return require('./assistant').withEffort(req.headers['x-rigkit-effort'], () => require('./assistant').withUse(req.headers['x-rigkit-use'], () => handle(req, res))).catch((e) => {
     console.error(`rigkit: ${req.method} ${req.url.split('?')[0]}: ${e.message}`);
     if (res.headersSent) return res.destroy();
     send(res, e.configError ? 422 : 500, e.message);
-  }));
+  }); });
   if (!LOOPBACK.has(host)) console.warn(`rigkit: listening on ${host}: the studio has no login of its own and can run rigkit's steps and write files, so keep it behind an authenticating proxy.`);
   server.listen(port, host, () => {
     console.log(`rigkit: http://${host.includes(':') ? `[${host}]` : host}:${server.address().port}${BASE}/  (Ctrl+C to stop)`);
