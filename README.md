@@ -1149,12 +1149,15 @@ Everything a project can put on a stage is in one list, the studio's **Assets** 
 rigkit assets street --kind prop                   # words are looked for in names, tags and notes
 rigkit assets add night.png --kind backdrop --tags night,street
 rigkit assets tag lamp street light                # and untag; set <asset> --note "…" --label "…"
-rigkit assets prop lamp --from lamp.png --of pip   # a prop from a picture (without --from: a plain box)
+rigkit assets prop lamp --from lamp.png --of pip   # a prop from a drawing or pixels (without --from: a plain box)
+rigkit assets prop coin --from coin.png --as shapes --colors 4   # pixels, drawn again as shapes to edit
 rigkit scenario hold intro lamp by pip --hand R --at 2 --to 6
 ```
 
 - **A prop is a character underneath**, with the `rigkit/presets/prop` setup: one part, `body`, and two animations, `idle` and `shake`. Add parts, joints and animations as for any character. The project's views aren't asked of it. A rig in a folder called `props` counts as a prop too, and `rigkit assets set <char> --kind prop` says so for any other.
-- **From a picture:** an SVG of plain paths comes in as those paths, to edit and recolour. Any other picture (PNG, JPG, WebP, GIF, or an SVG with gradients or transforms) is drawn as one image; the shape and paint tools don't change what's inside it, and the optional Rive export leaves it out.
+- **From a drawing (SVG):** its shapes come in as shapes, to edit and recolour, whatever it's made of: groups, transforms, styles, rectangles and circles, re-used symbols. A piece rigkit has no shape for (a gradient, a filter, text, a mask) stays exactly as drawn, as a picture of its own between the shapes; `--as shapes` makes gradients one flat colour instead, and `--as picture` keeps the whole drawing as one picture.
+- **From pixels (PNG, JPG, WebP, GIF):** it stays a picture, and small pixel art keeps its hard edges at any size. `--as shapes --colors 8` draws it again in flat colours, as shapes to edit; pixel art keeps its exact pixels and colours.
+- **Both in one part:** `rigkit parts <char> picture <part> <file>` puts a drawing or pixels in any part of a prop or a character, and `rigkit parts <char> to-shapes <part> [path]` turns a picture that's there into shapes. In the studio's shape editor: **Add a picture…** and **Turn into shapes…**. A picture moves, turns and scales like a shape. (The optional Rive export leaves pictures out.)
 - **In a hand:** a held prop follows the hand (or the forearm's end) in whichever view shows, from `--at` to `--to`; `--dx`, `--dy` and `--rot` place it there. Dragging it on the stage moves it in the hand.
 - **Sharing:** a `.golzar` carries the assets that belong to its character, and a `.hatami` the tags of what it uses. What's said about assets is kept in `scenarios/_library/assets.json`.
 

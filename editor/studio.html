@@ -1803,6 +1803,7 @@ async function isolatePart(part, file = null) {
       onChange: (v) => { if (v === 'this' && !look) look = lookName(state); },
     },
     appearance: () => openAppearance(part),
+    picture: ShapeEditor.askPicture(U('/studio/picture')),
     done: async (text, e) => {
       let target = file;
       if (e.scope === 'this') {

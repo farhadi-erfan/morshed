@@ -153,9 +153,10 @@ function sizeOf(buf, ext) {
 }
 
 // A prop: from a picture of the library (or a picture's bytes), or a plain box
-// to draw over. It starts with one part and two animations (still, a shake).
+// to draw over. as (pictures.js): auto (a drawing as shapes, pixels as they
+// are), shapes (pixels drawn again in `colors` flat colours too) or picture. It starts with one part and two animations (still, a shake).
 // -> {name, dir, notes}
-function makeProp(cfgFile, { name, from = null, file = null, data = null, tags = null, of } = {}) {
+function makeProp(cfgFile, { name, from = null, file = null, data = null, tags = null, of, as = 'auto', colors = 8 } = {}) {
   const NC = require('./newchar'), root = path.dirname(cfgFile);
   let src = null;
   if (from) {
@@ -171,6 +172,8 @@ function makeProp(cfgFile, { name, from = null, file = null, data = null, tags =
   const px = data ? sizeOf(data, ext) : [300, 300];
   if (!px || !(px[0] > 0 && px[1] > 0)) throw new Error('that picture can\u2019t be read');
   const k = Math.min(560 / px[0], 800 / px[1]), W = Math.round(px[0] * k), H = Math.round(px[1] * k);
+  const X = Math.round(350 - W / 2), Y = 900 - H;
+  const got = data ? require('./pictures').artOf(data, ext, [X, Y, W, H], { as, colors: +colors }) : null;
   const before = fs.readFileSync(cfgFile, 'utf8');
   if (!NC.addToConfig(cfgFile, name, { preset: 'prop' })) throw new Error('the project\u2019s list of characters can\u2019t be added to by itself');
   let dir = null, fresh = false;
@@ -182,7 +185,7 @@ function makeProp(cfgFile, { name, from = null, file = null, data = null, tags =
     fs.mkdirSync(dir, { recursive: true });
     if (data) fs.writeFileSync(path.join(dir, `picture${ext}`), data);
     const kit = posix(path.relative(fs.realpathSync(dir), fs.realpathSync(path.join(NC.KIT, 'python'))));
-    const art = data ? `picture(os.path.join(HERE, 'picture${ext}'), X, Y, W, H)` : "[fill(f'M{X} {Y} L{X + W} {Y} L{X + W} {Y + H} L{X} {Y + H} Z', '#C9A26B')]";
+    const art = data ? `picture(os.path.join(HERE, 'picture${ext}'), X, Y, W, H${as === 'auto' ? '' : `, how='${as}'`}${as === 'shapes' && ext !== '.svg' ? `, colors=${Math.round(+colors)}` : ''})` : "[fill(f'M{X} {Y} L{X + W} {Y} L{X + W} {Y + H} L{X} {Y + H} Z', '#C9A26B')]";
     fs.writeFileSync(path.join(dir, 'draw.py'), fs.readFileSync(path.join(NC.KIT, 'templates', 'prop.py'), 'utf8')
       .replace('__KIT_PYTHON__', kit).replace('__NAME__', name).replace('__W__', W).replace('__H__', H).replace('__ART__', art).replace('__REF__', ''));
     NC.draw(root, w.py);
@@ -191,7 +194,7 @@ function makeProp(cfgFile, { name, from = null, file = null, data = null, tags =
     write(cfgFile, { ...read(cfgFile), [`char:${name}`]: rec });
     if (tags != null || of !== undefined) set(cfgFile, `char:${name}`, { ...(tags != null ? { addTags: tags } : {}), of });
     require('./actions').record(root, { type: 'character', character: name, dir: posix(path.relative(root, dir)), kind: 'prop' });
-    return { name, dir: posix(path.relative(root, dir)), notes: f.notes };
+    return { name, dir: posix(path.relative(root, dir)), shapes: got ? got.shapes : 1, pictures: got ? got.pictures : 0, notes: [...(got ? got.notes : []), ...f.notes] };
   } catch (e) {
     fs.writeFileSync(cfgFile, before); // nothing half-added
     if (fresh && dir) fs.rmSync(dir, { recursive: true, force: true });
@@ -257,8 +260,9 @@ rigkit assets show <asset>
 rigkit assets add <file>… [--kind backdrop] [--tags a,b] [--of character]   pictures and sounds, for every scenario
 rigkit assets tag <asset> <tag>… | untag <asset> <tag>…
 rigkit assets set <asset> [--kind k] [--label "…"] [--note "…"] [--of character|none] [--tags a,b]
-rigkit assets prop <name> [--from <picture or file>] [--tags a,b] [--of character]
-                                 a prop: from a picture, or a plain box to draw over; it can be animated,
+rigkit assets prop <name> [--from <picture or file>] [--as shapes|picture] [--colors 8] [--tags a,b] [--of character]
+                                 a prop: from a drawing (its shapes can be edited) or pixels (kept
+                                 as they are; --as shapes draws them again in flat colours), or a plain box to draw over; it can be animated,
                                  and held (rigkit scenario hold)
 rigkit assets rm <picture or sound>   (kept in the project's trash; not while a scenario uses it)
 (An asset is named by its key, its label, or char:<key> / file:<file>.)`;
@@ -266,7 +270,7 @@ const line = (a) => `${a.kind.padEnd(10)} ${a.key}${a.label.toLowerCase() !== a.
 
 function cmd(argv, { config } = {}) {
   const C = require('./cli'), { pos, opt } = C.parseArgs(argv);
-  C.checkFlags(opt, new Set(['config', 'json', 'kind', 'tag', 'tags', 'of', 'label', 'note', 'from', 'help']), 'assets');
+  C.checkFlags(opt, new Set(['config', 'json', 'kind', 'tag', 'tags', 'of', 'label', 'note', 'from', 'as', 'colors', 'help']), 'assets');
   const cfgFile = path.resolve(opt.config || config || 'rigkit.config.js');
   if (opt.help) return console.log(USAGE);
   const say = (text, data) => console.log(opt.json ? JSON.stringify(data, null, 2) : text);
@@ -291,8 +295,8 @@ function cmd(argv, { config } = {}) {
     // One of the library's by its name first (its tags come along), else a file.
     const own = from && (() => { try { return find(cfgFile, from); } catch (e) { return null; } })();
     if (from && !own && fs.existsSync(path.resolve(from))) { file = path.basename(from); data = fs.readFileSync(path.resolve(from)); from = null; }
-    const r = makeProp(cfgFile, { name: rest[0], from, file, data, tags: opt.tags, of: opt.of });
-    return say([`made the prop ${r.name} (${r.dir}); rigkit build ${r.name} puts it in scenarios`, ...r.notes.map((n) => `note: ${n}`)].join('\n'), r);
+    const r = makeProp(cfgFile, { name: rest[0], from, file, data, tags: opt.tags, of: opt.of, as: opt.as, colors: opt.colors });
+    return say([`made the prop ${r.name} (${r.dir}${from || data ? `: ${r.shapes} shape${r.shapes === 1 ? '' : 's'}, ${r.pictures} picture${r.pictures === 1 ? '' : 's'}` : ''}); rigkit build ${r.name} puts it in scenarios`, ...r.notes.map((n) => `note: ${n}`)].join('\n'), r);
   }
   if (!rest[0]) throw new Error(USAGE);
   if (sub === 'show') { const a = find(cfgFile, rest[0]); return say(line(a), a); }

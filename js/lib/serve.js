@@ -901,12 +901,22 @@ async function studio(req, res, p, configFile, root) {
     const raw = await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
     const made = (r) => { try { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'build', '--only', r.name, '--config', configFile], { cwd: path.dirname(configFile), stdio: 'pipe' }); } catch (e) { r.notes = [...(r.notes || []), `It isn't built yet: ${String(e.stderr || e.message).slice(-300)}`]; } return json(r); };
     if (q.get('add')) return json(A.set(configFile, `file:${L.put(configFile, q.get('add'), raw)}`, { kind: q.get('kind') || undefined }));
-    if (q.get('prop')) return made(A.makeProp(configFile, { name: q.get('prop'), file: q.get('file'), data: raw }));
+    if (q.get('prop')) return made(A.makeProp(configFile, { name: q.get('prop'), file: q.get('file'), data: raw, as: q.get('as') || undefined, colors: q.get('colors') || undefined }));
     const a = JSON.parse(raw.toString('utf8') || '{}');
     if (a.set) return json(A.set(configFile, a.set, a));
-    if (a.prop) return made(A.makeProp(configFile, { name: a.prop, from: a.from || null }));
+    if (a.prop) return made(A.makeProp(configFile, { name: a.prop, from: a.from || null, as: a.as || undefined, colors: a.colors || undefined }));
     if (a.rm) { const x = A.find(configFile, a.rm); if (!x.file) throw new Error('take a character or a prop out in the Project tab'); return json({ removed: L.remove(configFile, x.file) }); }
     throw new Error('set, prop, add or rm');
+  }
+  // A part's drawing with a picture put in it, or one of its pictures as shapes (the shape editor; nothing is saved):
+  // POST {svg, data (base64), ext, as, colors} or {svg, path, colors} -> {svg, shapes, pictures, notes, paths}.
+  if (p === '/studio/picture') {
+    if (req.method !== 'POST') throw new Error('POST it');
+    const raw = await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
+    const a = JSON.parse(raw.toString('utf8')), PX = require('./pictures'), o = { as: a.as || 'auto', colors: +a.colors || 8 };
+    if (a.path != null) return json(PX.toShapes(PX.follow(a.svg), +a.path, o));
+    const f = a.from ? PX.read(configFile, a.from) : { data: Buffer.from(String(a.data || ''), 'base64'), ext: String(a.ext || '').toLowerCase() };
+    return json(PX.put(a.svg, f.data, f.ext, o));
   }
   // A character or prop standing still, as a picture for lists.
   if (p === '/studio/asset-picture') {

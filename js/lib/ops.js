@@ -53,6 +53,7 @@ function svgText(charDir, file) {
 function saveSvg(charDir, file, svg, from = null) {
   if (!/^[a-zA-Z0-9_-]+$/.test(file)) throw new Error(`bad part name "${file}"`);
   if (!String(svg).trimStart().startsWith('<svg') || /<script/i.test(svg)) throw new Error('expected an SVG document');
+  svg = require('./pictures').follow(svg); // pictures stay in their boxes
   const d = partsDirOf(charDir);
   const pe = PE.read(charDir);
   const drawn = path.join(d, file + '.svg');
@@ -576,4 +577,4 @@ function previewsOf(ch) {
   return fs.readdirSync(dir).filter((f) => /^preview-.*\.png$/.test(f)).sort().map((f) => ({ name: f, file: path.join(dir, f), at: fs.statSync(path.join(dir, f)).mtimeMs }));
 }
 
-module.exports = { askScenario, importBrief, makeKey, dropKey, keyList, makeVariant, pickVariant, dropVariant, variantList, sizeOf, layoutOf, saveLayout, svgText, saveSvg, revertShapes, keepShapes, setPathD, pathList, splitPart, mapD, transformPaths, layers, askAnim, mergeAnim, applyAnim, askParts, askBehavior, coordinate, coordinatorSchema, saveBehavior, previewsOf };
+module.exports = { mapD, askScenario, importBrief, makeKey, dropKey, keyList, makeVariant, pickVariant, dropVariant, variantList, sizeOf, layoutOf, saveLayout, svgText, saveSvg, revertShapes, keepShapes, setPathD, pathList, splitPart, mapD, transformPaths, layers, askAnim, mergeAnim, applyAnim, askParts, askBehavior, coordinate, coordinatorSchema, saveBehavior, previewsOf };

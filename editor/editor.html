@@ -842,6 +842,7 @@ async function openShapes({ split = false } = {}) {
       { label: 'Break into pieces', title: 'One part per separate piece of this part', run: (ed) => breakUp(ed, f, pending) },
       { label: 'Recolour…', title: 'Set the fill of the selected shapes', run: (ed) => recolour(ed) },
     ],
+    picture: ShapeEditor.askPicture(U('/studio/picture')),
     history: h.hist,
     extra: { get: () => JSON.stringify(pending), set: (v) => { pending = JSON.parse(v); } },
     cancel: () => { SE = null; },

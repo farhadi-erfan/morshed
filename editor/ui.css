@@ -183,6 +183,7 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .se-stage[data-tool="pen"], .se-stage[data-tool="add"] { cursor: crosshair; }
 .se-stage[data-tool="hand"] { cursor: grab; }
 .se-stage[data-tool="zoom"] { cursor: zoom-in; }
+.se-art path[data-picture] { pointer-events: all; }
 .se-art, .se-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .se-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .se-over .hov { fill: none; stroke: var(--blue); stroke-width: 1.5; }

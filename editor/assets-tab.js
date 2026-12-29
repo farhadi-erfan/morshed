@@ -106,14 +106,15 @@ async function newProp(from = null) {
     title: from ? `Make ${from.label} a prop` : 'New prop', ok: 'Make it',
     intro: 'A prop starts with one part and two animations, still and a shake. Give it more parts, joints and animations like any character, and put it in a character\u2019s hand in Scenarios.',
     fields: [{ k: 'label', label: 'Name', value: from ? from.label : '', placeholder: 'Lamp' },
-      ...(from ? [] : [{ k: 'from', label: 'Starts as', value: '', options: [['', 'A plain box, to draw over'], ['file', 'A picture from your computer…'], ...pics.map((p) => [p.id, p.label])] }])],
+      ...(from ? [] : [{ k: 'from', label: 'Starts as', value: '', options: [['', 'A plain box, to draw over'], ['file', 'A picture from your computer…'], ...pics.map((p) => [p.id, p.label])] }]),
+      { k: 'as', label: 'A picture\u2019s pixels', value: '', options: [['', 'Stay as they are'], ['4', 'Become shapes, 4 colours'], ['8', 'Become shapes, 8 colours'], ['16', 'Become shapes, 16 colours']], title: 'A drawing made of shapes always comes in as shapes to edit. A photo or pixel art can stay a picture, or be drawn again in flat colours.' }],
     check: ({ label }) => (!assetKey(label) ? 'Give it a name with a letter in it.' : chars.some((c) => c.name === assetKey(label)) ? 'There\u2019s a character or a prop with that name already.' : null),
   });
   if (!v) return;
   await assetTry(async () => {
-    const key = assetKey(v.label), src = from ? from.id : v.from;
+    const how = v.as ? { as: 'shapes', colors: v.as } : {}, key = assetKey(v.label), src = from ? from.id : v.from;
     let r;
-    if (src === 'file') { const f = await assetFile('image/*'); if (!f) return; say('Making it…'); r = await assetCall(f, { prop: key, file: f.name }); } else { say('Making it…'); r = await assetCall({ prop: key, from: src || null }); }
+    if (src === 'file') { const f = await assetFile('image/*'); if (!f) return; say('Making it…'); r = await assetCall(f, { prop: key, file: f.name, ...how }); } else { say('Making it…'); r = await assetCall({ prop: key, from: src || null, ...how }); }
     if (v.label !== key) await assetCall({ set: `char:${r.name}`, label: v.label });
     await loadChars();
     if (tab === 'assets') await assetsLoad(); else await pickByName(r.name, 'parts');

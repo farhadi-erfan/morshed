@@ -423,6 +423,24 @@ function partsCmd(argv) {
     OPS.keepShapes(charDir, files[0]);
     return say(`${files[0]}: your edited shapes stay, now counted as made on today's drawing`);
   }
+  // A picture put in a part (a drawing as shapes, pixels as they are), or one that's there turned into shapes.
+  if (sub === 'picture' || sub === 'to-shapes') {
+    const p = findPart(cfg, ch, pos[2]);
+    if (p.files.length !== 1) throw new Error(`${pos[2]} is drawn in ${p.files.length} runs (${p.files.join(', ')}): name one`);
+    const PX = require('./pictures'), file = p.files[0], svg = PX.follow(OPS.svgText(charDir, file) || ''), colors = opt.colors ? num(opt.colors, 'colors') : 8;
+    let r;
+    if (sub === 'picture') {
+      if (!pos[3]) throw new Error(`picture <part> <file, or one of the project's pictures> [--as shapes|picture] [--colors 8] [--x --y --width]`);
+      const got = PX.read(opt.config ? path.resolve(opt.config) : path.join(cfg.root, 'rigkit.config.js'), pos[3]);
+      r = PX.put(svg, got.data, got.ext, { as: opt.as || 'auto', colors, x: opt.x ? num(opt.x, 'x') : undefined, y: opt.y ? num(opt.y, 'y') : undefined, width: opt.width ? num(opt.width, 'width') : undefined });
+    } else {
+      const has = PX.inside(svg).map((x) => x.path), i = pos[3] === undefined && has.length === 1 ? has[0] : +pos[3];
+      if (!has.includes(i)) throw new Error(has.length ? `to-shapes ${file} <path>: its pictures are path ${has.join(', ')}` : `${file} has no picture in it`);
+      r = PX.toShapes(svg, i, { colors });
+    }
+    const f = OPS.saveSvg(charDir, file, r.svg), n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+    return out({ part: file, shapes: r.shapes, pictures: r.pictures, paths: r.paths, notes: r.notes }, opt.json, () => [`${sub === 'picture' ? 'put' : 'turned it into'} ${[r.shapes && n(r.shapes, 'shape'), r.pictures && n(r.pictures, 'picture')].filter(Boolean).join(' and ')}${sub === 'picture' ? ` in ${file}` : ''} (path${r.paths[0] === r.paths[1] ? ` ${r.paths[0]}` : `s ${r.paths.join(' to ')}`}); saved to ${rel(f)}`, ...r.notes.map((x) => `note: ${x}`)].join('\n'));
+  }
   // Edit shapes: move / scale / rotate paths inside one part's SVG.
   if (sub === 'shapes') {
     const p = findPart(cfg, ch, pos[2]);
