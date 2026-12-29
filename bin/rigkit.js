@@ -19,7 +19,7 @@ const HELP = `rigkit - vector characters drawn in code, animated as SVG (Rive: a
                              drawn in (views.drawn: name and kind), the AI setup,
                              required directions; check lists each character's
                              missing directions and its views by kind
-  rigkit scenario list | new <name> | show <name> | actor | clip | key | marker | caption | audio | export <name> --html f --mp4 f
+  rigkit scenario list | new <name> | show <name> | actor | crowd | clip | key | apply | marker | caption | audio | export <name> --html f --mp4 f
                              scenarios: several characters on one stage on a timeline
                              (scenarios/<name>.json), like a video editor's sequences;
                              export a standalone page or a video. rigkit scenario --help

@@ -98,7 +98,7 @@ function list(ctx, kind, of = {}) {
   if (kind === 'actor') {
     if (!of.scenario) throw new Error('actor: name the scenario');
     const SC = require('./scenario'), s = SC.read(cfgFile, resolve(of.scenario, list(ctx, 'scenario'), 'scenario'));
-    return [...s.actors, ...s.overlays, ...(s.nests || [])].map((a) => row(a.id, a.label));
+    return [...s.actors, ...s.overlays, ...(s.nests || []), ...s.crowds].map((a) => row(a.id, a.label));
   }
   if (kind === 'node') { const e = behaviorOf(cfg, of.behavior); const doc = require('./behavior').read(e); return Object.entries(doc.nodes || {}).map(([k, n]) => row(k, n && n.label)); }
   if (PROJECT_KINDS[kind]) {
@@ -143,7 +143,7 @@ function setLabel(ctx, kind, key, text, of = {}) {
   else if (kind === 'scenario') { const SC = require('./scenario'); SC.write(cfgFile, { ...SC.read(cfgFile, k), title: text || k }); }
   else if (kind === 'actor') {
     const SC = require('./scenario'), name = resolve(of.scenario, list(ctx, 'scenario'), 'scenario'), s = SC.read(cfgFile, name);
-    for (const a of [...s.actors, ...s.overlays, ...(s.nests || [])]) if (a.id === k) { if (text && text !== made(k)) a.label = text; else delete a.label; }
+    for (const a of [...s.actors, ...s.overlays, ...(s.nests || []), ...s.crowds]) if (a.id === k) { if (text && text !== made(k)) a.label = text; else delete a.label; }
     SC.write(cfgFile, s);
   } else if (kind === 'node') {
     const BH = require('./behavior'), e = behaviorOf(cfg, of.behavior), doc = BH.read(e);
@@ -193,6 +193,8 @@ function eachActorOf(cfgFile, character, fn) {
   for (const x of SC.list(cfgFile)) {
     const s = SC.read(cfgFile, x.name); let hit = false;
     for (const a of s.actors) if (a.character === character && fn(a, s)) hit = true;
+    // A crowd plays one animation, and another at the end of its rows.
+    for (const c of s.crowds) if (c.character === character) for (const at of [c, c.exit]) if (at && at.state) { const x = { clips: [{ t: 0, state: at.state }], inputs: {}, keys: {} }; if (fn(x, s)) { at.state = x.clips[0].state; hit = true; } }
     if (hit) { SC.write(cfgFile, s); out.push(`scenario ${x.name}`); }
   }
   return out;
@@ -266,7 +268,7 @@ function rekey(ctx, kind, key, to, of = {}) {
     }
   } else if (kind === 'actor') {
     const SC = require('./scenario'), name = resolve(of.scenario, list(ctx, 'scenario'), 'scenario'), s = SC.read(cfgFile, name);
-    for (const a of [...s.actors, ...s.overlays, ...(s.nests || [])]) if (a.id === from) { if (!a.label) a.label = made(from); a.id = to; }
+    for (const a of [...s.actors, ...s.overlays, ...(s.nests || []), ...s.crowds]) if (a.id === from) { if (!a.label) a.label = made(from); a.id = to; }
     SC.write(cfgFile, s); changed.push(`scenario ${name}`);
   } else if (kind === 'node') {
     const BH = require('./behavior'), e = behaviorOf(cfg, of.behavior), doc = BH.read(e);
