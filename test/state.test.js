@@ -84,22 +84,41 @@ const write = (rel, v) => { const f = path.join(dot, rel); fs.mkdirSync(path.dir
   assert.strictEqual(ST.get(legacy, 'coordinator')[0].text, 'kept', 'old tables renamed, nothing lost');
   ST.close(legacy); fs.rmSync(legacy, { recursive: true, force: true });
 
-  // 6. A project kept as one file keeps its working state inside that file, next to the project's own tables.
+  // 6. A project kept as one file: this computer's working state stays out of the file (opening a project
+  // changes nothing git sees); what belongs to the project, its versions and chat, is in it.
   const B = require(path.join(ROOT, 'js/lib/barare'));
   const pdir = path.join(os.tmpdir(), `rigkit-onefile-${process.pid}`), work = path.join(pdir, '.rigkit', 'work');
-  fs.mkdirSync(path.join(work, '.rigkit'), { recursive: true });
+  fs.mkdirSync(work, { recursive: true });
   const pf = path.join(pdir, 'art.barare');
   const bp = B.open(pf, { create: true }); bp.put('characters/a/edits/poses.json', { idle: {} }); bp.close();
-  { const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(path.join(work, '.rigkit', 'state.db'));
-    d.exec("CREATE TABLE work_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL); INSERT INTO work_kv VALUES ('agent.control', '{\"paused\":true}', 1); PRAGMA user_version = 1;"); d.close(); }
-  assert.strictEqual(ST.fileOf(work), pf);
-  assert.strictEqual(ST.get(work, 'agent.control').paused, true, 'the copy\'s old state came in');
-  assert.ok(!fs.existsSync(path.join(work, '.rigkit', 'state.db')) && fs.existsSync(path.join(work, '.rigkit', 'state.db.moved')));
+  const bytes = fs.readFileSync(pf);
+  ST.set(work, 'agent.heartbeat', { at: 1 }); ST.logAdd(work, { what: 'x' }); ST.taskPut(work, { id: 't1', state: 'open' });
+  assert.deepStrictEqual([ST.get(work, 'coordinator', []), ST.versionList(work, 'a'), ST.versionGet(work, 'a', 'v1'), ST.hasBlob(work, 'h'), ST.versionRename(work, 'a', 'b')], [[], [], null, false, 0], 'nothing kept yet');
+  ST.close(work);
+  assert.ok(fs.readFileSync(pf).equals(bytes), 'working state changed the project file');
+  assert.ok(fs.existsSync(path.join(work, '.rigkit', 'state.db')));
   ST.set(work, 'coordinator', [{ text: 'hi' }]);
+  ST.versionPut(work, { id: 'v1', name: 'a', at: '2026-01-01', files: { 'draw.py': 'h1' } }, { h1: Buffer.from('x') });
+  ST.close(work);
+  // Another computer has the file, not the working copy: the chat and the versions came along.
+  fs.rmSync(path.join(work, '.rigkit'), { recursive: true });
+  assert.strictEqual(ST.get(work, 'coordinator')[0].text, 'hi');
+  assert.strictEqual(ST.blob(work, ST.versionGet(work, 'a', 'v1').files['draw.py']).toString(), 'x');
+  assert.strictEqual(ST.get(work, 'agent.heartbeat'), null);
+  ST.close(work); fs.rmSync(path.join(work, '.rigkit'), { recursive: true });
+  // A file from a rigkit that kept the working state in it: copied out, and gone from the file at its next save.
+  { const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(pf);
+    d.exec(`INSERT INTO work_kv VALUES ('agent.control', '{"paused":true}', 1);
+      CREATE TABLE work_tasks (id TEXT PRIMARY KEY, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL); INSERT INTO work_tasks VALUES ('t9', 'done', 1, 1, '{"id":"t9","state":"done"}');`); d.close(); }
+  assert.strictEqual(ST.get(work, 'agent.control').paused, true);
+  assert.strictEqual(ST.taskGet(work, 't9').state, 'done');
+  ST.change(work, 'coordinator', (l) => [...l, { text: 'more' }], []);
   ST.close(work);
   const bq = B.open(pf);
   assert.strictEqual(JSON.parse(bq.db.prepare("SELECT value FROM work_kv WHERE key = 'coordinator'").get().value)[0].text, 'hi');
   assert.strictEqual(bq.get('characters/a/edits/poses.json').rev, 1, 'the project\'s own entries are untouched');
+  assert.deepStrictEqual(bq.db.prepare('SELECT key FROM work_kv').all().map((r) => r.key), ['coordinator']);
+  assert.strictEqual(bq.db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'work_tasks'").get().n, 0);
   bq.close();
   fs.rmSync(pdir, { recursive: true, force: true });
 

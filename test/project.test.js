@@ -94,6 +94,15 @@ const saved = { ...process.env };
       const by = (far) => eyes.find((e) => e.far === far);
       assert.ok(by('eyes').ok, `pupils partly cover the eye whites: ${JSON.stringify(by('eyes'))}`);
       assert.ok(!by('pupils').ok && /fully exposed/.test(by('pupils').problem), JSON.stringify(by('pupils')));
+      const near = await P.eyes(cfgFile, { frames: [0], characters: ['mouse'] }); assert.deepStrictEqual(near, []);
+      P.write(cfgFile, { ...P.read(cfgFile), characters: { cat: { scale: 0.5, eyes: [{ far: 'eyes', near: 'eyes', occluder: 'pupils' }] } } });
+      const covered = (await P.eyes(cfgFile, { frames: [0] }))[0];
+      assert.ok(!covered.ok && covered.nearShare < 0.95 && /near eye/.test(covered.problem), JSON.stringify(covered));
+      // Sizes: against a reference, with a character's scale in the game, and a sheet of them.
+      const z = await P.sizes(cfgFile, { reference: 'cat' });
+      const cat = z.characters.find((c) => c.character === 'cat');
+      assert.ok(z.reference === 'cat' && cat.ratio === 1 && cat.scale === 0.5 && cat.height > 40 && cat.height < 75 && z.sheet.length > 500, JSON.stringify(z.characters));
+      await assert.rejects(P.sizes(cfgFile, { reference: 'nobody' }), /no character/);
       assert.ok(!by('noSuchPart').ok && /missing/.test(by('noSuchPart').problem));
     }
 

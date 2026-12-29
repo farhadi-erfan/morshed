@@ -15,6 +15,15 @@ const mac = process.platform === 'darwin';
 let base = null; // the home server's address, once it listens
 let server = null;
 const pending = []; // paths asked for before the app was ready
+// Shown until the projects are ready: the page itself needs nothing from disk.
+const WAIT = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><title>rigkit</title><style>
+  :root { color-scheme: light dark } body { margin: 0; height: 100vh; display: grid; place-content: center; text-align: center; font: 15px/1.5 -apple-system, system-ui, sans-serif; background: light-dark(#f7f5f4, #161312); color: light-dark(#2b2523, #efe9e6) }
+  p { max-width: 30em; margin: 6px auto } #more { opacity: .75 }</style><p id="say" role="status">Opening your projects…</p><p id="more"></p>`)}`;
+const saying = (w, say, more) => { if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`{ const s = document.getElementById('say'), m = document.getElementById('more'); if (s) s.textContent = ${JSON.stringify(say)}; if (m) m.textContent = ${JSON.stringify(more)}; }`).catch(() => {}); };
+const waiting = (w) => (dir) => saying(w, `macOS is asking if rigkit may open files in ${path.basename(L.askedFor(dir))}.`, 'Choose Allow to go on. If you don\u2019t see the question, look behind your other windows.');
+function refusedNote(w, dir) {
+  return dialog.showMessageBox(w, { type: 'warning', message: `rigkit isn\u2019t allowed to open ${path.basename(dir)}`, detail: mac ? 'Allow it in System Settings \u2192 Privacy & Security \u2192 Files and Folders, then open the project again.' : 'Check the folder\u2019s permissions, then open the project again.' });
+}
 const smoke = (() => { const i = process.argv.indexOf('--smoke'); return i >= 0 ? process.argv[i + 1] : null; })();
 
 if (!smoke && !app.requestSingleInstanceLock()) app.quit();
@@ -30,7 +39,7 @@ function newWindow(url = base + '/') {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   // Pages from the home server stay in the app; anything else opens in the browser.
-  const inside = (u) => u.startsWith(base + '/');
+  const inside = (u) => !!base && u.startsWith(base + '/');
   w.webContents.setWindowOpenHandler(({ url: u }) => { if (inside(u)) { newWindow(u); } else shell.openExternal(u); return { action: 'deny' }; });
   w.webContents.on('will-navigate', (e, u) => {
     if (!inside(u)) { e.preventDefault(); shell.openExternal(u); return; }
@@ -60,7 +69,9 @@ function checkVersions(id, w) {
   return true;
 }
 
-function openProjectAt(p, w = focused()) {
+async function openProjectAt(p, w = focused()) {
+  const [no] = await L.askAccess([p], { waiting: waiting(w) });
+  if (no) { refusedNote(w, no); return; }
   const dir = L.projectDir(p, home);
   if (!dir) { dialog.showMessageBox(w, { type: 'warning', message: 'That isn\u2019t a rigkit project', detail: `${p} has no project file or rigkit settings. Use New Project to start one.` }); return; }
   if (home.kindOf(dir) === 'files') { dialog.showMessageBox(w, { type: 'warning', message: 'Several project files in one folder', detail: `${dir} has more than one project file: keep one project per folder to open it here.` }); return; }
@@ -110,17 +121,21 @@ ipcMain.handle('pick-folder', async (e, start) => { const from = start && String
 app.on('open-file', (e, p) => { e.preventDefault(); if (base) openProjectAt(p); else pending.push(p); });
 app.on('second-instance', (e, argv) => { const p = argv.slice(1).find((a) => !a.startsWith('-') && a !== '.' && require('fs').existsSync(a)); const w = focused(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } if (p) openProjectAt(p); });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // The window first, then anything that reads the person's folders.
+  const w = newWindow(WAIT);
+  await new Promise((ok) => { w.webContents.once('did-finish-load', ok); setTimeout(ok, 3000); });
   if (L.packaged) { const p = L.shellPath(); if (p) process.env.PATH = p; process.env.PYTHONDONTWRITEBYTECODE = '1'; } // (nothing is written inside the app)
   // The studios run as child processes: Electron's own binary, run as Node.
+  await L.askAccess([...pending, ...home.paths()], { waiting: waiting(w) });
   server = home.serveHome({ port: 0, host: '127.0.0.1', log: () => {}, nodeEnv: { ELECTRON_RUN_AS_NODE: '1' } });
   server.on('listening', () => {
     base = `http://127.0.0.1:${server.address().port}`;
     refreshMenu();
     const argPath = process.argv.slice(1).find((a, i, all) => !a.startsWith('-') && all[i - 1] !== '--smoke' && a !== '.' && a !== __dirname && require('fs').existsSync(a) && !a.endsWith('main.js'));
     const first = pending.shift() || argPath;
-    const w = newWindow();
-    if (first) w.webContents.once('did-finish-load', () => openProjectAt(first, w));
+    if (w.isDestroyed()) { if (first) newWindow().webContents.once('did-finish-load', () => openProjectAt(first)); }
+    else { w.loadURL(base + '/'); if (first) w.webContents.once('did-finish-load', () => openProjectAt(first, w)); }
     for (const p of pending.splice(0)) openProjectAt(p);
     if (smoke) w.webContents.once('did-finish-load', () => setTimeout(async () => {
       const img = await w.webContents.capturePage();

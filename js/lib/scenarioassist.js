@@ -41,6 +41,7 @@ ${now}
 
 Operations (JSON objects; times in seconds, rounded to 0.01):
 - {"do":"set","values":{"duration":30,"title":"…","background":"#ffffff"}}
+Names: an actor's, effect's or nested scenario's id is yours to choose: lowercase letters, digits and -, starting with a letter ("rear-tack", never "rearTack" or "rear_tack"). A character is written exactly as in the list above, capitals included; to place it twice, give each actor its own id. Every later operation uses the id, not the character.
 - {"do":"actor-add","character":"pip","id":"pip","x":400,"y":900,"width":300,"state":"idle"}   width: its size on the stage in px
 - {"do":"actor-set","id":"pip","values":{"x":600,"flip":true,"scale":1.2}}
 - {"do":"actor-rm","id":"pip"}
@@ -64,6 +65,14 @@ ${history.length ? `\nThe conversation so far:\n${history.map((m) => `${m.role}:
 The user: ${message}`;
 }
 
+// What's wrong with an answer, operation by operation, before it's accepted
+// (agent.js): the agent gets the list and sends the whole answer again, so a
+// scenario with actors missing is never reported as done. [] when all apply.
+function problems(answer, s, how) {
+  const r = normalize(answer, s, how);
+  return r.errors;
+}
+
 // The answer, applied to a copy of the scenario. -> {reply, scenario|null, beats, missing, errors, applied}
 function normalize(answer, s, { apply, normalize: norm, handOf = null }) {
   const out = { reply: String(answer.reply || ''), scenario: null, beats: answer.beats || [], missing: answer.missing || [], errors: [], applied: 0 };
@@ -72,11 +81,11 @@ function normalize(answer, s, { apply, normalize: norm, handOf = null }) {
   try { ops = JSON.parse(answer.ops_json || '[]'); } catch (e) { out.errors.push(`the operations weren't readable: ${e.message}`); return out; }
   if (!Array.isArray(ops)) { out.errors.push('the operations weren\u2019t a list'); return out; }
   let x = JSON.parse(JSON.stringify(s));
-  for (const op of ops) {
-    try { if (op && op.do === 'hold' && !op.part && handOf) { const by = x.actors.find((a) => a.id === op.by); if (by) Object.assign(op, handOf(by.character, op.hand)); } x = apply(x, op); out.applied++; } catch (e) { out.errors.push(`${op && op.do}: ${e.message}`); }
+  for (const [i, op] of ops.entries()) {
+    try { if (op && op.do === 'hold' && !op.part && handOf) { const by = x.actors.find((a) => a.id === op.by); if (by) Object.assign(op, handOf(by.character, op.hand)); } x = apply(x, op); out.applied++; } catch (e) { out.errors.push(`${op && op.do}${op && (op.id || op.actor || op.target) ? ` ${op.id || op.actor || op.target}` : ''} (operation ${i + 1}): ${e.message}`); }
   }
   out.scenario = norm(x, s.name);
   return out;
 }
 
-module.exports = { schema, prompt, normalize };
+module.exports = { schema, prompt, normalize, problems };

@@ -121,6 +121,20 @@ function take(file, pth, which) {
   } finally { p.close(); }
 }
 
+// While a project file is open, SQLite keeps two files beside it (-wal, -shm):
+// left out of git in this clone (its info/exclude, so nothing the project commits changes).
+function ignoreOpenFiles(dir) {
+  try {
+    const r = spawnSync('git', ['rev-parse', '--git-path', 'info/exclude'], { cwd: dir, encoding: 'utf8' });
+    if (r.status !== 0) return false;
+    const f = path.resolve(dir, r.stdout.trim()), had = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+    if (/^\*\.barare-\*$/m.test(had)) return false;
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, `${had}${had && !had.endsWith('\n') ? '\n' : ''}# rigkit: files beside a project file while it's open\n*.barare-*\n`);
+    return true;
+  } catch (e) { return false; }
+}
+
 // Once per clone: the attributes (committed, so others' clones know the files) and this clone's drivers.
 function setup(dir = process.cwd()) {
   const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });
@@ -130,6 +144,7 @@ function setup(dir = process.cwd()) {
   const attrs = path.join(root, '.gitattributes'), line = '*.barare diff=barare merge=barare';
   const had = fs.existsSync(attrs) ? fs.readFileSync(attrs, 'utf8') : '';
   if (!had.split('\n').some((l) => l.trim() === line)) fs.writeFileSync(attrs, had + (had && !had.endsWith('\n') ? '\n' : '') + line + '\n');
+  ignoreOpenFiles(root);
   const run = `"${process.execPath}" "${path.join(KIT, 'bin', 'rigkit.js')}" git`;
   git('config', 'diff.barare.textconv', `${run} textconv`);
   git('config', 'diff.barare.binary', 'true');
@@ -176,4 +191,4 @@ function cmd(argv, { file: projectFile } = {}) {
   return what ? 1 : 0;
 }
 
-module.exports = { textconv, merge, clashes, take, setup, cmd, USAGE };
+module.exports = { ignoreOpenFiles, textconv, merge, clashes, take, setup, cmd, USAGE };

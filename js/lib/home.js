@@ -78,6 +78,8 @@ function get(id) { return db().prepare('SELECT * FROM projects WHERE id = ?').ge
 function list() {
   return db().prepare('SELECT * FROM projects ORDER BY pinned DESC, opened DESC, added DESC').all().map((r) => ({ ...r, pinned: !!r.pinned, shown: tilde(r.path), ...infoOf(r.path), name: r.name || infoOf(r.path).name }));
 }
+// Every project's folder, without looking inside any.
+const paths = () => db().prepare('SELECT path FROM projects ORDER BY pinned DESC, opened DESC').all().map((r) => r.path);
 function pin(id, on = true) { db().prepare('UPDATE projects SET pinned = ? WHERE id = ?').run(on ? 1 : 0, id); }
 function forget(id) { db().prepare('DELETE FROM projects WHERE id = ?').run(id); }
 
@@ -229,4 +231,4 @@ function serveHome({ port = 8800, host = '127.0.0.1', log = console.log, nodeEnv
   return server;
 }
 
-module.exports = { db, close, record, add, get, list, pin, forget, find, kindOf, infoOf, idOf, worthNoting, projectDirOf, rigkitFor, serveHome, dirOf };
+module.exports = { paths, db, close, record, add, get, list, pin, forget, find, kindOf, infoOf, idOf, worthNoting, projectDirOf, rigkitFor, serveHome, dirOf };

@@ -442,7 +442,7 @@ async function askScenario(cfg, cfgFile, name, message, { history = [], expect }
   });
   const others = SC.list(cfgFile).map((x) => x.name).filter((n) => n !== name && !SC.loops(cfgFile, name, n));
   const set = chatFor(cfg, expect);
-  const answer = await A.ask(set, SA.prompt({ scenario: s, characters, others, media: have.filter((x) => x.file) }, String(message || '').slice(0, 8000), history.slice(-8)), SA.schema(), 'rigkit_scenario');
+  const answer = await A.ask(set, SA.prompt({ scenario: s, characters, others, media: have.filter((x) => x.file) }, String(message || '').slice(0, 8000), history.slice(-8)), SA.schema(), 'rigkit_scenario', null, { check: { kind: 'scenario', scenario: s, config: path.resolve(cfgFile) } });
   const r = SA.normalize(answer, s, { apply: SC.apply, normalize: SC.normalize, handOf: (c, side) => SC.handOf(cfgFile, c, side) });
   return { ...r, warnings: r.scenario ? SC.check(cfgFile, r.scenario) : [], by: set.label };
 }

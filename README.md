@@ -262,7 +262,8 @@ One file beside `rigkit.config.js`, shared by the studio (its **Project** tab, t
 - **Views:** the views every character is drawn in (`views.drawn`: `[{"name": "front", "kind": "front"}, ...]`). Start from a set (side only; front only; front and side; front, three-quarter and side; three-quarter only; top-down with 4 or 8 directions; isometric) or list your own: each view has a name and a kind (front, quarter, side, back, down, up, and the top-down diagonals downQuarter and upQuarter; one side view, the other side mirrors it). A character with top-down kinds is drawn top-down (down, up, side) and its diagonals start as clones of down and up on its facing input, mirrored for the left (edits/views.json), to redraw from their references. New characters start drawn in these (the first front-like view has the plain part names, another one the same with its name as a prefix, `quarter_armL`), Generate's turnaround asks for them left to right, and the coordinator knows them. An animation made for a view a character doesn't have plays on the nearest one it has, its keys renamed into that view's parts: a side-only character does idle and wave in profile, a front-only one walks facing us. With views set and no required directions, every view is required (`rigkit project check`). **Directions every character must have** (`views.required`, e.g. `down, up, right, left`) and `views.map` (which authored view a direction uses) work as before; the older `perspective` setting is kept in step.
 - **Variables:** the inputs the config and its preset define (`lookX`, `dir`, `holding`…), what each moves, and **Drop** for the ones this project doesn't use (`"inputs": {"holding": null}`; **Bring back** undoes it). The game sets them on every character; a character's own come from its `edits/inputs.json`.
 - **Characters:** each one's missing directions, and **Delete…**, which takes its line out of `rigkit.config.js` and moves its folder to `.rigkit/trash`.
-- **Eye rules** (optional, per character): `characters.<name>.eyes: [{ "views": ["downRight"], "far": "eyeF", "occluder": "beak", "expect": "partial" }]`. `rigkit project eyes` renders the far eye with and without its occluder, on each view, state and sample frame, and reports a missing, fully hidden or fully exposed eye. Three-quarter views with no rule are listed as unverified.
+- **Eye rules** (optional, per character): `characters.<name>.eyes: [{ "views": ["downRight"], "far": "eyeF", "occluder": "beak", "expect": "partial" }]`. `rigkit project eyes` renders the far eye with and without its occluder, on each view, state and sample frame, and reports a missing, fully hidden or fully exposed eye. Name the near eye too (`"near": "eyeN"`) and it's reported when the occluder covers it. Three-quarter views with no rule are listed as unverified. `--states`, `--frames` and `--json` choose the samples and the output.
+- **Sizes:** `rigkit project sizes [--reference pip] [--view side] [--at 96]` measures each character's drawing (without its shadow) against a reference and draws them side by side. `characters.<name>.scale` is how big the game shows one (1: as drawn).
 
 ```bash
 rigkit project check [--strict]     # the project's views, then each character's missing directions
@@ -909,6 +910,7 @@ rigkit previews cat                          # draw.py --preview --turn, then th
 - views that step different distances;
 - both feet in the air during a walk;
 - arms swinging with the same-side foot;
+- feet that come away from the body, for the pairs a character declares: `gait: { attach: [{ foot: 'footL', to: 'body' }] }` in its options (`max`: the gap allowed in rig units, 0.5 by default; `views`; `at` and `on`: a point on each instead of the drawn shapes);
 - a front view that looks to one side;
 - front or back feet drawn pointing sideways;
 - feet hidden behind the body.
@@ -1255,7 +1257,7 @@ rigkit barare art.barare unpack ./out   # lay it out as files again
   - The studio and the agent server also follow the project file: a change saved into it elsewhere (an undo, a merge, an agent working in its own copy) shows up in the studio within a second, with who made it.
   - Changes made in the project file elsewhere come back into the copy.
   - If a folder has several project files, pick one with `--project <file>`.
-- **rigkit's working state** (agent tasks, chat, versions, the change log) is kept inside the project file too, in its own tables.
+- **Versions and the chat** are kept inside the project file too, in their own tables, and go along with it. **Working state** (an agent's tasks and presence, the change log) stays on this computer, in `.rigkit/work/.rigkit/state.db`, so opening a project changes nothing git sees; the files SQLite keeps beside an open project file are left out of git in the clone.
 - **Builds** go to the project's own `rigkit-build` (or the config's `out`), as before, and stay out of the project file.
 - **Paths to rigkit's own code** (a config's presets, `draw.py`'s python folder) are kept neutral inside the file, so a project doesn't depend on where rigkit is installed.
 - **Clashes:** when the same setting changed in the file and in the copy, the file's version wins. Yours is kept beside it as `<file>.mine`, and rigkit says so.
