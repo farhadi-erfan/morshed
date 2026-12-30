@@ -1,7 +1,7 @@
 // An agent and a person on one project: the MCP server records each edit
 // (the project's state database, state.js), so an open studio can show the agent working, follow
-// it to the character, tab and state it's on, and lock editing meanwhile; the
-// studio can pause it (the same database), which makes the agent's
+// it to the character, tab and state it's on; the studio pauses it while the
+// person edits, or when they ask (the same database), which makes the agent's
 // edits wait, and on resume the agent's next answer says what the person
 // changed. Plain files, so it works whichever process runs the MCP server
 // (stdio for Codex or Claude Code, or the studio's own /mcp).
@@ -78,7 +78,7 @@ function gate(root, config, tool, args) {
   const c = control(root);
   const write = isWrite(tool, args);
   if (c.paused && write) {
-    return { blocked: `rigkit: paused. The user paused you in the rigkit studio ${ago(Date.now() - c.since)} ago to edit by hand, so edits wait until they press resume there. Don't retry this edit now: tell the user you're waiting, or carry on with reading (show, list, status, render). When they resume, your next call says what they changed.` };
+    return { blocked: `rigkit: paused. The user paused you in the rigkit studio ${ago(Date.now() - c.since)} ago to edit by hand, so edits wait until they're done or press resume there. Don't retry this edit now: tell the user you're waiting, or carry on with reading (show, list, status, render). When they resume, your next call says what they changed.` };
   }
   if (!c.paused && c.resumedAt && !c.told) {
     ST.set(root, CONTROL, { ...c, told: true });
@@ -94,7 +94,7 @@ function gate(root, config, tool, args) {
 
 // After a tool call: what the agent is doing, for the studio.
 function record(root, tool, args, ok) {
-  // Only edits: reads and the bridge's task polling don't lock the studio.
+  // Only edits: reads and the bridge's task polling don't count as working.
   if (!isWrite(tool, args)) return;
   const a = (args && args.args) || [];
   try {

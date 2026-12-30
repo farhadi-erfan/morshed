@@ -1300,10 +1300,11 @@ rigkit barare art.barare unpack ./out   # lay it out as files again
 
 While the agent works:
 - the Assistant button shows what it's doing;
-- a lock covers the workspace, so you watch rather than edit;
+- you can look at anything: open other tabs and characters, scroll, zoom, play. Go to a tab yourself and the studio stays there for a minute instead of following;
+- change something yourself and the agent waits, before your change is saved. It carries on about 15 seconds after you're done;
 - **Follow edits**, at the top, stops the jumping.
 
-To take over, press ⏸ on the Assistant button. The agent's edits are refused with "paused" until you press ▶, though it can keep reading. After you resume, its next answer lists the files you changed, so it re-reads them and keeps your work. This works through files in `.rigkit/`, whether the agent runs `rigkit mcp` itself or uses the studio's `/mcp`.
+To keep it waiting for longer, press ⏸ on the Assistant button. The agent's edits are refused with "paused" until you press ▶, though it can keep reading. After you resume, its next answer lists the files you changed, so it re-reads them and keeps your work. This works through files in `.rigkit/`, whether the agent runs `rigkit mcp` itself or uses the studio's `/mcp`.
 ### The Claude Code skill
 
 ```bash
