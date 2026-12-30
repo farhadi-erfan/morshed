@@ -599,6 +599,8 @@ async function source() {
     const ti = args.indexOf('--turnaround');
     if (turn && ['project', 'biped', 'topdown'].includes(args[ti + 1])) turn = args[ti + 1];
     const count = +opt('--count', 2);
+    // An open studio goes to the Generate tab while the pictures are being made.
+    if (!process.env.RIGKIT_INSIDE) try { const c = path.resolve(opt('--config') || 'rigkit.config.js'), P = require('../js/lib/place'), at = P.ofCommand('source', ['choose', dirArg]); if (fs.existsSync(c)) P.note(path.dirname(c), { ...at, making: count }, 'cli'); } catch (e) { /* only a convenience */ }
     const g = await S.generate(dir, { prompt: opt('--prompt'), count, reference: opt('--reference', null), provider: opt('--provider'), model: opt('--model'), turnaround: turn, quality: opt('--quality'), shape: opt('--shape') });
     console.log(`${g.id}: ${g.files.length} alternative(s) from ${g.provider}${g.model ? ' ' + g.model : ''}` + (g.reference ? `, starting from ${g.reference}` : ''));
     g.files.forEach((f, i) => console.log(`  ${g.id}:${i + 1}  ${r(f)}`));
@@ -740,7 +742,7 @@ else if (!process.env.RIGKIT_INSIDE) {
   process.on('exit', (code) => {
     if (code) return;
     try {
-      const P = require('../js/lib/place'), at = P.ofCommand(cmd, args.slice(1));
+      const P = require('../js/lib/place'), at = P.said() || P.ofCommand(cmd, args.slice(1));
       const config = path.resolve(opt('--config') || 'rigkit.config.js');
       if (at && fs.existsSync(config)) P.note(path.dirname(config), at, 'cli');
     } catch (e) { /* only a convenience */ }
@@ -840,6 +842,7 @@ try {
       } else {
         if (!pos[0]) throw new Error('rigkit import <file.golzar> [--name n]');
         const r = A.importChar(ctx, fs.readFileSync(path.resolve(pos[0])), { name: opt('--name') });
+        require('../js/lib/place').say({ tab: 'parts', character: r.name });
         console.log([`imported ${r.name} into ${r.dir}${r.added ? ', added to rigkit.config.js' : ''}`, ...r.notes].join('\n'));
       }
     } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
@@ -848,6 +851,7 @@ try {
     const cfgFile = path.resolve(opt('--config') || 'rigkit.config.js');
     require('../js/lib/versions').run(cfgFile, args.slice(1).filter((x, i, l) => x !== '--config' && l[i - 1] !== '--config'), { by: 'cli' }).then((r) => {
       console.log(r.text);
+      if (args[2] === 'restore') require('../js/lib/place').say({ tab: 'parts', character: args[1] });
       if (r.images && r.images.length) {
         const out = path.resolve(opt('--out') || 'rigkit-versions');
         fs.mkdirSync(out, { recursive: true });
@@ -865,6 +869,8 @@ try {
     try {
       const HI = require('../js/lib/history');
       const r = HI.run(HI.fileFor('.'), positional().slice(0), { by: 'cli', limit: +opt('--limit', 30) || 30 });
+      { const l = r.data && (r.data.undone || r.data.changed), P = require('../js/lib/place'), c = path.resolve(opt('--config') || 'rigkit.config.js'); // where what was undone shows
+        if (Array.isArray(l) && l.length) try { P.say(P.ofFiles(require('../js/lib/config').load(c), path.dirname(c), l.map((f) => path.join(path.dirname(c), f)))); } catch (e) { /* only a convenience */ } }
       console.log(flag('--json') ? JSON.stringify(r.data, null, 1) : r.text);
     } catch (e) { console.error('rigkit:', e.message); process.exit(1); }
   }
@@ -904,10 +910,12 @@ try {
         if (rest.length !== 2) throw new Error(N.USAGE);
         if (cmd === 'rekey') {
           const r = N.rekey(ctx, kind, rest[0], rest[1], where);
+          require('../js/lib/place').say(require('../js/lib/place').ofLabel(kind, r.to, where));
           console.log(`${r.kind} ${r.from} has the key ${r.to} now${r.changed.length ? `; rewritten: ${r.changed.join(', ')}` : ''}`);
           for (const w of r.warnings) console.error('note:', w);
         } else {
           const r = N.setLabel(ctx, kind, rest[0], rest[1], where);
+          require('../js/lib/place').say(require('../js/lib/place').ofLabel(kind, r.key, where));
           console.log(`${r.kind} ${r.key} is labelled "${r.label}" (its key stays ${r.key})`);
         }
       }

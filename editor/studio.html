@@ -4061,6 +4061,8 @@ async function onChange(c) {
     if (c.by === 'mcp') { if (follow) await agentShow(c); return; }
     if (!$('agentFollow').checked || (AGL && AGL.paused)) return;
     const busy = busyHere();
+    // New pictures show in the Generate tab even when the studio stays where it is.
+    if (busy && c.tab === 'generate' && cur && cur.name === c.character && !c.making) genShow(null);
     if (busy) toast(`${placeWords(c)} was changed ${c.by === 'cli' ? 'by a command' : 'outside the studio'}. Staying here, since ${busy}.`);
     else await agentShow(c);
     return;
@@ -4188,11 +4190,21 @@ function busyHere() {
 }
 const TAB_WORDS = { animate: 'Animate', parts: 'Parts', rig: 'Rig', behavior: 'Behavior', scenarios: 'Scenarios', assets: 'Assets', project: 'Project', generate: 'Generate', build: 'Build' };
 const placeWords = (c) => (c.scenario ? 'A scenario' : c.character ? charLabel(c.character) : 'The project');
+// The Generate tab with its latest pictures, a run of them opened big ('last': the newest).
+async function genShow(run) {
+  try {
+    await frameReady($('genFrame'), cur.dir);
+    const w = $('genFrame').contentWindow;
+    await w.load(cur.dir);
+    const l = w.eval('S').generations || [];
+    if (run) w.showRun(run === 'last' ? (l[l.length - 1] || {}).id : run); else w.setView('chosen');
+  } catch (e) { /* not loaded */ }
+}
 // Go where the agent says: tab, character, state, view, part, or a scenario.
 async function agentShow(c) {
   const who0 = c.by === 'mcp' ? 'Your agent opened' : 'Following the latest edit:', tell = c.by === 'mcp' ? say : toast;
-  if (c.tab === 'scenarios' || c.tab === 'assets') {
-    if (tab !== c.tab) await show(c.tab);
+  if (c.tab === 'scenarios' || c.tab === 'assets' || c.tab === 'project') {
+    if (tab !== c.tab || c.tab === 'project') await show(c.tab);
     if (c.tab === 'scenarios' && c.scenario) {
       const f = $('scFrame');
       for (let i = 0; i < 40; i++) { try { if (f.contentWindow.openScenario) break; } catch (e) { /* loading */ } await new Promise((ok) => setTimeout(ok, 150)); }
@@ -4206,13 +4218,15 @@ async function agentShow(c) {
   if (c.tab === 'animate' && c.view) A.vf = c.state ? 'all' : c.view; // set below once the state's view is known
   if (who !== cur) { $('char').value = who.dir; tab = c.tab; await pick(who); } else if (c.tab !== tab) await show(c.tab);
   else if (c.tab === 'animate' && D) animate();
+  if (c.tab === 'generate' && c.making) return tell(`Making ${c.making > 1 ? `${c.making} pictures` : 'a picture'} of ${charLabel(who.name)}: ${c.making > 1 ? 'they show' : 'it shows'} here when ready.`);
+  if (c.tab === 'generate' && c.by !== 'mcp') await genShow(c.run);
   // The view filter follows only when the state plays on that view.
   if (c.tab === 'animate' && c.view && c.state && D && D.views.includes(c.view) && viewOfState(c.state) === c.view) { A.vf = c.view; applyAll(); }
   if (c.tab === 'parts' && (c.view || c.part)) {
     const f = $('partsFrame');
     for (const ms of [400, 1500, 3500]) setTimeout(() => { try {
       if (c.view) f.contentWindow.postMessage({ rigkit: 'show-view', view: c.view }, location.origin);
-      if (c.part) f.contentWindow.postMessage({ rigkit: 'isolate', part: c.part }, location.origin);
+      if (c.part) f.contentWindow.postMessage({ rigkit: 'select-part', part: c.part }, location.origin);
     } catch (e) { /* not loaded yet */ } }, ms);
   }
   tell(`${who0} ${TAB_WORDS[c.tab] || c.tab}${who ? ` (${charLabel(who.name)}${c.state ? ', ' + c.state : ''}${c.view ? ', ' + c.view + ' view' : ''})` : ''}.`);

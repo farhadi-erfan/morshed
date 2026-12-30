@@ -961,7 +961,10 @@ addEventListener('message', async (ev) => {
   showView(ev.data.view);
 });
 addEventListener('message', async (ev) => {
-  if (ev.source !== window.parent || !ev.data || ev.data.rigkit !== 'isolate') return;
+  // select-part: only pick it, among the others (following an edit). isolate: open its shapes to edit.
+  const only = ev.data && ev.data.rigkit === 'select-part';
+  if (ev.source !== window.parent || !ev.data || (ev.data.rigkit !== 'isolate' && !only)) return;
+  if (only && SE) return;
   if (!LY.tree) await loadLayers();
   let files = [];
   const walk = (n) => { if (n.name === ev.data.part || n.orig === ev.data.part) files = n.files; n.children.forEach(walk); };
@@ -971,7 +974,9 @@ addEventListener('message', async (ev) => {
   const n = layout.findIndex((e) => file(e) === want);
   if (n < 0) return status(`There is no part called ${ev.data.part} here.`);
   if (!visible(layout[n])) { const e = layout[n]; if (group(e)) shown[group(e)] = option(e); if (exprOff(file(e))) { const x = UNDER.ex.get(file(e)); if (x) { shown[x.group] = x.option; picked.add(x.group); } } if (e[6] && 'view' in shown) shown.view = e[6]; hidden.delete(e[0]); buildGroups(); renderLayers(); }
-  sel = n; draw(); await openShapes();
+  sel = n; draw();
+  if (only) return showSel();
+  await openShapes();
   if (files.length > 1 && SE) SE.say(`${lab(want)} is drawn in ${files.length} pieces (${files.join(', ')}); this is ${want}. Tab in the layout picks the next.`);
 });
 $('askPart').onclick = () => {

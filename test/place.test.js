@@ -18,6 +18,18 @@ assert.deepStrictEqual(of('scenario actor intro add pip') && of('scenario actor 
 assert.deepStrictEqual(of('draw pip'), { tab: 'parts', character: 'pip' });
 for (const read of ['anim pip states', 'anim pip show walk', 'parts pip list', 'rig pip show', 'scenario show intro', 'scenario list', 'build', 'anim --help', 'assets lamp']) assert.strictEqual(of(read), null, read);
 
+// Pictures, settings, imports, undo: every edit goes somewhere.
+assert.deepStrictEqual(of('source generate characters/pip --prompt x'), { tab: 'generate', character: 'pip', run: 'last' });
+assert.deepStrictEqual(of('source choose characters/pip g1:1'), { tab: 'generate', character: 'pip' });
+assert.deepStrictEqual(of('source mark characters/pip g2 --note hi'), { tab: 'generate', character: 'pip', run: 'g2' });
+assert.deepStrictEqual(of('source use characters/pip --view side'), { tab: 'parts', character: 'pip', view: 'side' });
+assert.deepStrictEqual(of('project set {}'), { tab: 'project' });
+assert.strictEqual(of('project start pip').tab, 'parts');
+assert.strictEqual(of('ask animate pip wave --apply').tab, 'animate');
+for (const read of ['source status characters/pip', 'source providers', 'project show', 'project check', 'ask animate pip wave']) assert.strictEqual(of(read), null, read);
+assert.deepStrictEqual(P.ofLabel('state', 'walk', { character: 'pip' }), { tab: 'animate', character: 'pip', state: 'walk' });
+assert.deepStrictEqual(P.ofLabel('scenario', 'intro'), { tab: 'scenarios', scenario: 'intro' });
+
 const root = '/p', cfg = { characters: ['pip', 'bob'].map((n) => ({ name: n, rig: `/p/characters/${n}/${n}.rig.json` })) };
 const files = (...l) => P.ofFiles(cfg, root, l.map((f) => path.join(root, f)));
 assert.deepStrictEqual(files('characters/pip/anim.js'), { tab: 'animate', character: 'pip' });
@@ -26,6 +38,8 @@ assert.strictEqual(files('characters/pip/edits/pivots.json').tab, 'rig');
 assert.deepStrictEqual(files('characters/pip/edits/parts/head.svg', 'characters/pip/edits/parts.json').character, 'pip');
 assert.strictEqual(files('characters/pip/draw.py', 'characters/pip/pip.rig.json', 'characters/pip/parts/head.svg').tab, 'parts');
 assert.deepStrictEqual(files('scenarios/intro.json'), { tab: 'scenarios', scenario: 'intro' });
+assert.strictEqual(files('characters/pip/source/source.json').tab, 'generate');
+assert.strictEqual(files('rigkit.project.json').tab, 'project');
 assert.strictEqual(files('characters/pip/parts/head.svg'), null, 'only what the drawing wrote');
 assert.strictEqual(files('characters/pip/anim.js', 'characters/bob/anim.js'), null, 'several characters: nowhere');
 
