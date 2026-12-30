@@ -247,6 +247,18 @@ function transform(c, e) {
   c.translate(-i.naturalWidth / 2, 0);
 }
 
+// Where a part is on the page (the middle of it), for the assistant's pointer; null when it isn't showing.
+window.partPoint = (name) => {
+  let files = [name];
+  const walk = (n) => { if (n.name === name || n.orig === name) files = n.files; n.children.forEach(walk); };
+  if (LY.tree) Object.values(LY.tree.views).forEach(walk);
+  const e = layout.find((x) => files.includes(file(x)) && visible(x) && imgs[file(x)]); if (!e) return null;
+  ctx.save(); ctx.setTransform(view.k, 0, 0, view.k, view.x, view.y); transform(ctx, e);
+  const i = imgs[file(e)], p = ctx.getTransform().transformPoint(new DOMPoint(i.naturalWidth / 2, i.naturalHeight / 2)); ctx.restore();
+  const r = cv.getBoundingClientRect();
+  return { x: r.left + (p.x * r.width) / cv.width, y: r.top + (p.y * r.height) / cv.height };
+};
+
 // Each view's own reference, loaded when that view first shows (null: it has none).
 const refByView = {};
 function viewRef() {

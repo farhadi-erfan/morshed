@@ -4053,6 +4053,7 @@ async function onChange(c) {
   }
   // The agent moves the studio to what it works on (rigkit_agent_show).
   if (c.type === 'show') {
+    if (!(AGL && AGL.paused)) AgentPointer.point(c);
     if (c.by === 'mcp') { if (follow) await agentShow(c); return; }
     if (!$('agentFollow').checked || (AGL && AGL.paused)) return;
     const busy = busyHere();
@@ -4088,6 +4089,7 @@ async function onChange(c) {
   }
   if (ownHere) return;
   if (['generated', 'chosen', 'marked', 'reference', 'imported'].includes(c.type)) {
+    if (c.by === 'mcp' && !(AGL && AGL.paused)) AgentPointer.point({ tab: c.type === 'reference' ? 'parts' : 'generate', character: c.character, ...(c.type === 'generated' ? { run: 'last' } : c.type === 'marked' && c.id ? { run: c.id } : {}), by: 'mcp' });
     const showIt = c.type === 'generated' ? c.id : null; // a new run opens big in the gallery
     if (follow && !here) { await pickByName(c.character, c.type === 'reference' ? 'parts' : 'generate'); if (c.type === 'reference') await partsTo(cur.dir); else if (showIt) { await frameReady($('genFrame'), cur.dir); try { $('genFrame').contentWindow.showRun(showIt); } catch (e) { /* not loaded */ } } return; }
     if (!here) return;
@@ -4139,6 +4141,13 @@ function agentWhat(l) {
   const st = l.args && l.args.length > 1 && D && D.states && D.states.some((s) => s.name === l.args[1]) ? ` (${l.args[1]})` : '';
   return `${verb}${who ? ' ' + who : ''}${st}`;
 }
+// Where the assistant's pointer goes for a tool call.
+function pointAt(l) {
+  const a = l.args || [], word = (v) => (v && !String(v).startsWith('-') ? v : null), character = l.character || l.target || null;
+  const t = { ...TOOL_TAB, rigkit_scenario: 'scenarios', rigkit_assets: 'assets', rigkit_project: 'project', rigkit_generate: 'generate', rigkit_source: 'generate', rigkit_reference: 'parts', rigkit_new_character: 'parts', rigkit_import: 'parts' }[l.tool];
+  if (!t || t === 'generate') return null; // pictures say more in their own change
+  return { tab: l.tool === 'rigkit_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}) };
+}
 async function agentLive(a) {
   const was = AGL;
   AGL = a;
@@ -4154,6 +4163,7 @@ async function agentLive(a) {
   if (first) { AGL_AT = l ? l.at : 0; return; } // what was there when the page opened isn't news
   if (!l || l.at === AGL_AT) return;
   AGL_AT = l.at;
+  if (a.paused) AgentPointer.hide(); else if (l.write && l.ok) AgentPointer.point(pointAt(l));
   if (!l.write || !l.ok || a.paused || !$('agentFollow').checked || stayHere(l.character || l.target)) return;
   const c = chars.find((x) => x.name === (l.character || l.target) || x.dir === l.character);
   let t = TOOL_TAB[l.tool];
@@ -4276,6 +4286,7 @@ async function agentToggle() {
   const r = await fetch(AGL && AGL.paused ? U('/studio/agent/resume') : U('/studio/agent/pause'), { method: 'POST' });
   if (!r.ok) return say(await r.text(), true);
   const st = await r.json();
+  if (st.paused) AgentPointer.hide();
   if (st.paused) toast('Paused: the agent\'s edits wait until you press Resume. Edit away.');
   agentLive(st);
 }
@@ -4412,6 +4423,7 @@ addEventListener('DOMContentLoaded', () => {
 </script>
 <div id="toasts" aria-live="polite"></div>
 <script src="/rigkit/editor/behavior-tab.js"></script>
+<script src="/rigkit/editor/agent-pointer.js"></script>
 <script src="/rigkit/editor/assets-tab.js"></script>
 </body>
 </html>

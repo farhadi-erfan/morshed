@@ -1301,6 +1301,7 @@ rigkit barare art.barare unpack ./out   # lay it out as files again
 While the agent works:
 - the Assistant button shows what it's doing;
 - you can look at anything: open other tabs and characters, scroll, zoom, play. Go to a tab yourself and the studio stays there for a minute instead of following;
+- a blue pointer shows where it's working and on what: it moves to the part, joint, animation, picture or actor being edited. If that's in a tab or character you aren't looking at, it points there. `rigkit` commands show it too;
 - change something yourself and the agent waits, before your change is saved. It carries on about 15 seconds after you're done;
 - **Follow edits**, at the top, stops the jumping.
 

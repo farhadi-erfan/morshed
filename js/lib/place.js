@@ -77,7 +77,9 @@ function ofFiles(cfg, root, files) {
   return spots.length ? spots.sort((a, b) => b[0] - a[0])[0][1] : null;
 }
 
-function note(root, at, by) { return require('./actions').record(root, { type: 'show', ...at, by }); }
+// agent: a coding agent ran the command, so the studio's pointer can say so.
+const byAgent = () => !!(process.env.CLAUDECODE || process.env.CODEX_THREAD_ID || process.env.CODEX_SANDBOX || process.env.AI_AGENT);
+function note(root, at, by) { return require('./actions').record(root, { type: 'show', ...at, by, ...(by === 'cli' && byAgent() ? { agent: true } : {}) }); }
 // The last place noted after a time (ms), if any.
 function last(root, since = 0) { return require('./actions').since(root).changes.filter((c) => c.type === 'show' && c.at > since).pop() || null; }
 
