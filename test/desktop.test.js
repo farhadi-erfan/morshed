@@ -86,7 +86,7 @@ for (const a of ['new', 'open', 'recent', 'home', 'window', 'update', 'docs']) a
 assert.ok(all.some((x) => x.action === 'recent' && x.label === 'Pip' && x.id === 'a1'));
 const main = fs.readFileSync(path.join(ROOT, 'desktop', 'main.js'), 'utf8');
 for (const a of actions) assert.ok(main.includes(`case '${a}'`), `main.js handles ${a}`);
-assert.strictEqual(mac[0].label, 'rigkit');
+assert.strictEqual(mac[0].label, 'Morshed');
 const win = L.menuTemplate({ mac: false, recent: [] });
 assert.ok(win[0].label === 'File' && JSON.stringify(win).includes('No projects yet'));
 // The app never runs its own windows as Node: only the studios it starts.

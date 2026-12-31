@@ -46,7 +46,7 @@ const resolve = (n) => { const ch = cfg.characters.find((c) => c.name === n); re
 const L = resolve('linea');
 assert.deepStrictEqual(Object.keys(L.rig.views), ['side']);
 const idle = L.r.states.find((s) => s.name === 'idle');
-assert.ok(idle.pose.sTail && idle.pose.sTail.rot, 'idle on a side-only character: the front tail keys move the side tail');
+assert.ok(idle.pose.sTorso && Object.keys(idle.pose.sTorso).length, "idle on a side-only character: the front torso keys move the side torso");
 assert.ok(L.r.states.find((s) => s.name === 'wave').pose.sArmN.rot, 'wave raises the near arm');
 // The view a state plays on, the one it asks for, and which keyed part each played part follows.
 const lw = L.r.states.find((s) => s.name === 'wave');

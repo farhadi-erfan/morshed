@@ -53,6 +53,8 @@
   #right .foot .b.primary { flex: 1; }
   .tbar .b[data-k], .tbar .b { white-space: nowrap; }
   #sel .drawn { color: var(--warn-ink); }
+  #save.busy::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: savespin .8s linear infinite; }
+  @keyframes savespin { to { transform: rotate(360deg); } }
   /* Inside the studio (an iframe): the studio has the character picker. */
   body.embedded .chr, body.embedded #char, body.embedded #sourceLink { display: none !important; }
   body.embedded #left > #sourceLink + h2 { margin-top: 0; padding-top: 0; border-top: 0; }
@@ -167,6 +169,7 @@ async function open(name) {
   layout = await lr.json();
   const warn = decodeURIComponent(lr.headers.get('X-Rigkit-Warnings') || '');
   layout.forEach((e) => { while (e.length < 6) e.push(e.length === 3 ? 1 : e.length === 4 ? 0 : ''); });
+  WAS = JSON.stringify(layout); UNSEEN = null;
   try { ref = await (await fetch(`${base()}/reference.json`)).json(); if (ref.stage) [STAGE.w, STAGE.h] = ref.stage; if (!ref.image) throw new Error('no reference image'); refImg = await load(`${base()}/reference-image?t=${Date.now()}`); if (!ref.crop) ref.crop = [0, 0, refImg.naturalWidth, refImg.naturalHeight]; }
   catch (e) { ref = null; refImg = null; }
   for (const k of Object.keys(refByView)) delete refByView[k];
@@ -521,14 +524,38 @@ async function undo(redo = false) {
 function changed() { dirty = true; status('Unsaved changes'); draw(); }
 function status(t) { const st = $('status'); st.textContent = t; st.title = t; st.classList.toggle('dirty', t === 'Unsaved changes'); }
 
+// The looks a save changed that the character isn't wearing: nothing else shows them yet.
+let WAS = '', UNSEEN = null; // WAS: the layout as last loaded or saved
+function unseenLook() {
+  const before = new Map((WAS ? JSON.parse(WAS) : []).map((e) => [file(e), JSON.stringify(e)]));
+  for (const e of layout) { const n = nodeOf(file(e)); if (n && n.expr && !worn(n.expr) && before.has(file(e)) && before.get(file(e)) !== JSON.stringify(e)) return { group: n.expr.group, option: n.expr.option }; }
+  return null;
+}
+function savedSay(text) {
+  status(text);
+  if (!UNSEEN) return;
+  const { group, option } = UNSEEN, what = groupWord(group).toLowerCase(), b = document.createElement('button');
+  $('status').append(` It has another ${what} now, so only animations that pick \u201c${lookWord(group, option)}\u201d show this. `);
+  b.className = 'b'; b.id = 'wearSaved'; b.textContent = `Use this ${what}`; b.onclick = () => wear(group, option);
+  $('status').append(b);
+}
+let SAVING = ''; // what Save is doing now, on its button
 async function save() {
+  if (SAVING === 'Saving…') return;
+  SAVING = 'Saving…'; saveButton();
+  try { await saveNow(); } catch (e) { status('Save failed: ' + e.message); SAVING = ''; }
+  if (SAVING === 'Saving…') SAVING = '';
+  saveButton();
+}
+async function saveNow() {
+  UNSEEN = unseenLook();
   const out = layout.map((e) => [e[0], +e[1].toFixed(1), +e[2].toFixed(1), e[3], e[4], e[5], ...(e[6] ? [e[6]] : [])]);
   const r = await fetch(U(`/save/${encodeURIComponent(ch)}`), { method: 'POST', body: JSON.stringify(out) });
   if (!r.ok) return status('Save failed: ' + (await r.text() || r.status));
-  dirty = false;
+  dirty = false; WAS = JSON.stringify(layout);
   // In the studio, saving applies it: the studio builds the character right away.
-  if (parent !== window) { status('Saved. Applying it…'); parent.postMessage({ rigkit: 'parts-saved', character: ch }, '*'); }
-  else status('Saved. Press Build to put it in the app.');
+  if (parent !== window) { SAVING = 'Updating every tab…'; setTimeout(() => { if (SAVING === 'Updating every tab…') SAVING = ''; }, 60000); status('Saved. Updating every tab…'); parent.postMessage({ rigkit: 'parts-saved', character: ch }, '*'); }
+  else savedSay('Saved. Press Build to put it in the app.');
 }
 
 
@@ -666,6 +693,7 @@ const lookWord = (g, o) => { const t = LY.tree; return (t && t.names && (t.names
 function showLook(x) { shown[x.group] = x.option; picked.add(x.group); }
 // A change to the expressions, saved: this page takes it, and the studio builds it for every tab.
 async function exprCmd(args) {
+  UNSEEN = null;
   if (dirty) await save();
   if (dirty) return null; // the save failed, and said so
   const r = await fetch(U('/studio/edit-cmd'), { method: 'POST', body: JSON.stringify({ tool: 'parts', character: LY.tree.character, args: ['expressions', ...args], json: args[0] === 'new' }) });
@@ -1045,8 +1073,14 @@ $('askPart').onclick = () => {
 };
 
 $('save').onclick = save;
+function saveButton() {
+  const b = $('save'), t = SAVING || (dirty ? 'Save layout' : 'Saved \u2713');
+  if (b.textContent !== t) b.textContent = t;
+  b.disabled = !!SAVING || !dirty; b.classList.toggle('busy', !!SAVING);
+}
+setInterval(saveButton, 200);
 // The studio says when the saved layout is in the character.
-addEventListener('message', (ev) => { if (ev.source === parent && ev.data && ev.data.rigkit === 'parts-applied') status(ev.data.ok ? 'Saved and applied.' : 'Saved, but applying it failed: ' + (ev.data.error || 'see the Build tab')); });
+addEventListener('message', (ev) => { if (ev.source === parent && ev.data && ev.data.rigkit === 'parts-applied') { SAVING = ''; saveButton(); ev.data.ok ? savedSay('Saved, in every tab.') : status('Saved, but applying it failed: ' + (ev.data.error || 'see the Build tab')); } });
 $('refop').oninput = draw; $('refTop').onchange = draw;
 $('char').onchange = async () => { if (!dirty || (await UI.confirm('Discard the unsaved changes?', 'The changes to these parts aren\'t saved.', { ok: 'Discard', danger: true }))) open($('char').value); else $('char').value = ch; };
 addEventListener('resize', () => { fit(); draw(); });

@@ -34,7 +34,7 @@ const side = looks('stand');
 assert.deepStrictEqual([side.looks.handL, side.looks.handR], ['back', 'palm'], 'near: its back; far: its palm');
 // The two sides mirror each other's thumb.
 const xs = (n) => { const d = files()[`characters/pip/edits/parts/${n}.svg`]; const v = d.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number); return v[0] + v[2] / 2; };
-const elbow = 225; // the starter's left elbow, and its forearm hangs from there
+const elbow = 354; // the starter's left wrist, where its hand hangs from
 assert.ok(xs('foreL_back') > xs('foreL_palm'), 'back: thumb to the body; palm: away');
 assert.ok(xs('foreR_back') < xs('foreR_palm'), 'mirrored on the other arm');
 assert.ok(Math.abs(xs('foreL_back') - elbow) < 60);

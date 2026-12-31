@@ -50,6 +50,17 @@ if (!pw) { console.log('layer expressions: skipped (run `rigkit render --setup` 
     assert.strictEqual(await parts.evaluate(() => shown.mouth), other);
     assert.strictEqual(await parts.evaluate(() => visible(layout[sel]) && nodeOf(file(layout[sel])).expr.group), 'mouth');
     assert.strictEqual(await def(), mouth.default);
+    // Moved and saved: it says why nothing else changes.
+    await parts.waitForFunction(() => $('save').disabled);
+    await parts.evaluate(() => { layout[sel][1] -= 4; dirty = true; });
+    await parts.waitForFunction(() => !$('save').disabled);
+    // What goes on behind the scenes shows: on the button and in the header, until it's done.
+    await page.evaluate(() => { window.SEEN = []; new MutationObserver(() => { const h = $('hWork'); if (!h.hidden) SEEN.push(h.innerText.trim()); }).observe($('hWork'), { attributes: true, childList: true, subtree: true }); });
+    await parts.evaluate(() => { window.STAGES = []; new MutationObserver(() => STAGES.push($('save').textContent)).observe($('save'), { childList: true }); });
+    await parts.click('#save');
+    await parts.waitForFunction(() => /in every tab/.test($('status').textContent) && $('wearSaved'), null, { timeout: 15000 });
+    assert.deepStrictEqual(await parts.evaluate(() => [STAGES[0], STAGES.includes('Updating every tab…')]), ['Saving…', true]);
+    await page.waitForFunction(() => $('hWork').hidden && !$('hStatus').hidden && SEEN.some((x) => /Build|Updating/.test(x)), null, { timeout: 15000 });
     // Its dot makes it the one the character has: saved, and in the other tabs.
     await (await (await row(other)).evaluateHandle((r) => r.querySelector('.tag'))).click();
     await until(async () => (await def()) === other, `the dot saves the usual mouth (${await parts.evaluate(() => $('status').textContent)})`);

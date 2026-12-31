@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>rigkit</title>
+<title>Morshed</title>
+<link rel="icon" href="/rigkit/editor/morshed.png">
 <link rel="stylesheet" href="/rigkit/editor/theme.css">
 <script src="/rigkit/editor/theme.js"></script>
 <link rel="stylesheet" href="/rigkit/editor/ui.css">
@@ -14,7 +15,6 @@
   button, input { font: inherit; color: var(--ink); }
   header { display: flex; gap: 8px; align-items: center; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
   header h1 { display: inline-flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 800; letter-spacing: -.01em; margin: 0 14px 0 0; }
-  header h1::before { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid var(--accent); }
   header .grow { flex: 1; }
   header > .b:not(.primary) { background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
   header > .b:not(.primary):hover { background: var(--hover); color: var(--ink); border-color: var(--line); }
@@ -43,7 +43,7 @@
 </head>
 <body>
 <header>
-  <h1>rigkit</h1>
+  <h1><img src="/rigkit/editor/morshed.png" alt="" width="26" height="26">Morshed</h1>
   <button class="b primary" id="newBtn" title="Start a project in a new folder">New project</button>
   <button class="b" id="openBtn" title="Open a project folder on this computer">Open…</button>
   <button class="b" id="findBtn" title="Look for rigkit projects in a folder and the folders inside it, and add them here">Find projects…</button>
