@@ -130,7 +130,7 @@ try {
     assert.ok('paint' in d.edits, 'paint is an edit kind the page saves');
     const bad = await fetch(`${base}/studio/cat/edits/paint`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ palette: { '#000000': 'red' } }) });
     assert.ok(bad.status >= 400, 'a bad colour is refused');
-    const page = await (await fetch(`${base}/`)).text();
+    const page = await require('./page-text').served(base);
     for (const f of ['function appearanceHtml', 'function setPaint', 'function setSwap']) assert.ok(page.includes(f), f);
     const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'rigkit.js'), 'help'], { encoding: 'utf8' }).stdout;
     for (const cmd of ['paint <part> <path>', 'palette <from> <to>', 'paints']) assert.ok(help.includes(cmd), `rigkit help names ${cmd}`);

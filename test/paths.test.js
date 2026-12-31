@@ -109,7 +109,7 @@ try {
     // The pages: isolation from the Parts layout and the Animate stage.
     const editor = await (await fetch(`${base}/rigkit/editor/editor.html`)).text();
     for (const f of ["cv.addEventListener('dblclick'", "rigkit !== 'isolate'", 'ShapeEditor.open', 'function splitOff', 'function breakUp', 'function vdrawnShow', 'Reattach to the drawing', 'RIGKIT_READY = name']) assert.ok(editor.includes(f), f);
-    const studio = await (await fetch(`${base}/`)).text();
+    const studio = await require('./page-text').served(base);
     for (const f of ["$('aStage').addEventListener('dblclick'", 'async function isolatePart', 'function partUnder']) assert.ok(studio.includes(f), f);
   } finally { s.close(); console.log = log; }
   const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'rigkit.js'), 'help'], { encoding: 'utf8' }).stdout;
