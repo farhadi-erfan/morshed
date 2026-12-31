@@ -164,7 +164,6 @@
   .chip.stale { border-color: var(--warn); background: var(--warn-bg); }
   .chip.stale::before { content: '● '; color: var(--warn); }
   .chip.cur { outline: 2px solid var(--blue-ink); }
-  #jobs { color: var(--muted); }
   /* Build */
   #tab-build .work { flex-direction: column; gap: 10px; }
   #bStatus { flex: 0 1 auto; min-height: 0; max-height: 62%; }
@@ -297,7 +296,7 @@
   .asst-group:has(#agentPause:not([hidden])) .asst-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
   #agentPause { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 0 9px; }
   #agentPause[hidden] { display: none; }
-  #goOn { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px var(--shadow); font-size: 13px; }
+  #goOn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px var(--shadow); font-size: 13px; }
   #goOn[hidden] { display: none; }
   #goText { margin-right: 6px; font-variant-numeric: tabular-nums; }
   .asst-btn .who.paused::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); margin-right: 5px; vertical-align: 1px; }
@@ -440,7 +439,6 @@
   <button class="b" id="hHistory" hidden title="Every edit to this project, newest first: by you, your agent or a command. Undo one, or take the whole project back to how it was just after one.">History</button>
   <button class="b" id="hVersions" title="This character's versions: saved before every agent edit, import and restore. Compare two side by side, restore one, or save one now.">Versions</button>
   <input type="file" id="hImportFile" accept=".golzar,.zip,.ezati,.ayish,.modiri,.hatami" hidden>
-  <span id="jobs" role="status"></span>
   <nav>
     <button data-tab="project" title="The project's settings and variables">Project</button><button data-tab="assets" title="Everything the project can put on a stage: characters, props, backdrops, pictures and sounds">Assets</button><button data-tab="generate">Generate</button><button data-tab="parts">Parts</button><button data-tab="rig">Rig</button><button data-tab="animate">Animate</button><button data-tab="behavior">Behavior</button><button data-tab="scenarios" title="Scenarios: the project's characters together on a timeline, exported as a page or a video">Scenarios</button><button data-tab="build">Build</button>
   </nav>
@@ -3595,16 +3593,16 @@ async function run(step, extra = {}, after) {
   const r = await fetch(U('/studio/run'), { method: 'POST', body: JSON.stringify({ step, ...extra }) });
   if (!r.ok) return say(await r.text(), true);
   const { job, label } = await r.json();
-  working('job' + job, `${label}…`);
+  working('job' + job, step === 'build' ? `Updating ${extra.character ? charLabel(extra.character) : 'every character'} in every tab…` : `${label}…`);
   try {
-  $('jobs').textContent = `${label}…`; $('bJobs').textContent = `${label}…`;
+  $('bJobs').textContent = `${label}…`;
   $('log').textContent = `${label}…\n`; $('log').classList.remove('idle');
   for (;;) {
     await new Promise((ok) => setTimeout(ok, 400));
     const j = await (await fetch(U(`/studio/job/${job}`))).json();
     $('log').textContent = j.log; $('log').scrollTop = $('log').scrollHeight;
     if (j.done) {
-      $('jobs').textContent = ''; $('bJobs').textContent = '';
+      $('bJobs').textContent = '';
       await refreshStatus();
       if (after && j.code === 0) await after();
       say(j.code === 0 ? `${label}: done.` : `${label} failed (exit ${j.code}): see the log in the Build tab.`, j.code !== 0);
