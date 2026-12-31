@@ -1292,7 +1292,7 @@ rigkit barare art.barare unpack ./out   # lay it out as files again
 - **Don't edit `.rigkit/work` by hand while nothing is running:** it's saved at the next command, but treat it as rigkit's cache.
 
 
-**Follow edits** (at the top of the studio, on by default): when the project is edited from outside the window, by an agent, a `rigkit` command or a program saving its files, the studio goes to what's being edited: the character, tab, animation, part or scenario. It stays put while you're using it or have unsaved changes, and says what changed. After the window was hidden, it opens at the latest edit.
+**Follow edits** (at the top of the studio, on by default): when the project is edited from outside the window, by an agent, a `rigkit` command or a program saving its files, the studio goes to what's being edited: the character, tab, animation, part or scenario. It stays put while you're using it or have unsaved changes, and says what changed. After the window was hidden, it opens at the latest edit. That covers pictures too: the Generate tab opens as soon as a command or agent starts making one, and shows it when it's ready. Settings, new names, imports, restored versions and undone edits are followed the same way.
 
 **Saves reach every tab.** While a studio is open, any change to a character (a save in Parts, Rig or Animate, a `rigkit` command, an agent, a program saving its files) is built right away, and Scenarios, Assets and Behavior's preview take the new art, in every open window. If it can't be built, the studio says why and they keep the last good art. **Build** is still there for everything at once, and for exports.
 
@@ -1300,10 +1300,12 @@ rigkit barare art.barare unpack ./out   # lay it out as files again
 
 While the agent works:
 - the Assistant button shows what it's doing;
-- a lock covers the workspace, so you watch rather than edit;
+- you can look at anything: open other tabs and characters, scroll, zoom, play. Go to a tab yourself and the studio stays there for a minute instead of following;
+- a blue pointer shows where it's working and on what: it moves to the part, joint, animation, picture or actor being edited. If that's in a tab or character you aren't looking at, it points there. `rigkit` commands show it too;
+- change something yourself and the agent waits, before your change is saved. It carries on about 15 seconds after you're done;
 - **Follow edits**, at the top, stops the jumping.
 
-To take over, press ⏸ on the Assistant button. The agent's edits are refused with "paused" until you press ▶, though it can keep reading. After you resume, its next answer lists the files you changed, so it re-reads them and keeps your work. This works through files in `.rigkit/`, whether the agent runs `rigkit mcp` itself or uses the studio's `/mcp`.
+To keep it waiting for longer, press ⏸ on the Assistant button. The agent's edits are refused with "paused" until you press ▶, though it can keep reading. After you resume, its next answer lists the files you changed, so it re-reads them and keeps your work. This works through files in `.rigkit/`, whether the agent runs `rigkit mcp` itself or uses the studio's `/mcp`.
 ### The Claude Code skill
 
 ```bash

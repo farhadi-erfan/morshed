@@ -247,6 +247,18 @@ function transform(c, e) {
   c.translate(-i.naturalWidth / 2, 0);
 }
 
+// Where a part is on the page (the middle of it), for the assistant's pointer; null when it isn't showing.
+window.partPoint = (name) => {
+  let files = [name];
+  const walk = (n) => { if (n.name === name || n.orig === name) files = n.files; n.children.forEach(walk); };
+  if (LY.tree) Object.values(LY.tree.views).forEach(walk);
+  const e = layout.find((x) => files.includes(file(x)) && visible(x) && imgs[file(x)]); if (!e) return null;
+  ctx.save(); ctx.setTransform(view.k, 0, 0, view.k, view.x, view.y); transform(ctx, e);
+  const i = imgs[file(e)], p = ctx.getTransform().transformPoint(new DOMPoint(i.naturalWidth / 2, i.naturalHeight / 2)); ctx.restore();
+  const r = cv.getBoundingClientRect();
+  return { x: r.left + (p.x * r.width) / cv.width, y: r.top + (p.y * r.height) / cv.height };
+};
+
 // Each view's own reference, loaded when that view first shows (null: it has none).
 const refByView = {};
 function viewRef() {
@@ -961,7 +973,10 @@ addEventListener('message', async (ev) => {
   showView(ev.data.view);
 });
 addEventListener('message', async (ev) => {
-  if (ev.source !== window.parent || !ev.data || ev.data.rigkit !== 'isolate') return;
+  // select-part: only pick it, among the others (following an edit). isolate: open its shapes to edit.
+  const only = ev.data && ev.data.rigkit === 'select-part';
+  if (ev.source !== window.parent || !ev.data || (ev.data.rigkit !== 'isolate' && !only)) return;
+  if (only && SE) return;
   if (!LY.tree) await loadLayers();
   let files = [];
   const walk = (n) => { if (n.name === ev.data.part || n.orig === ev.data.part) files = n.files; n.children.forEach(walk); };
@@ -971,7 +986,9 @@ addEventListener('message', async (ev) => {
   const n = layout.findIndex((e) => file(e) === want);
   if (n < 0) return status(`There is no part called ${ev.data.part} here.`);
   if (!visible(layout[n])) { const e = layout[n]; if (group(e)) shown[group(e)] = option(e); if (exprOff(file(e))) { const x = UNDER.ex.get(file(e)); if (x) { shown[x.group] = x.option; picked.add(x.group); } } if (e[6] && 'view' in shown) shown.view = e[6]; hidden.delete(e[0]); buildGroups(); renderLayers(); }
-  sel = n; draw(); await openShapes();
+  sel = n; draw();
+  if (only) return showSel();
+  await openShapes();
   if (files.length > 1 && SE) SE.say(`${lab(want)} is drawn in ${files.length} pieces (${files.join(', ')}); this is ${want}. Tab in the layout picks the next.`);
 });
 $('askPart').onclick = () => {

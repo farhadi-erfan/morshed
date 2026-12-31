@@ -249,7 +249,7 @@
   #asst .pane { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
   #asst .pane[hidden] { display: none; }
   .asst-btn { display: inline-flex; gap: 6px; align-items: center; }
-  /* An agent editing over MCP: the Assistant button says so, with a pause attached to it, and a lock over the workspace. */
+  /* An agent editing over MCP: the Assistant button says so, with a pause attached to it. Looking around is always free. */
   #projBtn { padding: 0 8px; display: inline-flex; gap: 6px; align-items: center; max-width: 180px; }
   #projName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   #projName:empty { display: none; }
@@ -299,10 +299,6 @@
   #agentPause[hidden] { display: none; }
   .asst-btn .who.paused::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); margin-right: 5px; vertical-align: 1px; }
   main { position: relative; }
-  #agentLock { position: absolute; inset: 0; z-index: 30; cursor: not-allowed; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 18px; }
-  #agentLock[hidden] { display: none; }
-  #agentLock .card label { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); white-space: nowrap; }
-  #agentLock .card { cursor: default; display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--blue); box-shadow: inset 4px 0 0 var(--blue); border-radius: 12px; padding: 8px 12px; box-shadow: 0 4px 18px var(--shadow); font-size: 13px; }
   .asst-btn .spark { color: var(--blue-ink); }
   .asst-btn[aria-expanded="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
   .asst-btn[aria-expanded="true"] .spark { color: inherit; }
@@ -446,7 +442,6 @@
   <label class="theme-pick" title="When this project is edited from outside this window (by your agent, a command or another program), go to what's being edited: its character, tab, animation or scenario. It waits while you're busy here."><input type="checkbox" id="agentFollow" checked> Follow edits</label>
 </header>
 <main>
-  <div id="agentLock" hidden><div class="card"><span id="agentLockText">Your agent is editing.</span><button class="b primary" id="agentLockPause">⏸ Pause it to edit</button></div></div>
   <section class="tab" id="tab-project"><div id="pjPage" style="max-width:780px;margin:0 auto;padding:16px 20px;overflow:auto;height:100%;box-sizing:border-box"></div></section>
   <section class="tab" id="tab-assets"><div id="asPage"></div></section>
   <section class="tab" id="tab-generate"><iframe id="genFrame" title="Generate: images, video frames and AI"></iframe></section>
@@ -4048,7 +4043,7 @@ async function onChange(c) {
   if (tab === 'assets' && ['character', 'scenario', 'labels', 'drawn'].includes(c.type) && !(Date.now() - OWN < 2500 && c.by === 'studio')) assetsLoad().catch(() => {});
   let genOwn = 0; try { genOwn = $('genFrame').contentWindow.RIGKIT_OWN || 0; } catch (e) { /* not loaded */ }
   const ownHere = Date.now() - Math.max(OWN, genOwn) < 4000 && c.by === 'studio'; // this page did it, and shows it already
-  const follow = c.by === 'mcp' && $('agentFollow').checked && !(AGL && AGL.paused);
+  const follow = c.by === 'mcp' && $('agentFollow').checked && !(AGL && AGL.paused) && !stayHere(c.character);
   const here = cur && cur.dir === c.dir;
   // The agent wrote in the coordinator chat (rigkit_agent_say).
   if (c.type === 'say') {
@@ -4058,9 +4053,12 @@ async function onChange(c) {
   }
   // The agent moves the studio to what it works on (rigkit_agent_show).
   if (c.type === 'show') {
+    if (!(AGL && AGL.paused)) AgentPointer.point(c);
     if (c.by === 'mcp') { if (follow) await agentShow(c); return; }
     if (!$('agentFollow').checked || (AGL && AGL.paused)) return;
     const busy = busyHere();
+    // New pictures show in the Generate tab even when the studio stays where it is.
+    if (busy && c.tab === 'generate' && cur && cur.name === c.character && !c.making) genShow(null);
     if (busy) toast(`${placeWords(c)} was changed ${c.by === 'cli' ? 'by a command' : 'outside the studio'}. Staying here, since ${busy}.`);
     else await agentShow(c);
     return;
@@ -4091,6 +4089,7 @@ async function onChange(c) {
   }
   if (ownHere) return;
   if (['generated', 'chosen', 'marked', 'reference', 'imported'].includes(c.type)) {
+    if (c.by === 'mcp' && !(AGL && AGL.paused)) AgentPointer.point({ tab: c.type === 'reference' ? 'parts' : 'generate', character: c.character, ...(c.type === 'generated' ? { run: 'last' } : c.type === 'marked' && c.id ? { run: c.id } : {}), by: 'mcp' });
     const showIt = c.type === 'generated' ? c.id : null; // a new run opens big in the gallery
     if (follow && !here) { await pickByName(c.character, c.type === 'reference' ? 'parts' : 'generate'); if (c.type === 'reference') await partsTo(cur.dir); else if (showIt) { await frameReady($('genFrame'), cur.dir); try { $('genFrame').contentWindow.showRun(showIt); } catch (e) { /* not loaded */ } } return; }
     if (!here) return;
@@ -4107,7 +4106,7 @@ async function onChange(c) {
 let BRIDGE_TASK = null;
 // The agent's edit is on what you're looking at (this character, or the
 // Scenarios or Project tab when it edits those): only then does the studio
-// show it working and hold your edits. Work elsewhere doesn't get in your way.
+// show it working, and make it wait when you edit. Work elsewhere doesn't get in your way.
 function agentHere(a) {
   const l = a && a.last;
   if (!a || !a.working || !l) return false;
@@ -4142,6 +4141,13 @@ function agentWhat(l) {
   const st = l.args && l.args.length > 1 && D && D.states && D.states.some((s) => s.name === l.args[1]) ? ` (${l.args[1]})` : '';
   return `${verb}${who ? ' ' + who : ''}${st}`;
 }
+// Where the assistant's pointer goes for a tool call.
+function pointAt(l) {
+  const a = l.args || [], word = (v) => (v && !String(v).startsWith('-') ? v : null), character = l.character || l.target || null;
+  const t = { ...TOOL_TAB, rigkit_scenario: 'scenarios', rigkit_assets: 'assets', rigkit_project: 'project', rigkit_generate: 'generate', rigkit_source: 'generate', rigkit_reference: 'parts', rigkit_new_character: 'parts', rigkit_import: 'parts' }[l.tool];
+  if (!t || t === 'generate') return null; // pictures say more in their own change
+  return { tab: l.tool === 'rigkit_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}) };
+}
 async function agentLive(a) {
   const was = AGL;
   AGL = a;
@@ -4151,15 +4157,14 @@ async function agentLive(a) {
   $('agentPause').textContent = a.paused ? '▶' : '⏸';
   $('agentPause').setAttribute('aria-label', a.paused ? 'Resume the agent' : 'Pause the agent');
   $('agentPause').title = a.paused ? 'Let the agent carry on; it\'s told what you changed' : 'Pause the agent\'s edits to change things yourself';
-  $('agentLock').hidden = !(agentHere(a) && !a.paused);
-  $('agentLockText').textContent = `Your agent is editing${l ? ` (${agentWhat(l)})` : ''}. Watch, or pause it to edit.`;
   if (was && was.paused && !a.paused) toast('Resumed: the agent carries on, and its next answer says what you changed.');
   // Follow a new edit to its character, tab, state and part.
   const first = AGL_AT === null;
   if (first) { AGL_AT = l ? l.at : 0; return; } // what was there when the page opened isn't news
   if (!l || l.at === AGL_AT) return;
   AGL_AT = l.at;
-  if (!l.write || !l.ok || a.paused || !$('agentFollow').checked) return;
+  if (a.paused) AgentPointer.hide(); else if (l.write && l.ok) AgentPointer.point(pointAt(l));
+  if (!l.write || !l.ok || a.paused || !$('agentFollow').checked || stayHere(l.character || l.target)) return;
   const c = chars.find((x) => x.name === (l.character || l.target) || x.dir === l.character);
   let t = TOOL_TAB[l.tool];
   if (l.tool === 'rigkit_rig' && l.args[0] === 'view') t = 'parts';
@@ -4172,27 +4177,84 @@ async function agentLive(a) {
 $('agentFollow').checked = (() => { try { return localStorage.getItem('rigkit-follow') !== 'off'; } catch (e) { return true; } })();
 $('agentFollow').onchange = () => { try { localStorage.setItem('rigkit-follow', $('agentFollow').checked ? 'on' : 'off'); } catch (e) { /* this page only */ } };
 // Why the studio shouldn't move by itself just now: you're in the middle of something here.
-let TOUCHED = 0;
+let TOUCHED = 0, LOOKED = 0; // LOOKED: when you last went to a tab or character yourself
 {
-  const mark = (w) => { for (const e of ['pointerdown', 'keydown', 'wheel']) w.addEventListener(e, (ev) => { if (ev.isTrusted) TOUCHED = Date.now(); }, { capture: true, passive: true }); };
+  const mark = (w) => { for (const e of ['pointerdown', 'keydown', 'wheel']) w.addEventListener(e, (ev) => { if (!ev.isTrusted) return; TOUCHED = Date.now(); if (ev.type !== 'wheel' && ev.target.closest && ev.target.closest('[data-tab], #char')) LOOKED = TOUCHED; }, { capture: true, passive: true }); };
   mark(window);
   for (const f of document.querySelectorAll('iframe')) f.addEventListener('load', () => { try { mark(f.contentWindow); } catch (e) { /* not ours */ } });
 }
 function busyHere() {
   if (Date.now() - TOUCHED < 8000) return 'you were just using it';
   if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return 'a window is open';
+  if (Date.now() - LOOKED < 60000) return 'you came here to look';
+  return unsavedHere();
+}
+function unsavedHere() {
   if (tab === 'rig' && !$('jSave').disabled) return 'the joints have unsaved changes';
   if (tab === 'behavior' && typeof bDirty === 'function' && bDirty()) return 'the behavior has unsaved changes';
   try { const w = $('partsFrame').contentWindow; if (tab === 'parts' && (w.eval('dirty') || w.eval('!!SE'))) return 'the parts have unsaved changes'; } catch (e) { /* not loaded */ }
   return '';
 }
+// An agent's edits don't pull you away from what you're looking at: said once, not for every edit.
+let STAYED = 0;
+function stayHere(name) {
+  const busy = busyHere();
+  if (!busy) { STAYED = 0; return false; }
+  if (!STAYED) { STAYED = 1; toast(`Your agent carries on${name ? ` with ${charLabel(name)}` : ''}. Staying here, since ${busy}.`); }
+  return true;
+}
+// Look anywhere while an agent edits. When you change something yourself, the agent waits on its own,
+// before your change is saved, and carries on once you've been done for a while (or press ▶).
+let HOLDING = false;
+const EDITS = /\/(save|svg|drawing)\/|\/edits\/|\/(rename|variant|apply-anim|shapekey|partset)(\?|$)|\/studio\/(labels|relink|behavior\/save|scenario|project|project\/remove|project\/start|history|edit-cmd|import|import-ref|behavior-file|scenario-library)(\?|$)|\/source\/[^/]+\/(?!generate)[\w-]+(\?|$)/;
+const agentWorks = () => !!AGL && !AGL.paused && agentHere(AGL);
+async function holdAgent() {
+  if (!agentWorks() || HOLDING) return;
+  HOLDING = true;
+  try {
+    const r = await fetch(U('/studio/agent/pause'), { method: 'POST' });
+    if (!r.ok) { HOLDING = false; return; }
+    toast('Your agent waits while you edit, and carries on when you\'re done.');
+    agentLive(await r.json());
+  } catch (e) { HOLDING = false; }
+}
+{
+  const watch = (w) => {
+    if (w.RIGKIT_HOLDS) return;
+    w.RIGKIT_HOLDS = true;
+    const send = w.fetch.bind(w);
+    w.fetch = async (url, o) => {
+      if (o && o.method === 'POST' && Date.now() - TOUCHED < 5000 && EDITS.test(String((url && url.url) || url))) await holdAgent();
+      return send(url, o);
+    };
+  };
+  watch(window);
+  for (const f of document.querySelectorAll('iframe')) f.addEventListener('load', () => { try { watch(f.contentWindow); } catch (e) { /* not ours */ } });
+}
+setInterval(async () => {
+  if (agentWorks() && !HOLDING) { if (unsavedHere()) holdAgent(); return; }
+  if (!HOLDING || !AGL || !AGL.paused || unsavedHere() || Date.now() - TOUCHED < 15000 || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+  HOLDING = false;
+  try { const r = await fetch(U('/studio/agent/resume'), { method: 'POST' }); if (r.ok) agentLive(await r.json()); } catch (e) { /* the button is still there */ }
+}, 500);
+addEventListener('pagehide', () => { if (HOLDING) navigator.sendBeacon(U('/studio/agent/resume')); });
 const TAB_WORDS = { animate: 'Animate', parts: 'Parts', rig: 'Rig', behavior: 'Behavior', scenarios: 'Scenarios', assets: 'Assets', project: 'Project', generate: 'Generate', build: 'Build' };
 const placeWords = (c) => (c.scenario ? 'A scenario' : c.character ? charLabel(c.character) : 'The project');
+// The Generate tab with its latest pictures, a run of them opened big ('last': the newest).
+async function genShow(run) {
+  try {
+    await frameReady($('genFrame'), cur.dir);
+    const w = $('genFrame').contentWindow;
+    await w.load(cur.dir);
+    const l = w.eval('S').generations || [];
+    if (run) w.showRun(run === 'last' ? (l[l.length - 1] || {}).id : run); else w.setView('chosen');
+  } catch (e) { /* not loaded */ }
+}
 // Go where the agent says: tab, character, state, view, part, or a scenario.
 async function agentShow(c) {
   const who0 = c.by === 'mcp' ? 'Your agent opened' : 'Following the latest edit:', tell = c.by === 'mcp' ? say : toast;
-  if (c.tab === 'scenarios' || c.tab === 'assets') {
-    if (tab !== c.tab) await show(c.tab);
+  if (c.tab === 'scenarios' || c.tab === 'assets' || c.tab === 'project') {
+    if (tab !== c.tab || c.tab === 'project') await show(c.tab);
     if (c.tab === 'scenarios' && c.scenario) {
       const f = $('scFrame');
       for (let i = 0; i < 40; i++) { try { if (f.contentWindow.openScenario) break; } catch (e) { /* loading */ } await new Promise((ok) => setTimeout(ok, 150)); }
@@ -4206,26 +4268,29 @@ async function agentShow(c) {
   if (c.tab === 'animate' && c.view) A.vf = c.state ? 'all' : c.view; // set below once the state's view is known
   if (who !== cur) { $('char').value = who.dir; tab = c.tab; await pick(who); } else if (c.tab !== tab) await show(c.tab);
   else if (c.tab === 'animate' && D) animate();
+  if (c.tab === 'generate' && c.making) return tell(`Making ${c.making > 1 ? `${c.making} pictures` : 'a picture'} of ${charLabel(who.name)}: ${c.making > 1 ? 'they show' : 'it shows'} here when ready.`);
+  if (c.tab === 'generate' && c.by !== 'mcp') await genShow(c.run);
   // The view filter follows only when the state plays on that view.
   if (c.tab === 'animate' && c.view && c.state && D && D.views.includes(c.view) && viewOfState(c.state) === c.view) { A.vf = c.view; applyAll(); }
   if (c.tab === 'parts' && (c.view || c.part)) {
     const f = $('partsFrame');
     for (const ms of [400, 1500, 3500]) setTimeout(() => { try {
       if (c.view) f.contentWindow.postMessage({ rigkit: 'show-view', view: c.view }, location.origin);
-      if (c.part) f.contentWindow.postMessage({ rigkit: 'isolate', part: c.part }, location.origin);
+      if (c.part) f.contentWindow.postMessage({ rigkit: 'select-part', part: c.part }, location.origin);
     } catch (e) { /* not loaded yet */ } }, ms);
   }
   tell(`${who0} ${TAB_WORDS[c.tab] || c.tab}${who ? ` (${charLabel(who.name)}${c.state ? ', ' + c.state : ''}${c.view ? ', ' + c.view + ' view' : ''})` : ''}.`);
 }
 async function agentToggle() {
+  HOLDING = false; // your own pause stays until you press ▶
   const r = await fetch(AGL && AGL.paused ? U('/studio/agent/resume') : U('/studio/agent/pause'), { method: 'POST' });
   if (!r.ok) return say(await r.text(), true);
   const st = await r.json();
+  if (st.paused) AgentPointer.hide();
   if (st.paused) toast('Paused: the agent\'s edits wait until you press Resume. Edit away.');
   agentLive(st);
 }
 $('agentPause').onclick = agentToggle;
-$('agentLockPause').onclick = agentToggle;
 // ---- the Git working copy (rigkit editor --repo), verify on GitHub, publish ----
 let GIT = null, PUB = null, VER = null;
 async function gitWatch() {
@@ -4335,7 +4400,7 @@ async function agentWatch() {
   const was = AGENT && !!AGENT.connected;
   AGENT = a;
   if (was !== !!a.connected) aiStatus(); // the assistants switch between the agent and the keys
-  if (AGL) { $('agentLock').hidden = !(agentHere(AGL) && !AGL.paused); $('agentPause').hidden = !(agentHere(AGL) || AGL.paused); }
+  if (AGL) { $('agentPause').hidden = !(agentHere(AGL) || AGL.paused); }
   agentAsleep(a);
   // One place for the AI in the header: the Assistant button says who answers and, while your agent works, what on.
   const live = a.tasks.filter((t) => t.state === 'open' || t.state === 'claimed');
@@ -4358,6 +4423,7 @@ addEventListener('DOMContentLoaded', () => {
 </script>
 <div id="toasts" aria-live="polite"></div>
 <script src="/rigkit/editor/behavior-tab.js"></script>
+<script src="/rigkit/editor/agent-pointer.js"></script>
 <script src="/rigkit/editor/assets-tab.js"></script>
 </body>
 </html>
