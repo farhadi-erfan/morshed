@@ -995,7 +995,7 @@ async function outside(all, mine) {
         const j = await api('/studio/scenario?name=' + encodeURIComponent(NAME)), was = S;
         if (j.scenario.name !== NAME) continue;
         S = j.scenario; WARN = j.warnings;
-        const at = was && !(MON && MON.playing && MON.playing()) && Date.now() - TOUCHED > 8000 && followOn() ? changedAt(was, S) : null;
+        const at = was && !(MON && MON.playing && MON.playing()) && Date.now() - TOUCHED > 8000 ? changedAt(was, S) : null;
         if (at) { SEL = at.sel; if (at.t != null) T = Math.min(at.t, S.duration); }
         await show();
         if (at) { seek(T); reveal(); }
@@ -1005,7 +1005,6 @@ async function outside(all, mine) {
   }
   OUT = null;
 }
-const followOn = () => { try { return localStorage.getItem('rigkit-follow') !== 'off'; } catch (e) { return true; } };
 // What an outside edit changed last, and when it plays: {sel, t}, or null.
 function changedAt(a, b) {
   const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);

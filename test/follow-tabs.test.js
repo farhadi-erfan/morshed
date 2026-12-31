@@ -52,10 +52,19 @@ if (!pw) { console.log('follow tabs: skipped (run `rigkit render --setup` to tes
     await page.frame({ url: /\/parts|\/edit/ }).waitForFunction(() => sel >= 0 && !SE && !dirty, null, { timeout: 12000 });
     await go('label', 'scenario', 'intro', 'The start'); await at('scenarios', null, 'a renamed scenario');
     await go('source', 'mark', D, 'g1', '--note', 'too short'); await at('generate', 'pip', 'a note on a picture'); await shown('g1');
-    // Follow edits off: it stays.
-    await page.evaluate(() => { $('agentFollow').checked = false; return show('build'); });
-    await go('label', 'part', 'pip', 'head', 'Head'); await page.waitForTimeout(2500);
+    // Following needs no switch, and one turned off in an older studio doesn't matter.
+    assert.strictEqual(await page.evaluate(() => { localStorage.setItem('rigkit-follow', 'off'); return $('agentBack').hidden && !document.getElementById('agentFollow'); }), true);
+    await go('label', 'state', 'bob', 'idle', 'Resting'); await at('animate', 'bob', 'an old "off" setting');
+    // You go to look at something: it stays with you, and offers the way back.
+    await page.click('[data-tab="build"]');
+    await go('label', 'part', 'pip', 'head', 'Head');
+    await page.waitForSelector('#agentBack:not([hidden])', { timeout: 12000 });
     assert.strictEqual(await page.evaluate(() => tab), 'build');
+    await page.click('#agentBack'); await at('parts', 'pip', 'back to the assistant');
+    await page.waitForSelector('#agentBack', { state: 'hidden', timeout: 5000 });
+    // And it follows again.
+    await page.evaluate(() => { TOUCHED = 0; });
+    await go('label', 'state', 'bob', 'idle', 'Waiting'); await at('animate', 'bob', 'following again');
     console.log('follow tabs: ok');
   } finally { await browser.close(); ed.kill(); await new Promise((ok) => setTimeout(ok, 300)); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   process.exit(0);

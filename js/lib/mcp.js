@@ -212,7 +212,7 @@ function core({ root, config }) {
           if (!ch) return { text: `rigkit: no character "${a.character}" (${loadCfg().characters.map((c) => c.name).join(', ')})`, isError: true };
         }
         const m = ACT.record(root, { type: 'show', tab: a.tab, character: ch ? ch.name : null, state: a.state || null, view: a.view || null, part: a.part || null, by: 'mcp' });
-        return { text: `The studio moves to ${a.tab}${ch ? ` (${ch.name}${a.state ? `, ${a.state}` : ''}${a.view ? `, ${a.view} view` : ''}${a.part ? `, ${a.part}` : ''})` : ''}, unless the person turned follow off or paused you. (${m.at})` };
+        return { text: `The studio moves to ${a.tab}${ch ? ` (${ch.name}${a.state ? `, ${a.state}` : ''}${a.view ? `, ${a.view} view` : ''}${a.part ? `, ${a.part}` : ''})` : ''}, unless the person is in the middle of something there or paused you. (${m.at})` };
       }
       if (name === 'rigkit_agent_say') {
         try {

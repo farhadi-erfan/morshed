@@ -438,8 +438,8 @@
   <a id="gitWho" class="chip" hidden target="_blank" rel="noopener" title="The studio's working copy: saves go to this draft branch"></a>
   <span id="status" role="status"></span>
   <span class="asst-group"><button class="b asst-btn" id="asstBtn" aria-expanded="false" aria-controls="asst" title="The assistant, for every step: generate, parts, animation, behavior (A)"><span class="spark">✦</span> Assistant <span id="asstWho" class="who"></span></button><button class="b" id="agentPause" hidden aria-label="Pause the agent">⏸</button></span>
+  <button class="b" id="agentBack" hidden title="The studio stayed where you are. Go to where the assistant is working, and follow it again">↪ Back to the assistant</button>
   <span class="theme-pick" title="The studio's colours (System follows your computer's light or dark setting), and the background the artwork is shown on. Saved in this browser."><label>Theme <select data-theme-pick="theme" aria-label="Theme"></select></label><label>Stage <select data-theme-pick="stage" aria-label="Stage background"></select></label></span>
-  <label class="theme-pick" title="When this project is edited from outside this window (by your agent, a command or another program), go to what's being edited: its character, tab, animation or scenario. It waits while you're busy here."><input type="checkbox" id="agentFollow" checked> Follow edits</label>
 </header>
 <main>
   <section class="tab" id="tab-project"><div id="pjPage" style="max-width:780px;margin:0 auto;padding:16px 20px;overflow:auto;height:100%;box-sizing:border-box"></div></section>
@@ -4058,12 +4058,12 @@ async function onLive(msg) {
 }
 // A change from the project's change log (actions.js), made here, in another
 // studio, or by an agent over MCP: every page shows it, and the studio follows
-// an agent's (unless "follow it" is off or it's paused).
+// an agent's (unless it's paused, or you're in the middle of something here).
 async function onChange(c) {
   if (tab === 'assets' && ['character', 'scenario', 'labels', 'drawn'].includes(c.type) && !(Date.now() - OWN < 2500 && c.by === 'studio')) assetsLoad().catch(() => {});
   let genOwn = 0; try { genOwn = $('genFrame').contentWindow.RIGKIT_OWN || 0; } catch (e) { /* not loaded */ }
   const ownHere = Date.now() - Math.max(OWN, genOwn) < 4000 && c.by === 'studio'; // this page did it, and shows it already
-  const follow = c.by === 'mcp' && $('agentFollow').checked && !(AGL && AGL.paused) && !stayHere(c.character);
+  const follow = c.by === 'mcp' && !(AGL && AGL.paused) && !stayHere(c.character, c.type === 'show' ? c : null);
   const here = cur && cur.dir === c.dir;
   // The agent wrote in the coordinator chat (rigkit_agent_say).
   if (c.type === 'say') {
@@ -4075,8 +4075,9 @@ async function onChange(c) {
   if (c.type === 'show') {
     if (!(AGL && AGL.paused)) AgentPointer.point(c);
     if (c.by === 'mcp') { if (follow) await agentShow(c); return; }
-    if (!$('agentFollow').checked || (AGL && AGL.paused)) return;
+    if (AGL && AGL.paused) return;
     const busy = busyHere();
+    if (busy) missed(c);
     // New pictures show in the Generate tab even when the studio stays where it is.
     if (busy && c.tab === 'generate' && cur && cur.name === c.character && !c.making) genShow(null);
     if (busy) toast(`${placeWords(c)} was changed ${c.by === 'cli' ? 'by a command' : 'outside the studio'}. Staying here, since ${busy}.`);
@@ -4184,7 +4185,7 @@ async function agentLive(a) {
   if (!l || l.at === AGL_AT) return;
   AGL_AT = l.at;
   if (a.paused) AgentPointer.hide(); else if (l.write && l.ok) AgentPointer.point(pointAt(l));
-  if (!l.write || !l.ok || a.paused || !$('agentFollow').checked || stayHere(l.character || l.target)) return;
+  if (!l.write || !l.ok || a.paused || stayHere(l.character || l.target, pointAt(l))) return;
   const c = chars.find((x) => x.name === (l.character || l.target) || x.dir === l.character);
   let t = TOOL_TAB[l.tool];
   if (l.tool === 'rigkit_rig' && l.args[0] === 'view') t = 'parts';
@@ -4193,9 +4194,23 @@ async function agentLive(a) {
   if (t && t !== tab) await show(t);
   else if (t === 'animate' && D) animate();
 }
-// Follow edits: on unless turned off in this browser.
-$('agentFollow').checked = (() => { try { return localStorage.getItem('rigkit-follow') !== 'off'; } catch (e) { return true; } })();
-$('agentFollow').onchange = () => { try { localStorage.setItem('rigkit-follow', $('agentFollow').checked ? 'on' : 'off'); } catch (e) { /* this page only */ } };
+// The studio always follows the assistant's edits. While you look somewhere else it stays with you,
+// and a button that's only there then takes you back to where the assistant is.
+let MISSED = null; // the latest place it worked that the studio didn't go to
+function missed(place) { if (place && place.tab) { MISSED = { ...place, seen: Date.now() }; backButton(); } }
+function backButton() {
+  const m = MISSED, whole = m && ['scenarios', 'assets', 'project'].includes(m.tab);
+  if (m && (Date.now() - m.seen > 120000 || (m.tab === tab && (whole || !m.character || (cur && (cur.name === m.character || cur.dir === m.character)))))) MISSED = null;
+  $('agentBack').hidden = !MISSED || !!(AGL && AGL.paused);
+}
+$('agentBack').onclick = async () => {
+  const why = unsavedHere(), m = MISSED;
+  if (why) return toast(`Save or undo first: ${why}.`);
+  if (!m) return;
+  TOUCHED = LOOKED = 0; STAYED = 0; MISSED = null; backButton();
+  const c = chars.find((x) => x.name === m.character || x.dir === m.character);
+  await agentShow(c ? { ...m, character: c.name } : m);
+};
 // Why the studio shouldn't move by itself just now: you're in the middle of something here.
 let TOUCHED = 0, LOOKED = 0; // LOOKED: when you last went to a tab or character yourself
 {
@@ -4217,9 +4232,10 @@ function unsavedHere() {
 }
 // An agent's edits don't pull you away from what you're looking at: said once, not for every edit.
 let STAYED = 0;
-function stayHere(name) {
+function stayHere(name, place) {
   const busy = busyHere();
-  if (!busy) { STAYED = 0; return false; }
+  if (!busy) { STAYED = 0; MISSED = null; backButton(); return false; }
+  missed(place);
   if (!STAYED) { STAYED = 1; toast(`Your agent carries on${name ? ` with ${charLabel(name)}` : ''}. Staying here, since ${busy}.`); }
   return true;
 }
@@ -4252,6 +4268,7 @@ async function holdAgent() {
   for (const f of document.querySelectorAll('iframe')) f.addEventListener('load', () => { try { watch(f.contentWindow); } catch (e) { /* not ours */ } });
 }
 setInterval(async () => {
+  backButton();
   if (agentWorks() && !HOLDING) { if (unsavedHere()) holdAgent(); return; }
   if (!HOLDING || !AGL || !AGL.paused || unsavedHere() || Date.now() - TOUCHED < 15000 || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
   HOLDING = false;
