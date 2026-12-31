@@ -482,6 +482,12 @@ function partsCmd(argv) {
       E.write(ch, 'expressions', ex);
       return say(`${group}: ${option} = ${parts.join(', ') || '(nothing)'}; saved to ${rel(path.join(E.dirOf(ch), 'expressions.json'))}`);
     }
+    // A new look, started from one it has: its shapes copied in every view, to be redrawn.
+    if (op === 'new') {
+      const r = OPS.newExpression(ch, setup, pos[3], pos.slice(4).join(' '), { from: opt.from, dflt: !!opt.default });
+      require('./place').say({ tab: 'parts', character: ch.name, part: r.parts[0] });
+      return out(r, opt.json, () => `${r.group}: ${r.option} starts as a copy of ${r.from} (${r.parts.join(', ')}); redraw ${r.parts.length > 1 ? 'each view' : 'it'} with parts ${ch.name} path <part> <i> --d "M..."`);
+    }
     if (op === 'set-default') {
       const [group, option] = pos.slice(3);
       const sw = (setup.switches || {})[group];
@@ -490,7 +496,7 @@ function partsCmd(argv) {
       E.write(ch, 'expressions', ex);
       return say(`${group} defaults to ${option}`);
     }
-    throw new Error('expressions: list, add or set-default');
+    throw new Error('expressions: list, new, add or set-default');
   }
   throw new Error(`parts: unknown command "${sub}" (list, hands, redraw, relink, labels, label, paint, palette, paints, paths, path, key, keys, variant, variants, edited, revert, keep, rename, split, parent, move, scale, rotate, mirror, order, shapes, expressions)`);
 }

@@ -15,7 +15,7 @@ if (!pw) { console.log('stay live: skipped (run `rigkit render --setup` to test 
   const cf = path.join(tmp, 'rigkit.config.js');
   fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
   for (const name of ['pip', 'bob']) require('../js/lib/newchar').create(cf, { name });
-  const env = { ...process.env }; delete env.RIGKIT_INSIDE;
+  const env = { ...process.env }; delete env.RIGKIT_INSIDE; for (const k of ['CLAUDECODE', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'AI_AGENT']) delete env[k]; // a person's commands
   const go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env }, (e, o, x) => (e ? no(new Error(`${a.join(' ')}: ${x || o}`)) : ok(o))));
   await go('build'); await go('project', 'set', '{"description":"Friends"}');
   const start = (port) => { const p = cp.spawn(process.execPath, [BIN, 'editor', '--port', String(port)], { cwd: tmp }); return new Promise((ok, no) => { let o = ''; for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { o += d; const m = o.match(/http:\/\/[\w.:]+\/[^\s]*/); if (m) ok({ p, url: m[0] }); }); p.on('exit', () => no(new Error(o))); }); };

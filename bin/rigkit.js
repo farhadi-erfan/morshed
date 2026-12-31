@@ -181,7 +181,7 @@ const HELP = `rigkit - vector characters drawn in code, animated as SVG (Rive: a
                                  (a plain background round it is trimmed first;
                                  --column 2/2: just the right half of a sheet)
       status <dir>               what's recorded
-  rigkit render <char...> [--states a,b] [--frames 0,30 | --every 10] [--view quarter] [--size 240] [--rive] [--out rigkit-render]
+  rigkit render <char...> [--states a,b] [--frames 0,30 | --every 10] [--view quarter] [--size 240] [--transparent] [--rive] [--out rigkit-render]
                 [--input facing=2,holding=true]  input overrides (chromium engine)
                              PNGs of the built art's frames on a virtual clock:
                              the same frame is pixel-identical every time
@@ -675,7 +675,7 @@ function openProjectFile(file, { hosted = false } = {}) {
     if (busy) return; busy = true;
     try {
       const p = B.open(file), who = F.after(p, logAt).by;
-      const r = WC.sync(file, { by: cmd === 'editor' ? 'studio' : cmd === 'mcp' ? 'agent' : 'cli' });
+      const r = WC.sync(file, { by: cmd === 'editor' ? require('../js/lib/serve').wroteBy(work) : cmd === 'mcp' ? 'agent' : 'cli' });
       tell(r);
       logAt = F.end(p);
       const out = [...r.written, ...r.deleted];
@@ -739,12 +739,24 @@ if (['build', 'check', 'gait', 'capture', 'project', 'export', 'import', 'init',
 // studio or an agent's server runs themselves already show there.
 if (['editor', 'mcp', 'home', 'app'].includes(cmd)) process.env.RIGKIT_INSIDE = '1';
 else if (!process.env.RIGKIT_INSIDE) {
+  // An agent's edit waits while the person works in the studio, and stops when they cancel it.
+  let theirs = false;
+  try {
+    const P = require('../js/lib/place'), config = path.resolve(opt('--config') || 'rigkit.config.js');
+    theirs = P.byAgent() && fs.existsSync(config) && P.edits(cmd, args.slice(1));
+    if (theirs) {
+      const g = require('../js/lib/agentlive').gateCommand(path.dirname(config), config);
+      if (g.blocked) { console.error(g.blocked); process.exit(1); }
+      if (g.note) console.error(g.note);
+    }
+  } catch (e) { /* no state to ask */ }
   process.on('exit', (code) => {
     if (code) return;
     try {
       const P = require('../js/lib/place'), at = P.said() || P.ofCommand(cmd, args.slice(1));
       const config = path.resolve(opt('--config') || 'rigkit.config.js');
       if (at && fs.existsSync(config)) P.note(path.dirname(config), at, 'cli');
+      if (theirs) require('../js/lib/agentlive').recordCommand(path.dirname(config), cmd, at, args.slice(1).filter((a) => !a.startsWith('-')).slice(at && at.character ? 1 : 0));
     } catch (e) { /* only a convenience */ }
   });
 }

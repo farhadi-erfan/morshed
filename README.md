@@ -595,7 +595,7 @@ The tabs:
     - Behavior files name states and actions, not parts, so they're unaffected.
   - **The selected part's name** is shown as a heading in the *Selected* panel, with its view or expression option under it.
   - **Split…** (or S) separates things drawn together in one part, like a brow and whiskers inside the side head. Click the shapes that go to the new part, press *Split off as new part*, name it, and Save. The shapes keep their exact drawing. The new part goes inside the original part, right where its shapes were drawn, and turns about the middle of its own shapes, so it follows the part and can also move on its own (Rig and Animate list it as a joint).
-  - **Expressions** are groups of shapes for one feature, like the mouth (smile, flat, open…) or the eyes (open, closed). In Animate each group is one layer, and its shape is keyed like any property. The parts editor's *Showing* menus switch between them.
+  - **Expressions** are groups of shapes for one feature, like the mouth (smile, flat, open…) or the eyes (open, closed). In Animate each group is one layer, and its shape is keyed like any property. In Parts, click one in Layers to see and edit it; its dot makes it the one the character has, saved at once in every tab. *New expression…* starts another as a copy of the picked one, in every view. From the command line: `rigkit parts <char> expressions new <group> <name> [--from <one>] [--default]`.
   - **✦ Ask the assistant** (above the Parts layout, or *Ask the assistant about it* for the selected part) works on one view. It sees the parts' boxes, colours, outline widths and each part's paths by number, plus the reference image. You can ask it to split parts ("split the eyebrow and the whiskers out of the side head"), edit them ("make the ears bigger", "thicker outline on the tail", "recolour the scarf red") or create them ("add a frowning mouth", "add a winking eye set", "draw a party hat").
     - It answers with moves, recolours, splits (path numbers moved, exactly as drawn, into a new part, as Split… does), redrawn parts and new parts. A new part hangs on a joint (`parent`) and may be a new option in an expression group, or the start of a new group.
     - Paths are checked before anything is shown: absolute M, L, C, Q and Z only, capped in size and kept near the stage.
@@ -1300,11 +1300,13 @@ rigkit barare art.barare unpack ./out   # lay it out as files again
 
 While the agent works:
 - the Assistant button shows what it's doing;
-- you can look at anything: open other tabs and characters, scroll, zoom, play. Go to a tab yourself and the studio stays there for a minute instead of following, and **Back to the assistant** appears at the top: it takes you to where the work is;
+- you can look around the tab you're in: scroll, zoom, play. If the studio stays with you while the work goes on elsewhere, **Back to the assistant** appears at the top and takes you there;
 - a blue pointer shows where it's working and on what: it moves to the part, joint, animation, picture or actor being edited. If that's in a tab or character you aren't looking at, it points there. `rigkit` commands show it too;
-- change something yourself and the agent waits, before your change is saved. It carries on about 15 seconds after you're done;
+- change something, or go to another tab or character, and it pauses (before your change is saved);
 
-To keep it waiting for longer, press ⏸ on the Assistant button. The agent's edits are refused with "paused" until you press ▶, though it can keep reading. After you resume, its next answer lists the files you changed, so it re-reads them and keeps your work. This works through files in `.rigkit/`, whether the agent runs `rigkit mcp` itself or uses the studio's `/mcp`.
+The agent pauses when you change something or go to another tab or character; looking around the tab you're in doesn't pause it. Once you've been quiet for 10 seconds the studio says it's about to continue: **Yes** (or no answer for 10 seconds) lets it, **Wait** keeps it paused until you press **Continue**, and **Cancel** stops the work. The same goes for an agent that edits with rigkit's commands: its edit waits for you.
+
+To pause it yourself, press ⏸ on the Assistant button. The agent's edits are refused with "paused" until you press **Continue**, though it can keep reading. After you resume, its next answer lists the files you changed, so it re-reads them and keeps your work. This works through files in `.rigkit/`, whether the agent runs `rigkit mcp` itself or uses the studio's `/mcp`.
 ### The Claude Code skill
 
 ```bash

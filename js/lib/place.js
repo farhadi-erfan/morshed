@@ -1,6 +1,6 @@
 // Where in the studio an edit shows: {tab, character?, state?, part?, view?, scenario?}.
 // An open studio goes there when the project is edited from outside it (a
-// command, an agent's own file edits), unless Follow is off or you're busy in it.
+// command, an agent's own file edits), unless you're busy in it.
 // A command knows exactly where it worked (ofCommand); files tell the character
 // or scenario and the tab (ofFiles). Both are noted in the project's change log
 // (actions.js) as a 'show', which every open studio hears.
@@ -48,7 +48,7 @@ function ofCommand(cmd, args) {
   const rest = pos.slice(1);
   if (!pos[0] || !isWrite(`rigkit_${cmd}`, { args: [...rest, ...(opt.apply ? ['--apply'] : [])] })) return null;
   const at = { tab: TAB[cmd], character: pos[0], view: s(opt.view) };
-  if (cmd === 'parts') at.part = rest[1] || null;
+  if (cmd === 'parts') at.part = rest[0] === 'expressions' ? null : rest[1] || null;
   if (cmd === 'rig') { if (rest[0] === 'view') { at.tab = 'parts'; at.view = rest[2] || null; } else at.part = rest[1] || null; }
   if (cmd === 'anim' && !['inputs', 'limbs'].includes(rest[0])) { at.state = rest[1] || null; at.part = rest[2] || null; }
   return at;
@@ -83,4 +83,6 @@ function note(root, at, by) { return require('./actions').record(root, { type: '
 // The last place noted after a time (ms), if any.
 function last(root, since = 0) { return require('./actions').since(root).changes.filter((c) => c.type === 'show' && c.at > since).pop() || null; }
 
-module.exports = { say, said, ofLabel, ofCommand, ofFiles, note, last, RECENT };
+// A command that changes the project, wherever it shows (an agent's waits while the person works).
+const edits = (cmd, args) => !!ofCommand(cmd, args) || (!args.includes('--help') && ((cmd === 'files' && args[0] === 'save') || ['label', 'rekey', 'replace'].includes(cmd) || (cmd === 'history' && ['undo', 'back'].includes(args[0])) || (cmd === 'versions' && args.includes('restore'))));
+module.exports = { edits, byAgent, say, said, ofLabel, ofCommand, ofFiles, note, last, RECENT };

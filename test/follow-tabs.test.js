@@ -14,7 +14,7 @@ if (!pw) { console.log('follow tabs: skipped (run `rigkit render --setup` to tes
   const cf = path.join(tmp, 'rigkit.config.js');
   fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
   for (const name of ['pip', 'bob']) require('../js/lib/newchar').create(cf, { name });
-  const env = { ...process.env }; delete env.RIGKIT_INSIDE;
+  const env = { ...process.env }; delete env.RIGKIT_INSIDE; for (const k of ['CLAUDECODE', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'AI_AGENT']) delete env[k]; // a person's commands
   const go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env }, (e, o, x) => (e ? no(new Error(`${a.join(' ')}: ${x || o}`)) : ok(o))));
   await go('build'); await go('scenario', 'new', 'intro');
   await go('project', 'set', '{"description":"Friends"}'); // set up: its first-time window would hold the studio where it is

@@ -50,11 +50,11 @@ if (!pw) { console.log('agent pointer: skipped (run `rigkit render --setup` to t
     await go('source', 'generate', '.rigkit/work/characters/pip'.replace('.rigkit/work/', ''), '--provider', 'placeholder', '--count', '1', '--prompt', 'a hat');
     await see('Assistant: working on pictures', 'a picture', '#genFrame');
     await go('label', 'scenario', 'intro', 'The start'); await see('scenario', 'a scenario', '#scFrame');
-    // You went elsewhere yourself: it points at the tab, and lets clicks through.
-    await page.click('[data-tab="project"]');
+    // You're busy somewhere else (going there would pause it): it points at the tab, and lets clicks through.
+    await page.evaluate(async () => { TOUCHED = Date.now() + 5000; await show('project'); });
     did('rigkit_parts', 'pip', 'label', 'head', 'Head');
     await see('drawing', 'work in another tab', '[data-tab="parts"]');
-    await page.click('[data-tab="parts"]'); await page.waitForFunction(() => tab === 'parts');
+    await page.evaluate(async () => { TOUCHED = Date.now() + 5000; await show('parts'); });
     did('rigkit_parts', 'bob', 'label', 'head', 'Head'); await see('(Bob)', 'work on another character', '#char');
     // Paused: gone.
     await page.evaluate(() => pickByName('pip', 'parts')); did('rigkit_parts', 'pip', 'label', 'head', 'Head'); await see('drawing', 'again');

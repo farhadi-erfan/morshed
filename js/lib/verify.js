@@ -48,7 +48,7 @@ async function render(opt, names, { log = console.log } = {}) {
   // --view: every state played on that view (an input that picks views is set instead).
   const onView = opt.view ? Object.fromEntries(jobs.map((j) => { const v = R.forView(cfg, j.ch, String(opt.view), j.art); Object.assign(inputs[j.ch.name], v.inputs); return [j.ch.name, v]; })) : {};
   const any = Object.values(inputs).some((v) => Object.keys(v).length);
-  const s = await R.open({ root: cfg.root, size, engine: opt.engine && opt.engine !== 'auto' ? opt.engine : any ? 'chromium' : opt.engine, browser: opt.browser });
+  const s = await R.open({ root: cfg.root, size, clear: !!opt.transparent, engine: opt.engine && opt.engine !== 'auto' ? opt.engine : any ? 'chromium' : opt.engine, browser: opt.browser });
   if (any && s.engine !== 'chromium') { await s.close(); throw new Error(R.RESVG_INPUTS); }
   log(`renderer: ${s.label}`);
   const written = [];

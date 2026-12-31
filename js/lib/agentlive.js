@@ -15,7 +15,7 @@ const LAST = 'agent.last', CONTROL = 'agent.control';
 
 // Calls that only read (they never wait for a pause).
 const READ_TOOLS = new Set(['rigkit_export', 'rigkit_characters', 'rigkit_status', 'rigkit_render_frame', 'rigkit_verify', 'rigkit_gait', 'rigkit_mocap', 'rigkit_build', 'rigkit_agent_tasks', 'rigkit_agent_wait', 'rigkit_agent_claim', 'rigkit_agent_progress', 'rigkit_agent_complete', 'rigkit_agent_fail', 'rigkit_agent_show', 'rigkit_agent_say']);
-const READ_ARGS = { rigkit_versions: ['', 'list', 'compare'], rigkit_anim: ['states', 'show', 'timing', 'export'], rigkit_parts: ['list', 'show', 'tree'], rigkit_rig: ['show'], rigkit_behavior: ['show', 'graph', 'validate', 'run'], rigkit_scenario: ['', 'list', 'show', 'check', 'frame', 'export'] };
+const READ_ARGS = { rigkit_versions: ['', 'list', 'compare'], rigkit_anim: ['states', 'show', 'timing', 'export'], rigkit_parts: ['list', 'labels', 'paths', 'paints', 'slots', 'keys', 'variants', 'edited'], rigkit_rig: ['show'], rigkit_behavior: ['show', 'graph', 'validate', 'run'], rigkit_scenario: ['', 'list', 'show', 'check', 'frame', 'export'] };
 function isWrite(tool, args) {
   if (READ_TOOLS.has(tool)) return false;
   if (tool === 'rigkit_project') return ['set', 'remove', 'start'].includes(args && args.action);
@@ -27,6 +27,7 @@ function isWrite(tool, args) {
   const a = (args && args.args) || [];
   const first = a[0] || (tool === 'rigkit_rig' || tool === 'rigkit_behavior' ? 'show' : '');
   if (tool === 'rigkit_rig' && first === 'view') return a[1] && a[1] !== 'list';
+  if (tool === 'rigkit_parts' && first === 'expressions') return !!a[1] && a[1] !== 'list';
   if (tool === 'rigkit_anim' && first === 'inputs') return a[1] && a[1] !== 'list';
   if (tool === 'rigkit_anim' && first === 'limbs' && a[1] === 'export') return false;
   if (tool === 'rigkit_behavior' && first === 'export') return false;
@@ -56,12 +57,20 @@ function watchedFiles(config) {
 }
 
 const ago = (ms) => (ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60000)} min`);
-const control = (root) => { try { return ST.get(root, CONTROL) || { paused: false }; } catch (e) { return { paused: false }; } };
-function setPaused(root, paused, config) {
+// A cancelled piece of work stays refused until the agent has let go of it: a while without trying.
+const LET_GO = 2 * 60 * 1000;
+function control(root) {
+  let c; try { c = ST.get(root, CONTROL) || { paused: false }; } catch (e) { return { paused: false }; }
+  if (c.cancelled && Date.now() - (c.asked || c.since) > LET_GO) { c = { paused: false, pausedAt: c.since, resumedAt: Date.now(), told: false, files: c.files || null }; try { ST.set(root, CONTROL, c); } catch (e) { /* read-only */ } }
+  return c;
+}
+// soft: the studio's own pause while the person works; it asks before going on, so an edit can wait for it.
+// cancelled: the person stopped the work itself.
+function setPaused(root, paused, config, { soft = false, cancelled = false } = {}) {
   const c = control(root);
   // The files as they were at the pause, to tell the agent what changed.
   const snap = () => Object.fromEntries([...watchedFiles(config)].map(([f, t]) => [path.relative(root, f).split(path.sep).join('/'), t]));
-  if (paused) { if (!c.paused) ST.set(root, CONTROL, { paused: true, since: Date.now(), files: config ? snap() : null }); }
+  if (paused) ST.set(root, CONTROL, { paused: true, soft: soft && (!c.paused || !!c.soft), cancelled, since: c.paused ? c.since : Date.now(), files: c.paused ? c.files : config ? snap() : null });
   else if (c.paused) ST.set(root, CONTROL, { paused: false, pausedAt: c.since, resumedAt: Date.now(), told: false, files: c.files || null });
   return status(root);
 }
@@ -69,7 +78,7 @@ function setPaused(root, paused, config) {
 function status(root) {
   let a = null; try { a = ST.get(root, LAST); } catch (e) { /* no state yet */ }
   const c = control(root);
-  return { paused: !!c.paused, since: c.since || null, last: a, working: !!(a && Date.now() - a.at < ACTIVE_MS) };
+  return { paused: !!c.paused, soft: !!c.soft, cancelled: !!c.cancelled, since: c.since || null, last: a, working: !!(a && Date.now() - a.at < ACTIVE_MS) };
 }
 
 // Before a tool call: { blocked: text } while paused (for an edit), else
@@ -77,6 +86,10 @@ function status(root) {
 function gate(root, config, tool, args) {
   const c = control(root);
   const write = isWrite(tool, args);
+  if (c.cancelled && write) {
+    try { ST.set(root, CONTROL, { ...c, asked: Date.now() }); } catch (e) { /* read-only */ }
+    return { cancelled: true, blocked: 'rigkit: cancelled. The user stopped this work in the rigkit studio. Stop here: make no more edits and don\'t try again. Say what is done and what isn\'t, and wait for what they ask next.' };
+  }
   if (c.paused && write) {
     return { blocked: `rigkit: paused. The user paused you in the rigkit studio ${ago(Date.now() - c.since)} ago to edit by hand, so edits wait until they're done or press resume there. Don't retry this edit now: tell the user you're waiting, or carry on with reading (show, list, status, render). When they resume, your next call says what they changed.` };
   }
@@ -87,9 +100,29 @@ function gate(root, config, tool, args) {
     const changed = before
       ? [...Object.keys(now).filter((f) => before[f] !== now[f]), ...Object.keys(before).filter((f) => !(f in now)).map((f) => `${f} (deleted)`)]
       : Object.entries(now).filter(([, t]) => t >= c.pausedAt - 500).map(([f]) => f);
-    return { note: `Note: the user paused you in the studio for ${ago(c.resumedAt - c.pausedAt)} and ${changed.length ? `changed ${changed.join(', ')}` : 'changed nothing on disk'}. ${changed.length ? 'Re-read what you were working on (show/list) before you edit it again, and keep their changes.' : ''}`.trim() };
+    return { changed: changed.length, note: `Note: the user paused you in the studio for ${ago(c.resumedAt - c.pausedAt)} and ${changed.length ? `changed ${changed.join(', ')}` : 'changed nothing on disk'}. ${changed.length ? 'Re-read what you were working on (show/list) before you edit it again, and keep their changes.' : ''}`.trim() };
   }
   return { note: null };
+}
+
+// An edit while the studio holds the agent for the person's own work waits for them, up to a time.
+// -> gate's answer; an edit that waited while they changed something isn't made (it may be out of date).
+const NOT_MADE = (g) => ({ blocked: `rigkit: not done yet. This edit waited while the user worked, and they changed something. ${g.note}` });
+async function gateWait(root, config, tool, args, ms = 45000) {
+  let g = gate(root, config, tool, args), waited = false;
+  for (const end = Date.now() + ms; g.blocked && control(root).soft && Date.now() < end; waited = true) { await new Promise((ok) => setTimeout(ok, 300)); if (!control(root).paused || !control(root).soft) g = gate(root, config, tool, args); }
+  return waited && g.changed ? NOT_MADE(g) : g;
+}
+// The same for a command, which runs straight through.
+function gateCommand(root, config, ms = 90000) {
+  const ask = () => gate(root, config, 'rigkit_command', {});
+  let g = ask(), waited = false;
+  for (const end = Date.now() + ms; g.blocked && control(root).soft && Date.now() < end; waited = true) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300); if (!control(root).paused || !control(root).soft) g = ask(); }
+  return waited && g.changed ? NOT_MADE(g) : g;
+}
+// An agent's edit made with a command: the studio shows it working too (it follows the command's own note).
+function recordCommand(root, cmd, at, args) {
+  try { ST.set(root, LAST, { at: Date.now(), tool: `rigkit_${cmd}`, write: true, ok: true, cli: true, character: (at && at.character) || null, target: null, args: args.slice(0, 8).map((x) => String(x).slice(0, 80)) }); } catch (e) { /* read-only */ }
 }
 
 // After a tool call: what the agent is doing, for the studio.
@@ -107,4 +140,4 @@ function record(root, tool, args, ok) {
   } catch (e) { /* a read-only project: no live view */ }
 }
 
-module.exports = { isWrite, watchedFiles, control, setPaused, status, gate, record, ACTIVE_MS };
+module.exports = { isWrite, watchedFiles, control, setPaused, status, gate, gateWait, gateCommand, record, recordCommand, ACTIVE_MS };
