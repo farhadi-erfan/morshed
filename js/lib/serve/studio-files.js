@@ -1,0 +1,155 @@
+// The studio's file requests: shared files in and out, motion, pictures and assets.
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const OPS = require('../ops');
+const { KIT } = require('./common');
+
+// The coordinator (ops.js coordinate) and the characters it, or the user, makes.
+// .golzar packages and the assistant chats.
+async function shareRoute({ configFile, json, p, req, res }) {
+  const ctx = { config: configFile, root: path.dirname(configFile), by: 'studio' }, url = new URL(req.url, 'http://x');
+  const raw = () => new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
+  if (p === '/studio/export') {
+    const e = require('../actions').exportChar(ctx, { character: url.searchParams.get('character'), history: url.searchParams.get('history') !== '0' });
+    res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${e.file}"`, 'Cache-Control': 'no-store' });
+    return res.end(e.data);
+  }
+  if (req.method !== 'POST' && p === '/studio/import') throw new Error('POST it');
+  if (p === '/studio/import') return json(require('../actions').importChar(ctx, await raw(), { name: url.searchParams.get('name') || undefined }));
+  const G = require('../golzar');
+  const dirFor = (name) => { if (!name) return null; try { return require('../actions').charOf(ctx, name).dir; } catch (e) { return null; } };
+  if (req.method === 'POST') { const a = JSON.parse((await raw()).toString('utf8') || '{}'); G.saveChats(ctx.root, dirFor(a.character), { areas: a.areas, coordinator: a.coordinator }); return json({ ok: true }); }
+  return json(G.loadChats(ctx.root, dirFor(url.searchParams.get('character'))));
+}
+
+// Copying a state to other characters, and colour slots: the CLI's own
+// commands (rigkit anim <c> copy, rigkit parts <c> slot|slots), answered as JSON.
+// A behavior as a shared file (.modiri): download one (GET), or bring one in (POST the file).
+async function behaviorFileRoute({ cfg, configFile, json, req, res }) {
+  const u = new URL(req.url, 'http://x'), target = String(u.searchParams.get('target') || '');
+  if (!/^(project:)?[\w-]+$/.test(target)) throw new Error('a behavior in the project');
+  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-modiri-')), kit = path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js');
+  const cli = (args) => { const r = require('child_process').spawnSync(process.execPath, [kit, 'behavior', target, ...args, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' }); if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^rigkit: /, '')) || 'failed'); return r.stdout; };
+  try {
+    if (req.method === 'POST') {
+      const f = path.join(dir, 'in.modiri');
+      fs.writeFileSync(f, await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); }));
+      const r = JSON.parse(cli(['import', f, '--json', ...(u.searchParams.get('replace') ? ['--replace'] : [])]));
+      const ch0 = cfg.characters.find((c) => c.name === target);
+      if (ch0) require('../actions').record(path.dirname(configFile), { type: 'edited', character: target, tab: 'behavior', by: 'studio' });
+      return json(r);
+    }
+    const out = path.join(dir, `${target.replace(/^project:/, '')}.modiri`);
+    cli(['export', '--out', out]);
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${path.basename(out)}"`, 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(out));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+// A character's limb choices as a shared file (.ayish), to download.
+function limbsFileRoute({ cfg, configFile, req, res }) {
+  const who = String(new URL(req.url, 'http://x').searchParams.get('character') || '');
+  if (!cfg.characters.some((c) => c.name === who)) throw new Error('a character in the project');
+  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-ayish-')), out = path.join(dir, `${who}-limbs.ayish`);
+  try {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js'), 'anim', who, 'limbs', 'export', '--out', out, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^rigkit: /, '')) || 'failed');
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${path.basename(out)}"`, 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(out));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+// A character's animations as a shared file (.ezati), to download.
+function animationsFileRoute({ cfg, configFile, req, res }) {
+  const u = new URL(req.url, 'http://x'), who = String(u.searchParams.get('character') || ''), states = String(u.searchParams.get('states') || '');
+  if (!cfg.characters.some((c) => c.name === who) || !/^[\w,-]+$/.test(states)) throw new Error('a character in the project, and its states');
+  if (u.searchParams.get('for') === 'bvh') { // one animation for 3D tools (bvhout.js)
+    const r = require('../bvhout').exportBvh(require('../config').load(configFile), cfg.characters.find((c) => c.name === who), states);
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${who}-${states}.bvh"`, 'Cache-Control': 'no-store' });
+    return res.end(r.text);
+  }
+  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-ezati-')), out = path.join(dir, `${who}-${states.includes(',') ? 'animations' : states}.ezati`);
+  try {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js'), 'anim', who, 'export', states, '--out', out, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^rigkit: /, '')) || 'failed');
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${path.basename(out)}"`, 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(out));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+async function motionUploadRoute({ json, motionDir, req }) {
+  if (req.method !== 'POST') throw new Error('POST the file');
+  const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '');
+  const ext = (name.match(/\.(bvh|fbx|glb|gltf|dae|nodemc|stknds|nodes|pose\.json|ezati|ayish)$/i) || [])[0];
+  if (!ext) throw new Error('a .bvh, .fbx, .glb, .gltf, .dae, Stick Nodes .nodemc/.stknds/.nodes or a captured take');
+  const buf = await new Promise((ok, no) => { const c = []; let n = 0; req.on('data', (d) => { n += d.length; if (n > 64 << 20) { no(new Error('over 64 MB')); req.destroy(); } else c.push(d); }); req.on('end', () => ok(Buffer.concat(c))); });
+  fs.mkdirSync(motionDir, { recursive: true });
+  const token = `${Date.now().toString(36)}-${name.slice(0, -ext.length).replace(/[^\w-]+/g, '_').slice(0, 60)}${ext.toLowerCase()}`;
+  fs.writeFileSync(path.join(motionDir, token), buf);
+  return json({ token });
+}
+
+function mocapListRoute({ json }) {
+  // Every clip in one list (shipped + CMU's catalog), with its category and view.
+  const ML = require('../mocaplib');
+  return json({ categories: ML.CATEGORY_NAMES, clips: ML.all() });
+}
+
+// CMU's catalogue (2,435 clips), searched by words; a clip downloads the first time it's used.
+function mocapSearchRoute({ configFile, json, req }) {
+  const q = String(new URL(req.url, 'http://x').searchParams.get('q') || '').slice(0, 80);
+  if (!q.trim()) return json([]);
+  const kit = path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js');
+  const r = require('child_process').spawnSync(process.execPath, [kit, 'mocap', 'search', ...q.split(/\s+/).filter(Boolean), '--json', '--limit', '80', '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (r.status !== 0) throw new Error((r.stderr || '').trim() || 'mocap search failed');
+  return json(JSON.parse(r.stdout).clips.map((c) => ({ id: c.id, title: c.title, loop: !!c.loop, seconds: c.seconds, tags: c.tags, source: c.source, where: c.where })));
+}
+
+function previewsRoute({ cfg, json, p, rel }) {
+  const char = cfg.characters.find((c) => c.name === p.split('/').pop());
+  if (!char) throw new Error('no such character');
+  return json(OPS.previewsOf(char).map((x) => ({ name: x.name, url: '/' + rel(x.file), at: x.at })));
+}
+
+// The project's assets (assets.js): GET the list; POST {set, ...} {prop, name, from} {rm}, or raw bytes (?add=<file> | ?prop=<name>&file=).
+async function assetsRoute({ cfg, configFile, json, rel, req }) {
+  const A = require('../assets'), L = require('../medialib'), q = new URL(req.url, 'http://x').searchParams;
+  if (req.method !== 'POST') {
+    const items = A.list(configFile, cfg), at = '/' + rel(L.dirOf(configFile)) + '/';
+    return json({ items: items.map((x) => ({ ...x, thumb: x.file ? (x.kind === 'sound' ? null : `${at}${encodeURIComponent(x.file)}?s=${x.size}`) : x.drawn ? `/studio/asset-picture?key=${encodeURIComponent(x.key)}&v=${Math.round(fs.statSync(cfg.characters.find((c) => c.name === x.key).rig).mtimeMs)}` : null, sound: x.kind === 'sound' ? at + encodeURIComponent(x.file) : null })), own: L.list(configFile).own, kinds: A.PLURAL, at: '/' + rel(path.dirname(L.dirOf(configFile))) + '/' });
+  }
+  const raw = await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
+  const made = (r) => { try { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'build', '--only', r.name, '--config', configFile], { cwd: path.dirname(configFile), stdio: 'pipe' }); } catch (e) { r.notes = [...(r.notes || []), `It isn't built yet: ${String(e.stderr || e.message).slice(-300)}`]; } return json(r); };
+  if (q.get('add')) return json(A.set(configFile, `file:${L.put(configFile, q.get('add'), raw)}`, { kind: q.get('kind') || undefined }));
+  if (q.get('prop')) return made(A.makeProp(configFile, { name: q.get('prop'), file: q.get('file'), data: raw, as: q.get('as') || undefined, colors: q.get('colors') || undefined }));
+  const a = JSON.parse(raw.toString('utf8') || '{}');
+  if (a.set) return json(A.set(configFile, a.set, a));
+  if (a.prop) return made(A.makeProp(configFile, { name: a.prop, from: a.from || null, as: a.as || undefined, colors: a.colors || undefined }));
+  if (a.rm) { const x = A.find(configFile, a.rm); if (!x.file) throw new Error('take a character or a prop out in the Project tab'); return json({ removed: L.remove(configFile, x.file) }); }
+  throw new Error('set, prop, add or rm');
+}
+
+// A part's drawing with a picture put in it, or one of its pictures as shapes (the shape editor; nothing is saved):
+// POST {svg, data (base64), ext, as, colors} or {svg, path, colors} -> {svg, shapes, pictures, notes, paths}.
+async function pictureRoute({ configFile, json, req }) {
+  if (req.method !== 'POST') throw new Error('POST it');
+  const raw = await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
+  const a = JSON.parse(raw.toString('utf8')), PX = require('../pictures'), o = { as: a.as || 'auto', colors: +a.colors || 8 };
+  if (a.path != null) return json(PX.toShapes(PX.follow(a.svg), +a.path, o));
+  const f = a.from ? PX.read(configFile, a.from) : { data: Buffer.from(String(a.data || ''), 'base64'), ext: String(a.ext || '').toLowerCase() };
+  return json(PX.put(a.svg, f.data, f.ext, o));
+}
+
+// A character or prop standing still, as a picture for lists.
+function assetPictureRoute({ cfg, req, res }) {
+  const ch = cfg.characters.find((c) => c.name === new URL(req.url, 'http://x').searchParams.get('key'));
+  if (!ch) throw new Error('no such character');
+  res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' });
+  return res.end(require('../assets').stillOf(cfg, ch));
+}
+
+module.exports = {
+  shareRoute, behaviorFileRoute, limbsFileRoute, animationsFileRoute, motionUploadRoute,
+  mocapListRoute, mocapSearchRoute, previewsRoute, assetsRoute, pictureRoute, assetPictureRoute,
+};

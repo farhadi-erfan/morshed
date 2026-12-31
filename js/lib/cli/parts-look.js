@@ -1,0 +1,162 @@
+// rigkit parts: how parts look (paint, colour slots, labels, expressions, variants).
+'use strict';
+const E = require('../edits');
+const { load, readRig, setupFor } = require('../config');
+const OPS = require('../ops');
+const path = require('path');
+const { out, rel, num, findPart } = require('./common');
+
+// Appearance (edits/paint.json, paint.js): per-path paint and palette swaps.
+// Colour slots: colours a game changes per copy (NPC variants).
+//   slots | slot <name> --colors "#a,#b" | slot <name> option <opt> "#c,#d" | slot <name> --clear | slot <name> option <opt> --clear
+function colorSlots({ ch, opt, pos, say, sub }) {
+  const P = require('../paint');
+  const saved = E.read(ch, 'paint'), slots = { ...(saved.slots || {}) };
+  if (sub === 'slots' || !pos[2]) return out(slots, opt.json, () => Object.keys(slots).length ? Object.entries(slots).map(([k, v]) => `${k}: ${v.colors.join(', ')}\n${Object.entries(v.options).map(([o, l]) => `  ${o}: ${l.join(', ')}`).join('\n') || '  (no options yet)'}`).join('\n') : `${ch.name} has no colour slots (rigkit parts ${ch.name} slot hair --colors "#4a3020,#2f1d12")`);
+  const name = pos[2], list = (v) => String(v).split(',').map((s) => P.color(s.trim()));
+  let said;
+  if (pos[3] === 'option') {
+    const o = pos[4];
+    if (!slots[name]) throw new Error(`no slot "${name}" yet: rigkit parts ${ch.name} slot ${name} --colors "#a,#b"`);
+    if (!o) throw new Error('slot <name> option <option> "#c,#d" (or --clear)');
+    const sl = { ...slots[name], options: { ...slots[name].options } };
+    if (opt.clear) { delete sl.options[o]; said = `${name}: removed ${o}`; } else { if (!pos[5]) throw new Error(`the option's colours, one per colour ${name} covers (${sl.colors.join(', ')})`); sl.options[o] = list(pos[5]); said = `${name}: ${o} = ${sl.options[o].join(', ')}`; }
+    slots[name] = sl;
+  } else if (opt.clear) { delete slots[name]; said = `removed the ${name} slot`; }
+  else {
+    if (!opt.colors) throw new Error('slot <name> --colors "#a,#b": the drawn colours it covers (rigkit parts <char> paints --json lists them)');
+    const colors = list(opt.colors);
+    const drawn = new Set(Object.values(P.list(readRig(ch))).flat().flatMap((p) => [p.fill, p.stroke]).filter(Boolean).map((c) => { try { return P.color(c); } catch (e) { return null; } }));
+    const absent = colors.filter((c) => !drawn.has(c));
+    if (absent.length) throw new Error(`${ch.name} has no ${absent.join(', ')} (rigkit parts ${ch.name} paints --json lists its colours)`);
+    slots[name] = { colors, options: { ...(slots[name] ? slots[name].options : {}), ...(slots[name] ? {} : { drawn: colors }) } };
+    said = `${name} covers ${colors.join(', ')}`;
+  }
+  const next = { ...saved, slots };
+  if (!Object.keys(slots).length) delete next.slots;
+  const f = E.write(ch, 'paint', next);
+  return say(`${said}; saved to ${rel(f)}. rigkit build puts it in the app, where setColors({${name}: '<option>'}) or randomColors() picks one per copy.`);
+}
+
+function paintParts({ ch, opt, pos, say, sub }) {
+  const P = require('../paint');
+  const drawn = P.list(readRig(ch, { paint: false }));
+  const saved = E.read(ch, 'paint');
+  if (sub === 'paints') {
+    const now = P.list(readRig(ch));
+    return out({ palette: saved.palette || {}, paths: saved.paths || {}, now }, opt.json, () => {
+      const lines = Object.entries(saved.palette || {}).map(([f, t]) => `palette ${f} -> ${t}`);
+      for (const [file, byI] of Object.entries(saved.paths || {})) for (const [i, e] of Object.entries(byI)) lines.push(`${file} path ${i}: ${['fill', 'stroke', 'width'].filter((k) => e[k] !== undefined).map((k) => `${k} ${e[k]}`).join(', ')}`);
+      return lines.length ? lines.join('\n') : `${ch.name} has no paint edits (rigkit parts ${ch.name} paths <part> lists a part's paths)`;
+    });
+  }
+  let said;
+  if (sub === 'palette') {
+    const pal = { ...(saved.palette || {}) };
+    if (opt.clear) {
+      const from = P.color(pos[2] || '');
+      if (!pal[from]) return say(`${from} isn't swapped`);
+      delete pal[from]; said = `${from} is back to itself`;
+    } else {
+      if (!pos[2] || !pos[3]) throw new Error('palette <from> <to> (e.g. palette "#7c7993" "#c9813f"), or palette <from> --clear');
+      const from = P.color(pos[2]), to = P.color(pos[3]);
+      const uses = Object.values(drawn).flat().filter((p) => p.fill === from || p.stroke === from).length;
+      if (!uses) throw new Error(`${ch.name} has no ${from} (rigkit parts ${ch.name} paints --json lists the paths)`);
+      pal[from] = to; said = `${from} -> ${to} on ${uses} path${uses > 1 ? 's' : ''}`;
+    }
+    saved.palette = pal;
+  } else {
+    const file = pos[2], i = pos[3];
+    if (!file || !drawn[file]) throw new Error(`paint <part> <path number> --fill #hex --stroke #hex|none --width N (or --clear): "${file}" isn't a part run here (${Object.keys(drawn).slice(0, 8).join(', ')}, ...)`);
+    const p = drawn[file][+i];
+    if (i === undefined || !/^\d+$/.test(i) || !p) throw new Error(`${file} has paths 0 to ${drawn[file].length - 1} (rigkit parts ${ch.name} paths ${file})`);
+    const paths = { ...(saved.paths || {}) };
+    const mine = { ...(paths[file] || {}) };
+    if (opt.clear) { delete mine[i]; said = `${file} path ${i} is back as drawn`; } else {
+      const e = { ...(mine[i] || {}) };
+      if (opt.fill !== undefined) e.fill = P.color(opt.fill);
+      if (opt.stroke !== undefined) e.stroke = P.color(opt.stroke);
+      if (opt.width !== undefined) e.width = num(opt.width, 'width');
+      if (!['fill', 'stroke', 'width'].some((k) => e[k] !== undefined)) throw new Error('paint: --fill, --stroke or --width (or --clear)');
+      e.was = { fill: p.fill, stroke: p.stroke, width: p.stroke ? p.width : 0 };
+      mine[i] = e;
+      said = `${file} path ${i}: ${['fill', 'stroke', 'width'].filter((k) => e[k] !== undefined).map((k) => `${k} ${e[k]}`).join(', ')} (drawn: fill ${p.fill || 'none'}, outline ${p.stroke || 'none'}${p.stroke ? ' ' + p.width : ''})`;
+    }
+    if (Object.keys(mine).length) paths[file] = mine; else delete paths[file];
+    saved.paths = paths;
+  }
+  if (saved.palette && !Object.keys(saved.palette).length) delete saved.palette;
+  if (saved.paths && !Object.keys(saved.paths).length) delete saved.paths;
+  const f = E.write(ch, 'paint', saved);
+  return say(`${said}; ${f && Object.keys(saved).length ? `saved to ${rel(f)}` : 'no paint edits left'}. rigkit build puts it in the app.`);
+}
+
+function labelParts({ ch, opt, pos, say, sub }) {
+  const L = require('../labels');
+  const rig = readRig(ch);
+  const saved = E.read(ch, 'labels');
+  const all = L.all(rig, saved);
+  if (sub === 'labels') return out(all, opt.json, () => Object.entries(all).map(([k, v]) => `${k.padEnd(16)} ${v.label}${v.auto ? '' : '  (edited)'}  [${v.view}]`).join('\n'));
+  const part = pos[2];
+  if (!part || !all[part]) throw new Error(`${ch.name} has no part "${part}" (rigkit parts ${ch.name} labels)`);
+  const made = all[part].auto ? all[part].label : all[part].made;
+  if (opt.clear) delete saved[part];
+  else {
+    const text = pos.slice(3).join(' ').trim();
+    if (!text) throw new Error(`label <part> <text>, or label <part> --clear (back to "${made}")`);
+    if (text === made) delete saved[part]; else saved[part] = text;
+  }
+  const f = E.write(ch, 'labels', saved);
+  const now = L.all(rig, saved)[part];
+  return say(`${part} is shown as "${now.label}"${now.auto ? ' (its own label)' : ''} in the studio; its id doesn't change${f ? `; saved to ${rel(f)}` : ''}`);
+}
+
+function variantPart({ cfg, ch, charDir, opt, pos, say }) {
+  const p = findPart(cfg, ch, pos[2]);
+  if (p.files.length !== 1) throw new Error(`${pos[2]} is drawn in ${p.files.length} runs (${p.files.join(', ')}): name one`);
+  const file = p.files[0], name = pos[3];
+  if (!name) throw new Error(`variant <part> <name> [--state <state>] [--drop]; <name> drawn with --state shows the drawing in that state`);
+  if (opt.drop) { const n = OPS.dropVariant(cfg, ch, file, name); return say(`dropped ${n}; the states that showed it show ${file} as drawn`); }
+  const state = opt.state && opt.state !== true ? String(opt.state) : null;
+  if (name === 'drawn') { if (!state) throw new Error('variant <part> drawn --state <state>'); OPS.pickVariant(cfg, ch, file, 'drawn', state); return say(`${state} shows ${file} as drawn`); }
+  const v = OPS.makeVariant(cfg, ch, file, name, { state });
+  return say(`${v.group}: ${v.option}${v.created ? ` made (${rel(require('../partedits').svgOf(charDir, v.name))}, a copy of ${file} to edit)` : ' exists'}${state ? `; ${state} shows it` : ''}. Edit it: rigkit parts ${ch.name} path ${pos[2]} <i> --d "M..." --expression ${v.option}, or in the studio.`);
+}
+
+function expressionParts({ cfg, ch, opt, pos, say }) {
+  const op = pos[2] || 'list';
+  const setup = setupFor(cfg, ch);
+  if (op === 'list') {
+    const sw = setup.switches || {};
+    return out(sw, opt.json, () => Object.entries(sw).map(([g, d]) => `${g} (default ${d.default})\n` + Object.entries(d.options).map(([o, ps]) => `  ${o}${o === d.default ? ' *' : ''}: ${ps.join(', ') || '(nothing)'}`).join('\n')).join('\n') || 'no expression groups');
+  }
+  const ex = E.read(ch, 'expressions');
+  if (op === 'add') {
+    const [group, option, ...parts] = pos.slice(3);
+    if (!group || !option) throw new Error('expressions add <group> <option> <part>... [--default]');
+    const known = new Set(Object.keys(require('../states').partsOf(readRig(ch))));
+    for (const p of parts) if (!known.has(p)) throw new Error(`${ch.name} has no part "${p}"`);
+    const g = (ex[group] = ex[group] || { options: {} });
+    g.options = { ...(g.options || {}), [option]: parts };
+    if (opt.default || !(setup.switches || {})[group] && !g.default) g.default = option;
+    E.write(ch, 'expressions', ex);
+    return say(`${group}: ${option} = ${parts.join(', ') || '(nothing)'}; saved to ${rel(path.join(E.dirOf(ch), 'expressions.json'))}`);
+  }
+  // A new look, started from one it has: its shapes copied in every view, to be redrawn.
+  if (op === 'new') {
+    const r = OPS.newExpression(ch, setup, pos[3], pos.slice(4).join(' '), { from: opt.from, dflt: !!opt.default });
+    require('../place').say({ tab: 'parts', character: ch.name, part: r.parts[0] });
+    return out(r, opt.json, () => `${r.group}: ${r.option} starts as a copy of ${r.from} (${r.parts.join(', ')}); redraw ${r.parts.length > 1 ? 'each view' : 'it'} with parts ${ch.name} path <part> <i> --d "M..."`);
+  }
+  if (op === 'set-default') {
+    const [group, option] = pos.slice(3);
+    const sw = (setup.switches || {})[group];
+    if (!sw || !sw.options[option]) throw new Error(`no expression ${group}: ${option}`);
+    ex[group] = { ...(ex[group] || {}), options: (ex[group] && ex[group].options) || {}, default: option };
+    E.write(ch, 'expressions', ex);
+    return say(`${group} defaults to ${option}`);
+  }
+  throw new Error('expressions: list, new, add or set-default');
+}
+
+module.exports = { colorSlots, paintParts, labelParts, expressionParts, variantPart };
