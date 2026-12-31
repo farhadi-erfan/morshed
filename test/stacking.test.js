@@ -37,9 +37,34 @@ try {
   s = stack('leg shin torso foot head arm');
   assert.strictEqual(s.seq, 'leg shin shin line foot torso head arm');
   assert.ok(s.notes.length === 1 && /foot: put between layers of another part/.test(s.notes[0]), s.notes.join());
+  // In front of the whole limb it hangs from, still moving with all of it.
+  const armed = () => { const r = rig(); find(r.views.side, 'arm').children.unshift(part('fore', part('string', art('string')), art('fore'))); return r; };
+  const notes = [], w = PE.apply(armed(), dir, (m) => notes.push(m), { parts: {}, order: 'leg foot shin torso head fore arm string'.split(' ') });
+  assert.strictEqual(drawn(w), 'leg foot shin shin line torso head fore arm string');
+  assert.deepStrictEqual(notes, []);
+  const lifted = find(w.views.side, 'arm-for-string');
+  assert.ok(lifted.follows === 'arm' && find(lifted, 'fore-for-string').follows === 'fore' && find(lifted, 'string'), 'moves with the arm and forearm');
   // A draw rule wins over the order.
   s = stack('leg foot shin torso head arm', { drawRules: { foot: { above: 'torso' } } });
   assert.strictEqual(s.seq, 'leg shin shin line torso head arm foot');
+  assert.deepStrictEqual(s.notes, []);
+  // Unless a person moved that part since: what they saved is drawn.
+  const list = (o) => o.split(' ').map((n) => [n, 0, 0, 1, 0, '']);
+  const rule = { parts: {}, order: 'foot leg shin torso head arm'.split(' '), drawRules: { foot: { below: 'leg' }, arm: { above: 'head' } } };
+  const now = 'leg shin torso head arm foot';
+  const pe = PE.giveWay({ ...rule, order: now.split(' ') }, list('foot leg shin torso head arm'), list(now));
+  assert.strictEqual(pe.drawRules && pe.drawRules.foot, undefined);
+  assert.strictEqual(stack(now, { drawRules: pe.drawRules || {} }).seq, 'leg shin shin line torso head arm foot');
+  // Saved against a rule before: the next save clears the rule.
+  assert.strictEqual((PE.giveWay(rule, list(now), list(now)).drawRules || {}).foot, undefined);
+  // A rule on a part that wasn't moved stays; so does one after a save that restacks nothing.
+  assert.deepStrictEqual(PE.giveWay(rule, list('foot leg shin torso head arm'), list('foot leg shin torso head arm')).drawRules, rule.drawRules);
+  assert.deepStrictEqual(PE.giveWay({ parts: {}, drawRules: { arm: { above: 'head' } } }, list('leg foot shin torso head arm'), list('leg shin foot torso head arm')).drawRules, { arm: { above: 'head' } });
+  // A part moved under a new parent, then past another limb: drawn where it was put, and it moves with that parent.
+  const under = PE.giveWay({ parts: {}, parents: { arm: 'head' } }, list('leg foot shin torso head arm'), list('arm leg foot shin torso head'));
+  assert.deepStrictEqual(under.drawRules, { arm: { inside: true } });
+  s = stack('arm leg foot shin torso head', { parents: { arm: 'head' }, drawRules: under.drawRules });
+  assert.strictEqual(s.seq, 'arm leg foot shin shin line torso head');
   assert.deepStrictEqual(s.notes, []);
   console.log('stacking: ok');
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }

@@ -475,7 +475,9 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
         }
         // parts/layout.json stays what draw.py --parts wrote; the editor's
         // changes go to edits/parts.json, which rigkit build merges in (ops.js, shared with the CLI).
-        const out = OPS.saveLayout(path.dirname(d), layout);
+        const out = OPS.saveLayout(path.dirname(d), layout, { seen: true });
+        const stuck = OPS.unplaced(path.dirname(d));
+        if (stuck.length) res.setHeader('x-not-placed', encodeURIComponent(JSON.stringify(stuck)));
         return send(res, 200, out ? `saved to ${path.relative(root, out)}` : 'saved (no changes from draw.py)');
       }
       m = p.match(/^\/svg\/([^/]+)\/([a-zA-Z0-9_-]+)$/);

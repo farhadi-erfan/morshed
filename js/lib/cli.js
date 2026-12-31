@@ -90,8 +90,8 @@ const rel = (f) => path.relative(process.cwd(), f) || '.';
 
 // ---- parts ---------------------------------------------------------------------------
 // A part by its name (after renames) or by one of its files (head-2): {node, files, view}
-function findPart(cfg, ch, name) {
-  const L = OPS.layers(cfg, ch);
+function findPart(cfg, ch, name, how) {
+  const L = OPS.layers(cfg, ch, how);
   let hit = null;
   for (const [view, root] of Object.entries(L.views)) {
     const walk = (n, parent) => { if (!hit && (n.name === name || n.files.includes(name))) hit = { node: n, parent, view, byFile: n.name !== name }; n.children.forEach((c) => walk(c, n)); };
@@ -312,14 +312,14 @@ function partsCmd(argv) {
         delete pe0.drawRules[p.node.name];
         if (reparented) pe0.drawRules[p.node.name] = { inside: true };
         PE.write(charDir, pe0);
-        p = findPart(cfg, ch, pos[2]);
         layout = OPS.layoutOf(charDir).layout;
       }
+      p = findPart(cfg, ch, pos[2], { plain: true });
       let sibs = p.parent ? p.parent.children : [];
       // In front of or behind the part it hangs from: against that part's own art.
       const holder = target && p.parent && [p.parent.name, p.parent.orig].includes(target) && p.parent.files.length ? p.parent : null;
       if (target && !holder && !sibs.some((n) => n.name === target)) {
-        const t = findPart(cfg, ch, target);
+        const t = findPart(cfg, ch, target, { plain: true });
         if (t.view !== p.view) throw new Error(`${target} is in the ${t.view} view and ${p.node.name} in the ${p.view} view`);
         const holds = (a, b) => { const w = (n) => n.name === b.name || n.children.some(w); return w(a); };
         if (holds(p.node, t.node) || holds(t.node, p.node)) throw new Error(`one of ${p.node.name} and ${target} holds the other`);
@@ -336,7 +336,9 @@ function partsCmd(argv) {
         const idx = rest.map((e, i) => (against.includes(fileName(e)) ? i : -1)).filter((i) => i >= 0);
         at = opt.after || opt['in-front-of'] ? idx[idx.length - 1] + 1 : idx[0];
       } else if (opt.front || opt.back) {
-        const all = sibs.flatMap(subtree).filter((f) => !af.includes(f));
+        // (Not against one a rule draws elsewhere.)
+        const ruled = Object.entries(PE.read(charDir).drawRules || {}).filter(([, r]) => r && !r.inside).map(([n]) => n);
+        const all = sibs.filter((n) => !ruled.includes(n.name) && !ruled.includes(n.orig)).flatMap(subtree).filter((f) => !af.includes(f));
         const idx = rest.map((e, i) => (all.includes(fileName(e)) ? i : -1)).filter((i) => i >= 0);
         if (!idx.length) return say(`${p.node.name} has no siblings to restack against`);
         at = opt.front ? idx[idx.length - 1] + 1 : idx[0];
