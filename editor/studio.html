@@ -3959,17 +3959,24 @@ let OWN = 0;
 // it shows, in case something changed while it wasn't listening.
 function liveUpdates() {
   if (!window.EventSource) return;
-  let es = null, closer = null, missed = 0;
+  let es = null, closer = null, again = null, missed = 0, boot = null;
   const waiting = {}; // the message of a kind not shown yet
   let q = Promise.resolve(); // one message at a time: a reload and following the agent mustn't overlap
   const open = () => {
-    clearTimeout(closer); closer = null;
+    clearTimeout(closer); closer = null; clearTimeout(again); again = null;
     if (es) return;
     es = new EventSource(U('/studio/events') + (missed ? `?since=${missed}` : ''));
     es.onmessage = (ev) => {
       // Edits can come faster than the page draws them: changed files that are still
       // waiting join into one reload, and of the places to go only the last is gone to.
       let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.hello) {
+        // Connected. Another run of the server (it was restarted, maybe with a newer rigkit): the page starts again too.
+        if (boot && boot !== m.hello) { boot = m.hello; missed = 0; return startAgain(); }
+        boot = m.hello;
+        if (missed) { missed = 0; q = q.then(catchUp).catch(() => {}); }
+        return;
+      }
       const kind = m.agent || m.built ? '' : m.change ? (m.change.type === 'show' ? 'show' : '') : m.files ? 'files' : '';
       const w = kind && waiting[kind];
       if (w && kind === 'show') { w.change = m.change; return; }
@@ -3977,9 +3984,14 @@ function liveUpdates() {
       if (kind) waiting[kind] = m;
       q = q.then(() => { if (kind) waiting[kind] = null; return onLive(m); }).catch(() => {});
     };
-    if (missed) { missed = 0; q = q.then(catchUp).catch(() => {}); }
+    // Lost (the server restarted, the computer slept). The browser gives up for good when the
+    // answer isn't a stream, as while a project's studio starts: so keep trying here.
+    es.onerror = () => {
+      if (es) { es.close(); es = null; missed = missed || Date.now(); }
+      clearTimeout(again); again = setTimeout(() => { if (document.visibilityState === 'visible') open(); }, 1500);
+    };
   };
-  const close = () => { if (es) { es.close(); es = null; missed = Date.now(); } };
+  const close = () => { if (es) { es.close(); es = null; missed = missed || Date.now(); } clearTimeout(again); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') open();
     else if (!closer) closer = setTimeout(close, 15000); // a quick look at another tab keeps it
@@ -3987,9 +3999,17 @@ function liveUpdates() {
   addEventListener('pagehide', close);
   if (document.visibilityState === 'visible') open(); // else when it first comes on screen
 }
-// Back from the background: the status, and the open tab's character again (unless it has unsaved joints).
+// The page again, at the same character and tab, unless that would lose unsaved work or close a window.
+function startAgain() {
+  const go = () => { if (unsavedHere() || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return false; location.reload(); return true; };
+  if (go()) return;
+  toast('The studio was restarted. This page reloads once your changes are saved.');
+  const t = setInterval(() => { if (go()) clearInterval(t); }, 2000);
+}
+// Back from the background: the status, the pictures, and the open tab's character again (unless it has unsaved joints).
 async function catchUp() {
   refreshStatus();
+  if (cur) try { $('genFrame').contentWindow.postMessage({ rigkit: 'refresh', show: null }, location.origin); } catch (e) { /* not loaded */ }
   if (!cur) return;
   if (tab === 'rig' && !$('jSave').disabled) return;
   if (tab === 'rig' || tab === 'animate') { D = null; await show(tab); }
@@ -4269,7 +4289,7 @@ async function agentShow(c) {
   if (who !== cur) { $('char').value = who.dir; tab = c.tab; await pick(who); } else if (c.tab !== tab) await show(c.tab);
   else if (c.tab === 'animate' && D) animate();
   if (c.tab === 'generate' && c.making) return tell(`Making ${c.making > 1 ? `${c.making} pictures` : 'a picture'} of ${charLabel(who.name)}: ${c.making > 1 ? 'they show' : 'it shows'} here when ready.`);
-  if (c.tab === 'generate' && c.by !== 'mcp') await genShow(c.run);
+  if (c.tab === 'generate') { if (c.by !== 'mcp' || c.run) await genShow(c.run); else try { $('genFrame').contentWindow.postMessage({ rigkit: 'refresh', show: null }, location.origin); } catch (e) { /* not loaded */ } }
   // The view filter follows only when the state plays on that view.
   if (c.tab === 'animate' && c.view && c.state && D && D.views.includes(c.view) && viewOfState(c.state) === c.view) { A.vf = c.view; applyAll(); }
   if (c.tab === 'parts' && (c.view || c.part)) {

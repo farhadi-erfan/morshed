@@ -124,6 +124,7 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 // writes come through too and the page ignores those), and {agent} when the
 // agent's activity or pause changes. Polled once a second while someone listens.
 let STUDIO_WROTE = 0; // when a studio page last saved something
+const BOOT = `${process.pid}-${Date.now()}`;
 function liveEvents(root, config, onChange, agentRoot = root) {
   const clients = new Set();
   let timer = null, last = null;
@@ -233,6 +234,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
   return (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write(': rigkit live updates\n\n');
+    res.write(`data: ${JSON.stringify({ hello: BOOT })}\n\n`); // which run of the studio's server this is
     res.write(`data: ${JSON.stringify({ agent: agentNow().a })}\n\n`);
     clients.add(res);
     // Back on screen: the last place edited while it wasn't listening.
