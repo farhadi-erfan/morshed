@@ -136,7 +136,7 @@ const saved = { ...process.env };
       assert.ok(/id="projBtn"/.test(studio), 'the studio has the ⓘ button');
     } finally { ed.kill(); }
     // A config that builds entries from a pattern (names mapped to
-    // characters/<n>/<n>.game.rig.json, as DBKH's does): one character without
+    // characters/<n>/<n>.game.rig.json, as some games do): one character without
     // that file is reported, not a crash of the whole check (the settings
     // dialog didn't open), and placeRig puts the rig where the config expects it.
     {
@@ -159,7 +159,7 @@ const saved = { ...process.env };
       const after = P.check(cfgB);
       assert.ok(!after[0].error && !after[0].state, JSON.stringify(after));
     }
-    // Removing from a list of names mapped to entries (DBKH: [...].map(actor),
+    // Removing from a list of names mapped to entries ([...].map(actor),
     // #84): only that name goes, the other names and chained groups stay, its
     // folder goes to the trash. A list built by code can't be edited: nothing
     // changes and the error says why.

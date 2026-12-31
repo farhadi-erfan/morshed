@@ -3,7 +3,7 @@
 // shared by the studio, the CLI and MCP:
 //
 //   { "rigkit-project": 1,
-//     "name": "DBKH",
+//     "name": "My game",
 //     "perspective": "side" | "topdown" | "mixed",
 //     "ai": { "mode": "harness" | "keys" | "none",       how the assistant is answered
 //             "harness": "claude" | "codex" | "other" | null,
@@ -166,7 +166,7 @@ function setupOfProject(cfgFile) {
   } catch (e) { return null; }
 }
 
-// The project's own step that makes rigs from drawings (DBKH-style projects:
+// The project's own step that makes rigs from drawings (projects like that:
 // the config's rig is made from <name>.rig.json by a script). Runs in the
 // project folder with RIGKIT_CHARACTER set. -> {ran, ok, log}
 function runMake(cfgFile, name) {

@@ -1,7 +1,12 @@
 {
   "name": "rigkit",
-  "version": "0.31.0",
+  "version": "0.31.1",
   "description": "Vector characters drawn in code, rigged and animated as SVG from one pose table (Rive: an optional fallback export)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/farhadi-erfan/rigkit.git"
+  },
+  "homepage": "https://github.com/farhadi-erfan/rigkit#readme",
   "license": "MIT",
   "bin": {
     "rigkit": "bin/rigkit.js"
@@ -34,6 +39,8 @@
     "desktop/lib.js",
     "desktop/preload.js",
     "desktop/package.json",
+    "desktop/package-lock.json",
+    "desktop/build",
     "README.md",
     "LICENSE"
   ],

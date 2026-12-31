@@ -246,7 +246,7 @@ function setPathD(charDir, file, i, d) {
 }
 // A part's paths, by number, as the shape editor lists them: [{i, paint, box, d}]
 function pathList(svg) {
-  const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  const { attrs } = require('./small');
   return PE.pathTags(svg).map((t, i) => {
     const a = attrs(t), b = PE.boxOfPaths([t]) || [0, 0, 0, 0];
     const paint = [a.fill && a.fill !== 'none' ? `fill ${a.fill}` : '', a.stroke && a.stroke !== 'none' ? `outline ${a.stroke} ${a['stroke-width'] || 1}px` : ''].filter(Boolean).join(', ') || 'no paint';

@@ -99,7 +99,7 @@ function drawing(charDir, pe = read(charDir)) {
 }
 
 const fileName = (entryName) => entryName.split('|').pop();
-const scl = (s) => (Array.isArray(s) ? s : [s == null ? 1 : s, s == null ? 1 : s]);
+const { scl } = require('./small');
 
 function read(charDir) {
   const f = fileOf(charDir);
