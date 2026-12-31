@@ -213,7 +213,7 @@ and the agent server work there.
 
 ## Moving existing projects
 
-Tom Stretch, Sticky Disasters, edare-bargh and BoredGames, plus any project
+Any project
 that uses rigkit today:
 
 1. `rigkit migrate` reads the project's folders and its `.rigkit/state.db`,

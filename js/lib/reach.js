@@ -66,7 +66,7 @@ function geometry(root) {
   walk(root, null);
   return parts;
 }
-const boxOf = (pts) => pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+const { boxOf } = require('./small');
 const centreOf = (pts) => { const b = boxOf(pts); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; };
 
 // An arm: shoulder S, elbow E (the forearm's pivot), hand tip H (the forearm's
@@ -105,7 +105,7 @@ function solve(S, T, a, b, was) {
 }
 
 // 2D transforms [a, b, c, d, e, f]: x' = a x + c y + e, y' = b x + d y + f.
-const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+const { mul } = require('./small');
 const app = (m, p) => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
 const inv = (m) => { const det = m[0] * m[3] - m[1] * m[2] || 1e-9; return [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det]; };
 const ID = [1, 0, 0, 1, 0, 0];

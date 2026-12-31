@@ -9,7 +9,7 @@ const path = require('path');
 const PE = require('./partedits');
 
 const fileName = (n) => n.split('|').pop();
-const scl = (s) => (Array.isArray(s) ? s : [s == null ? 1 : s, s == null ? 1 : s]);
+const { scl } = require('./small');
 
 function svgText(charDir, file) {
   const e = PE.svgOf(charDir, file);
@@ -17,7 +17,7 @@ function svgText(charDir, file) {
   return fs.existsSync(e) ? fs.readFileSync(e, 'utf8') : fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
 }
 const boxOf = (svg) => ((svg || '').match(/viewBox="([^"]+)"/) || [, '0 0 0 0'])[1].split(/[\s,]+/).map(Number);
-const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+const { attrs } = require('./small');
 
 // The view's entries in the editor's layout, with what the assistant needs.
 // rig: the character's rig (with edits), for parents. -> {ctx (for the prompt), state (for building the proposal)}
