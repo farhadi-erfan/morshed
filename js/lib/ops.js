@@ -34,12 +34,23 @@ function layoutOf(charDir) {
   return PE.merge(fresh, PE.read(charDir));
 }
 // The parts editor's Save layout: entries [name, left, top, scale, rotate, group, view?].
-function saveLayout(charDir, layout) {
+// With `seen`, a person saved what they see: a part they restacked is drawn
+// where they put it, whatever draw rule it had (partedits.js giveWay).
+function saveLayout(charDir, layout, { seen = false } = {}) {
   if (!Array.isArray(layout)) throw new Error('expected a JSON list');
-  const d = partsDirOf(charDir);
+  const d = partsDirOf(charDir), was = seen ? layoutOf(charDir).layout : null;
   const fresh = JSON.parse(fs.readFileSync(path.join(d, 'layout.json'), 'utf8'));
   const pe = PE.record(fresh, layout, PE.read(charDir), (f) => sizeOf(d, f));
-  return PE.write(charDir, pe);
+  return PE.write(charDir, seen ? PE.giveWay(pe, was, layout, require('./names').inverse(require('./names').read(charDir))) : pe);
+}
+// The parts the saved order can't be drawn with (moving art can't go between
+// another part's layers), by name.
+function unplaced(charDir) {
+  const f = fs.readdirSync(charDir).find((x) => /\.rig\.json$/.test(x) && !/\.game\.rig\.json$/.test(x));
+  if (!f) return [];
+  const said = [];
+  try { PE.apply(JSON.parse(fs.readFileSync(path.join(charDir, f), 'utf8')), charDir, (m) => { const k = /: (.+): put between layers/.exec(m); if (k) said.push(...k[1].split(', ')); }); } catch (e) { return []; }
+  return [...new Set(said)];
 }
 
 // ---- a part's shapes -------------------------------------------------------------
@@ -305,12 +316,14 @@ function transformPaths(svg, indices, op) {
 
 // ---- the Layers tree -----------------------------------------------------------------
 // {character, views: {view: node}, renamed}; node = {name, orig, files, studio, expr?, children}
-function layers(cfg, ch) {
+// `plain`: what hangs from what, before any restacking lifts parts elsewhere.
+function layers(cfg, ch, { plain = false } = {}) {
   const { setupFor } = require('./config');
   const N = require('./names');
   const d = path.dirname(ch.rig);
   const raw = JSON.parse(fs.readFileSync(ch.rig, 'utf8'));
   const pe = PE.read(d);
+  if (plain) { delete pe.order; pe.drawRules = Object.fromEntries(Object.keys(pe.parents || {}).map((n) => [n, { inside: true }])); }
   // The parts as the Parts tab edits them: shape variants (per-state looks) aren't layers of their own.
   const withParts = PE.apply(raw, d, () => {}, { ...pe, parts: Object.fromEntries(Object.entries(pe.parts).filter(([, e]) => !e.variant && !e.keyOf)) });
   const map = N.read(d);
@@ -629,4 +642,4 @@ function previewsOf(ch) {
   return fs.readdirSync(dir).filter((f) => /^preview-.*\.png$/.test(f)).sort().map((f) => ({ name: f, file: path.join(dir, f), at: fs.statSync(path.join(dir, f)).mtimeMs }));
 }
 
-module.exports = { newExpression, mapD, askScenario, importBrief, makeKey, dropKey, keyList, makeVariant, pickVariant, dropVariant, variantList, sizeOf, layoutOf, saveLayout, svgText, saveSvg, revertShapes, keepShapes, setPathD, pathList, splitPart, mapD, transformPaths, layers, askAnim, mergeAnim, applyAnim, askParts, askBehavior, coordinate, coordinatorSchema, saveBehavior, previewsOf };
+module.exports = { newExpression, mapD, askScenario, importBrief, makeKey, dropKey, keyList, makeVariant, pickVariant, dropVariant, variantList, sizeOf, layoutOf, saveLayout, unplaced, svgText, saveSvg, revertShapes, keepShapes, setPathD, pathList, splitPart, mapD, transformPaths, layers, askAnim, mergeAnim, applyAnim, askParts, askBehavior, coordinate, coordinatorSchema, saveBehavior, previewsOf };

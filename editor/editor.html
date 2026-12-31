@@ -531,8 +531,9 @@ function unseenLook() {
   for (const e of layout) { const n = nodeOf(file(e)); if (n && n.expr && !worn(n.expr) && before.has(file(e)) && before.get(file(e)) !== JSON.stringify(e)) return { group: n.expr.group, option: n.expr.option }; }
   return null;
 }
+let STUCK = []; // parts the last Save couldn't stack where they were put
 function savedSay(text) {
-  status(text);
+  status(text + (STUCK.length ? ` ${STUCK.map(lab).join(', ')} can\u2019t be drawn between another part\u2019s layers, so ${STUCK.length > 1 ? 'they stay' : 'it stays'} as near as possible. Split that part to put ${STUCK.length > 1 ? 'them' : 'it'} between.` : ''));
   if (!UNSEEN) return;
   const { group, option } = UNSEEN, what = groupWord(group).toLowerCase(), b = document.createElement('button');
   $('status').append(` It has another ${what} now, so only animations that pick \u201c${lookWord(group, option)}\u201d show this. `);
@@ -552,6 +553,7 @@ async function saveNow() {
   const out = layout.map((e) => [e[0], +e[1].toFixed(1), +e[2].toFixed(1), e[3], e[4], e[5], ...(e[6] ? [e[6]] : [])]);
   const r = await fetch(U(`/save/${encodeURIComponent(ch)}`), { method: 'POST', body: JSON.stringify(out) });
   if (!r.ok) return status('Save failed: ' + (await r.text() || r.status));
+  STUCK = JSON.parse(decodeURIComponent(r.headers.get('x-not-placed') || '[]'));
   dirty = false; WAS = JSON.stringify(layout);
   // In the studio, saving applies it: the studio builds the character right away.
   if (parent !== window) { SAVING = 'Updating every tab…'; setTimeout(() => { if (SAVING === 'Updating every tab…') SAVING = ''; }, 60000); status('Saved. Updating every tab…'); parent.postMessage({ rigkit: 'parts-saved', character: ch }, '*'); }
@@ -609,6 +611,8 @@ function renderLayers() {
   $('layersHint').textContent = '';
   const root = LY.tree.views[curView()];
   const walk = (n, depth) => {
+    // A part drawn past its own group sits in stand-ins that move as the group does: only the part shows.
+    if (n.follows) return [...n.children].reverse().forEach((c) => walk(c, depth));
     box.append(layerRow(n, depth, selFile));
     if (!LY.collapsed.has(n.name)) [...n.children].reverse().forEach((c) => walk(c, depth + 1)); // later children draw in front
   };
@@ -731,8 +735,8 @@ async function newLook(x) {
 function parentOf(target) {
   if (!LY.tree) return null;
   let found = null;
-  const walk = (p) => { for (const c of p.children) { if (c === target) found = p; else walk(c); } };
-  walk(LY.tree.views[curView()]);
+  const walk = (p, as) => { for (const c of p.children) { if (c === target) found = as; else walk(c, c.follows ? as : c); } }; // as listed: stand-ins aren't
+  walk(LY.tree.views[curView()], LY.tree.views[curView()]);
   return found;
 }
 // Move a's entries in front of (above) or behind b's, in the layout order.

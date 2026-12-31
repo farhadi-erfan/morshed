@@ -31,11 +31,25 @@ const KIT = path.resolve(__dirname, '..');
     assert.deepStrictEqual((await until(1)).built, ['pip']);
     const second = art();
     assert.notStrictEqual(second, first, 'the built art has the moved part');
+    // A layout saved in the Parts tab wins over a rule a command left on that part.
+    const cmd = spawnSync(process.execPath, [path.join(KIT, 'bin/rigkit.js'), 'parts', 'pip', 'order', 'armL', '--after', 'legR'], { cwd: tmp, encoding: 'utf8' });
+    assert.ok(/draw rule/.test(cmd.stdout), cmd.stdout + cmd.stderr);
+    await until(2);
+    const PE = require('../js/lib/partedits'), OPS = require('../js/lib/ops'), cd = path.join(tmp, 'characters/pip');
+    const list = OPS.layoutOf(cd).layout, i = list.findIndex((e) => /(^|\|)armL$/.test(e[0])), [arm] = list.splice(i, 1);
+    list.splice(list.findIndex((e) => /(^|\|)legL$/.test(e[0])), 0, arm);
+    const ruled = art();
+    const saved = await fetch(`${url}/save/${encodeURIComponent('characters/pip')}`, { method: 'POST', body: JSON.stringify(list) });
+    assert.ok(saved.ok && !saved.headers.get('x-not-placed'), 'saved, and drawn where it was put');
+    assert.strictEqual((PE.read(cd).drawRules || {}).armL, undefined, 'the old rule gave way');
+    await until(3);
+    const third = art();
+    assert.notStrictEqual(third, ruled, 'the animations have the new order');
     // One that doesn't build: said, and the last good art stays.
     fs.writeFileSync(path.join(ed, 'parts.json'), '{ not json');
-    const bad = await until(2);
+    const bad = await until(4);
     assert.ok(bad.failed && bad.failed[0].name === 'pip' && bad.failed[0].error, JSON.stringify(bad));
-    assert.strictEqual(art(), second);
+    assert.strictEqual(art(), third);
     console.log('rolldown: ok');
   } finally { stop.abort(); server.close(); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   process.exit(0);

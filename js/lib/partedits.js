@@ -461,13 +461,43 @@ function apply(rig, charDir, warn = () => {}, pe = read(charDir)) {
   return out;
 }
 
+// A person restacked parts: one with a draw rule (or a new parent, which keeps
+// its old slot by a rule) that isn't where it was among the other parts drops
+// the rule, so the order they saved decides.
+function giveWay(pe, was, now, unnamed = {}) {
+  const viewOf = (e) => e[6] || (e[0].includes('|') && e[5] === 'view' ? e[0].split('|')[0] : '');
+  const behind = (list, mine) => { // what's drawn behind the part, in its view
+    const at = list.map((e, i) => (mine(e) ? i : -1)).filter((i) => i >= 0);
+    if (!at.length) return null;
+    const v = viewOf(list[at[0]]);
+    return JSON.stringify(at.map((i) => list.slice(0, i).filter((e) => !mine(e) && viewOf(e) === v).map((e) => e[0]).sort()));
+  };
+  const rules = { ...(pe.drawRules || {}) };
+  for (const name of new Set([...Object.keys(rules), ...Object.keys(pe.parents || {})])) {
+    const names = [name, unnamed[name]].filter(Boolean);
+    const mine = (e) => names.some((n) => fileName(e[0]) === n || (fileName(e[0]).startsWith(n) && /^[-_]?\d+$/.test(fileName(e[0]).slice(n.length)) && !(pe.parents || {})[fileName(e[0])]));
+    const a = behind(was, mine), b = behind(now, mine);
+    // Or its rule already says otherwise than the order they see.
+    const r = rules[name] || {}, near = r.above || r.below, by = near && [near, unnamed[near]];
+    const at = (f) => now.map((e, i) => (f(e) ? i : -1)).filter((i) => i >= 0);
+    const me = at(mine), it = by ? at((e) => by.includes(fileName(e[0]))) : [];
+    const against = me.length && it.length && (r.above ? Math.min(...me) < Math.min(...it) : Math.max(...me) > Math.max(...it));
+    if (a === null || b === null || (a === b && !against)) continue;
+    if ((pe.parents || {})[name]) rules[name] = { inside: true }; else delete rules[name];
+  }
+  const out = { ...pe };
+  if (Object.keys(rules).length) out.drawRules = rules; else delete out.drawRules;
+  return out;
+}
+
 // The order's moves across groups (Bring forward past another limb): what
 // restacking inside each group can't do. The fewest parts that are out of place
 // are lifted next to the part they were put by, moving as before (drawRules).
 // A view it can't be made exact in keeps its own stacking, and says so.
 function stackLike(rig, pe, artOf, unnamed, warn) {
   const rank = new Map(pe.order.map((n, i) => [fileName(n), i]));
-  const placed = new Set([...Object.keys(pe.drawRules || {}), ...Object.keys(pe.parents || {})].flatMap((n) => [n, unnamed[n]].filter(Boolean)));
+  const inside = (n) => ((pe.drawRules || {})[n] || {}).inside;
+  const placed = new Set([...Object.keys(pe.drawRules || {}), ...Object.keys(pe.parents || {})].filter((n) => !inside(n)).flatMap((n) => [n, unnamed[n]].filter(Boolean)));
   const drawn = (root) => { // the ranked art, back to front: [{file, node}]
     const seq = [];
     const walk = (n, from) => {
@@ -495,18 +525,27 @@ function stackLike(rig, pe, artOf, unnamed, warn) {
     const out = seq.filter((x, i) => !stay.has(i));
     const want = seq.slice().sort((a, b) => rank.get(a.file) - rank.get(b.file));
     const holds = (a, b) => a === b || a.children.some((c) => c.kind === 'part' && holds(c, b));
-    const attempt = JSON.parse(JSON.stringify(root)), copyOf = new Map();
-    const pair = (a, b) => { copyOf.set(a, b); if (a.kind === 'part') a.children.forEach((c, i) => pair(c, b.children[i])); };
-    pair(root, attempt);
-    for (const [a, b] of copyOf) if (artOf.has(a)) artOf.set(b, artOf.get(a));
-    for (const x of out.sort((a, b) => rank.get(a.file) - rank.get(b.file))) {
-      const i = want.indexOf(x);
-      const under = want.slice(0, i).reverse().find((y) => !holds(x.node, y.node) && !holds(y.node, x.node));
-      const over = want.slice(i + 1).find((y) => !holds(x.node, y.node) && !holds(y.node, x.node));
-      const rule = under ? { above: under.node.name } : over ? { below: over.node.name } : null;
-      if (rule) drawRules({ views: { [view]: attempt } }, { [x.node.name]: rule }, {}, () => {});
-    }
-    if (sorted(drawn(attempt))) rig.views[view] = attempt;
+    out.sort((a, b) => rank.get(a.file) - rank.get(b.file));
+    // Next to a part of another limb; else past a part it hangs from (a hand's
+    // string over its whole arm), still moving with it.
+    // Else the parts hanging from a lifted one go back to their own places too.
+    const hung = seq.filter((x) => !out.includes(x) && out.some((y) => holds(y.node, x.node)));
+    const lift = (past, list = out) => {
+      const attempt = JSON.parse(JSON.stringify(root)), copyOf = new Map();
+      const pair = (a, b) => { copyOf.set(a, b); if (a.kind === 'part') a.children.forEach((c, i) => pair(c, b.children[i])); };
+      pair(root, attempt);
+      for (const [a, b] of copyOf) if (artOf.has(a)) artOf.set(b, artOf.get(a));
+      for (const x of list) {
+        const i = want.indexOf(x);
+        const under = want.slice(0, i).reverse().find((y) => !holds(x.node, y.node) && (past || !holds(y.node, x.node)));
+        const over = want.slice(i + 1).find((y) => !holds(x.node, y.node) && (past || !holds(y.node, x.node)));
+        const rule = under ? { above: under.node.name } : over ? { below: over.node.name } : null;
+        if (rule) drawRules({ views: { [view]: attempt } }, { [x.node.name]: rule }, {}, () => {}, past);
+      }
+      return sorted(drawn(attempt)) ? attempt : null;
+    };
+    const done = lift(false) || lift(true) || (hung.length && (lift(false, [...hung, ...out]) || lift(true, [...hung, ...out]) || lift(true, [...hung, ...out].sort((a, b) => rank.get(a.file) - rank.get(b.file)))));
+    if (done) rig.views[view] = done;
     else {
       const names = [...new Set(out.map((x) => x.node.name))];
       warn(`edits/parts.json: ${names.join(', ')}: put between layers of another part, which moving art can't follow; drawn in ${names.length > 1 ? 'their' : 'its'} own place${Object.keys(rig.views).length > 1 ? ` (${view})` : ''}. rigkit parts <char> order <part> --after <p> puts it over that whole part`);
@@ -582,7 +621,7 @@ function renameIn(pe, from, to) {
 
 // Draw rules (see the top): each part out of its group, into follow groups,
 // next to its target in the nearest group the two share.
-function drawRules(rig, rules, unnamed, warn) {
+function drawRules(rig, rules, unnamed, warn, past = false) {
   const placed = new Map(); // target's slot -> wrappers put after it so far (they keep their file order)
   for (const [name, spec] of Object.entries(rules)) {
     const targetName = spec.above || spec.below;
@@ -600,7 +639,7 @@ function drawRules(rig, rules, unnamed, warn) {
     let i = 0;
     while (i < P.chain.length && i < T.chain.length && P.chain[i] === T.chain[i]) i++;
     if (i === 0) { warn(`edits/parts.json: draw rule for "${name}": "${targetName}" is in another view; skipped`); continue; }
-    if (P.chain.includes(T.n) || T.chain.includes(P.n)) { warn(`edits/parts.json: draw rule for "${name}": one of "${name}" and "${targetName}" holds the other; skipped`); continue; }
+    if ((P.chain.includes(T.n) && !past) || T.chain.includes(P.n)) { warn(`edits/parts.json: draw rule for "${name}": one of "${name}" and "${targetName}" holds the other; skipped`); continue; }
     const C = P.chain[i - 1];
     const slot = T.chain.length > i ? T.chain[i] : T.n; // what holds the target, in C
     const leaders = P.chain.slice(i); // the groups the part leaves, outermost first
@@ -652,4 +691,4 @@ function splitSvg(svg, indices) {
   return { piece, rest };
 }
 
-module.exports = { PATH_RE, drawing, drawnHash, hashOf, drawRules, reparent, renameIn, pathTags, boxOfPaths, pivotOfPaths, splitSvg, read, write, record, merge, apply, runsOf, svgOf, fileOf, placeOf, moveOf, variantsOf, variantSwitches, variantName };
+module.exports = { giveWay, PATH_RE, drawing, drawnHash, hashOf, drawRules, reparent, renameIn, pathTags, boxOfPaths, pivotOfPaths, splitSvg, read, write, record, merge, apply, runsOf, svgOf, fileOf, placeOf, moveOf, variantsOf, variantSwitches, variantName };
