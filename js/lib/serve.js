@@ -172,8 +172,9 @@ function liveEvents(root, config, onChange, agentRoot = root) {
   };
   const buildDue = () => {
     if (!due.size) return;
-    // One at a time, not while its drawing is being redone, and not between an agent's steps.
-    if (building || L.status(agentRoot).working || [...due].some((n) => drawing.has(n)) || [...JOBS.values()].some((j) => !j.done)) return buildSoon();
+    // One at a time, not while its drawing is being redone, and not in the middle of an agent's quick steps.
+    const step = L.status(agentRoot).last;
+    if (building || (step && Date.now() - step.at < 3000) || [...due].some((n) => drawing.has(n)) || [...JOBS.values()].some((j) => !j.done)) return buildSoon();
     let names = [...due]; due.clear();
     const cfgNow = () => require('./config').load(config);
     let built = [];
@@ -425,7 +426,11 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     if (p === '/studio/events') return events(req, res);
     // The connected agent and its tasks (the studio shows them).
     // Pause and resume the agent's edits (agentlive.js); the studio locks editing while it works.
-    if (p === '/studio/agent/pause' && req.method === 'POST') return send(res, 200, JSON.stringify(require('./agentlive').setPaused(projectRoot, true, config)), 'application/json');
+    if (p === '/studio/agent/pause' && req.method === 'POST') return send(res, 200, JSON.stringify(require('./agentlive').setPaused(projectRoot, true, config, { soft: /[?&]soft=1/.test(req.url) })), 'application/json');
+    if (p === '/studio/agent/cancel' && req.method === 'POST') {
+      for (const t of AG.list(projectRoot)) if (['open', 'claimed'].includes(t.state)) try { AG.stop(projectRoot, t.id); } catch (e) { /* done meanwhile */ }
+      return send(res, 200, JSON.stringify(require('./agentlive').setPaused(projectRoot, true, config, { cancelled: true })), 'application/json');
+    }
     if (p === '/studio/agent/resume' && req.method === 'POST') return send(res, 200, JSON.stringify(require('./agentlive').setPaused(projectRoot, false, config)), 'application/json');
     // The coordinator's import step: a style reference from a link.
     if (p === '/studio/import-ref' && req.method === 'POST') {
@@ -774,7 +779,7 @@ async function studio(req, res, p, configFile, root) {
       if (src.startsWith('upload:')) { const t = src.slice(7); if (!/^[\w.-]+$/.test(t) || !fs.existsSync(path.join(motionDir, t))) throw new Error('that upload has gone: choose the file again'); args[1] = path.join(motionDir, t); }
       else if (args[0] === 'import' || !/^[\w-]+$/.test(src)) throw new Error(args[0] === 'import' ? 'an uploaded animation file' : 'a library clip, a CMU id or an uploaded file');
     }
-    const ok = (a.tool === 'anim' && ['copy', 'from-mocap', 'new-state', 'limbs', 'import'].includes(args[0])) || (a.tool === 'parts' && ['slot', 'slots', 'hands'].includes(args[0])) || (a.tool === 'rig' && args[0] === 'view' && ['add', 'rm'].includes(args[1]));
+    const ok = (a.tool === 'anim' && ['copy', 'from-mocap', 'new-state', 'limbs', 'import'].includes(args[0])) || (a.tool === 'parts' && (['slot', 'slots', 'hands'].includes(args[0]) || (args[0] === 'expressions' && ['new', 'set-default'].includes(args[1])))) || (a.tool === 'rig' && args[0] === 'view' && ['add', 'rm'].includes(args[1]));
     if (!ok || !cfg.characters.some((c) => c.name === a.character)) throw new Error('anim copy / from-mocap / new-state / limbs / import, parts slot / slots / hands, or rig view add / rm, for a character in the project');
     if (a.tool === 'anim' && args[0] === 'from-mocap' && args.includes('--apply')) { try { require('./versions').save(path.dirname(configFile), cfg.characters.find((c) => c.name === a.character), { note: `before importing motion into ${args[args.indexOf('--state') + 1] || 'a state'}`, by: 'studio', auto: true }); } catch (e) { /* nothing to save yet */ } }
     if (a.tool === 'parts' && args[0] === 'hands') { try { require('./versions').save(path.dirname(configFile), cfg.characters.find((c) => c.name === a.character), { note: args[1] === 'remove' ? 'before taking the hands out' : 'before two-sided hands', by: 'studio', auto: true }); } catch (e) { /* nothing to keep */ } }
@@ -1249,4 +1254,6 @@ async function studio(req, res, p, configFile, root) {
   });
 }
 
-module.exports = { serve, projectEnv, normBase, accessCheck, findParts, findSources };
+// Who a save by the studio's server is by: a page's own, or an agent's that it only took in.
+const wroteBy = (root) => { try { const l = require('./agentlive').status(root).last; return Date.now() - STUDIO_WROTE > 5000 && l && Date.now() - l.at < 10000 ? 'agent' : 'studio'; } catch (e) { return 'studio'; } };
+module.exports = { wroteBy, serve, projectEnv, normBase, accessCheck, findParts, findSources };

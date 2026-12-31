@@ -79,7 +79,7 @@ Helpers live in `rigkit.vec`; all take absolute SVG path data in stage pixels:
 3. **Joints at the cap centres.** Pivots go in `JOINTS` / `SIDE_JOINTS`, in stage coordinates, at the centre of each round cap.
 4. **Side view far limbs** are the near ones shifted a little (`FAR_DX`) and a shade darker.
 5. **Mirror, don't redraw.** `mx(x)` mirrors about the centre line, so left and right stay identical.
-6. **Expressions are alternatives** that share a joint (the mouths). The preset shows one per state through the `mouth` switch.
+6. **Expressions are alternatives** that share a joint (the mouths). The preset shows one per state through the `mouth` switch. `rigkit parts <char> expressions new <group> <name> [--from <option>] [--default]` starts another as a copy in every view: redraw each copy with `path`. `expressions set-default <group> <option>` picks the one it has.
 
 The script ends by building the character:
 

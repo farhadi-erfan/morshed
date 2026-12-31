@@ -79,7 +79,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
   * { animation-play-state: running; }
 </style></head><body><div id="stage"></div></body></html>`;
 
-async function openChromium({ root, size = 240, virtual = true, browser: browserPref }) {
+async function openChromium({ root, size = 240, clear = false, virtual = true, browser: browserPref }) {
   const pw = find('playwright-core', root);
   if (!pw) throw new Error(`rigkit render needs playwright-core: ${SETUP_HINT}`);
   const { chromium } = require(pw);
@@ -94,7 +94,7 @@ async function openChromium({ root, size = 240, virtual = true, browser: browser
   });
   if (virtual) await ctx.addInitScript(CLOCK);
   const add = (p, file, type) => files.set(p, { body: fs.readFileSync(file), type });
-  files.set('/index.html', { body: Buffer.from(PAGE), type: 'text/html' });
+  files.set('/index.html', { body: Buffer.from(clear ? PAGE.replace(/background: #fff/g, 'background: transparent') : PAGE), type: 'text/html' });
   add('/rigkit.js', path.join(KIT, 'js', 'runtime', 'rigkit.js'), 'text/javascript');
   const rivejs = find('@rive-app/canvas/rive.js', root);
   if (rivejs) { add('/rive.js', rivejs, 'text/javascript'); add('/rive.wasm', path.join(path.dirname(rivejs), 'rive.wasm'), 'application/wasm'); add('/rive_fallback.wasm', path.join(path.dirname(rivejs), 'rive_fallback.wasm'), 'application/wasm'); }
@@ -173,7 +173,7 @@ async function openChromium({ root, size = 240, virtual = true, browser: browser
       }, { name, state, f, kind, inputs, size: this.size, origin: ORIGIN, css });
       if (ok !== true) throw new Error(ok);
       const el = await page.$('#stage');
-      return el.screenshot({ animations: 'allow', caret: 'hide', scale: 'css' });
+      return el.screenshot({ animations: 'allow', caret: 'hide', scale: 'css', omitBackground: clear });
     },
     // Compare two PNGs: {mismatch (fraction of the drawn pixels), pixels, diff (PNG)}.
     async compare(a, b, { tolerance = 32 } = {}) {
@@ -255,7 +255,7 @@ async function launch(chromium, pref) {
 // poses each frame itself (svg.js poseFrame: the same keys and easings, inputs
 // at rest), so there is no CSS animation and no Rive; reports say so. Pixel
 // work happens in Node (png.js).
-async function openResvg({ root, size = 240 }) {
+async function openResvg({ root, size = 240, clear = false }) {
   const mod = find('@resvg/resvg-js', root);
   if (!mod) throw new Error(`the resvg fallback needs @resvg/resvg-js: ${SETUP_HINT}`);
   const { Resvg } = require(mod);
@@ -264,7 +264,7 @@ async function openResvg({ root, size = 240 }) {
   const S = require('./svg');
   const chars = new Map();
   const raster = (svg, width) => {
-    const r = new Resvg(svg, { fitTo: { mode: 'width', value: width }, background: '#ffffff', font: { loadSystemFonts: true } }).render();
+    const r = new Resvg(svg, { fitTo: { mode: 'width', value: width }, ...(clear ? {} : { background: '#ffffff' }), font: { loadSystemFonts: true } }).render();
     return r.asPng();
   };
   const toRGBA = (png) => PNG.decode(png);

@@ -187,7 +187,7 @@ function applyExpressions(setup, ex) {
   for (const [group, g] of Object.entries(ex)) {
     const was = switches[group];
     switches[group] = was
-      ? { ...was, options: { ...was.options, ...g.options }, ...(g.turn ? { turn: g.turn } : {}) }
+      ? { ...was, options: { ...was.options, ...g.options }, ...(g.default && { ...was.options, ...g.options }[g.default] ? { default: g.default } : {}), ...(g.turn ? { turn: g.turn } : {}) }
       : { default: g.default || Object.keys(g.options)[0], options: { ...g.options }, ...(g.turn ? { turn: g.turn } : {}) };
   }
   return { ...setup, switches };

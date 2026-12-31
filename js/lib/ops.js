@@ -345,6 +345,58 @@ function layers(cfg, ch) {
   return { character: ch.name, views, clones, kinds, renamed: map };
 }
 
+// A new option of an expression group (another mouth), started from one it has:
+// that option's part in every view, copied as drawn now, ready to be redrawn.
+// name: what people call it; its key comes from it. -> {group, option, from, parts}
+function newExpression(ch, setup, group, name, { from, dflt } = {}) {
+  const E = require('./edits'), charDir = path.dirname(ch.rig);
+  const sw = (setup.switches || {})[group];
+  if (!sw) throw new Error(`no expression group "${group}" (${Object.keys(setup.switches || {}).join(', ') || 'none yet'})`);
+  const label = String(name || '').trim();
+  const words = label.replace(/[^A-Za-z0-9 _-]/g, '').split(/[ _-]+/).filter(Boolean);
+  const option = words.map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w[0].toLowerCase() + w.slice(1))).join('');
+  if (!/^[a-z]/.test(option)) throw new Error('give the new expression a name that starts with a letter');
+  if (sw.options[option]) throw new Error(`there is already one called ${label}`);
+  const src = from || sw.default || Object.keys(sw.options)[0];
+  if (!sw.options[src]) throw new Error(`no expression ${group}: ${src}`);
+  const { readRig } = require('./config'), rig = readRig(ch), where = {};
+  for (const [view, root] of Object.entries(rig.views)) { const walk = (n, parent) => { if (n.kind !== 'part') return; where[n.name] = { n, parent, view }; n.children.forEach((c) => walk(c, n)); }; walk(root, null); }
+  const pe = PE.read(charDir), names = require('./names').inverse(require('./names').read(charDir));
+  const drawn = JSON.parse(fs.readFileSync(path.join(partsDirOf(charDir), 'layout.json'), 'utf8'));
+  const cap = option[0].toUpperCase() + option.slice(1), made = [];
+  for (const p of sw.options[src]) {
+    const w = where[p], file = names[p] || p, svg = svgText(charDir, file) || svgText(charDir, p);
+    if (!w || !w.parent || !svg) continue;
+    if (w.n.children.some((c) => c.kind === 'part')) throw new Error(`${p} has other parts inside it, so it can't be copied into a new expression`);
+    const was = pe.parts[file] || pe.parts[p] || {}, meta = (rig.views_meta || {})[w.view];
+    if (!meta) throw new Error('draw the character again first (From drawing): its drawing is from an older rigkit');
+    const box = (svg.match(/viewBox="([^"]+)"/) || [])[1].trim().split(/[\s,]+/).map(Number), at = drawn.find((e) => e[0].split('|').pop() === file);
+    const stem = p.toLowerCase().endsWith(src.toLowerCase()) ? p.slice(0, -src.length) : p;
+    let part = stem + cap; for (let i = 2; where[part] || pe.parts[part]; i++) part = `${stem}${cap}${i}`;
+    pe.parts[part] = {
+      add: { parent: w.parent.name, after: p, pivot: w.n.pivot.map((v, i) => +((v - meta.at[i]) / meta.scale + meta.feet[i]).toFixed(1)), opacity: 0 },
+      group, option, view: w.view, base: was.base || [at ? at[1] : box[0], at ? at[2] : box[1], box[2], box[3]], ...(was.layout ? { layout: was.layout } : {}), shapes: true,
+    };
+    made.push([part, svg]);
+  }
+  if (!made.length) throw new Error(`${group}: ${src} has no drawing to start from`);
+  fs.mkdirSync(path.join(charDir, 'edits', 'parts'), { recursive: true });
+  for (const [part, svg] of made) fs.writeFileSync(PE.svgOf(charDir, part), svg);
+  PE.write(charDir, pe);
+  const ex = E.read(ch, 'expressions'), g = (ex[group] = { ...(ex[group] || {}) });
+  g.options = { ...(g.options || {}), [option]: made.map(([p]) => p) };
+  if (dflt) g.default = option;
+  E.write(ch, 'expressions', ex);
+  if (label !== option) {
+    const L = E.read(ch, 'labels'), all = (L._ = { ...(L._ || {}) });
+    all.options = { ...(all.options || {}), [group]: { ...((all.options || {})[group] || {}), [option]: label } };
+    const gn = ((all.expressions || {})[group]) || group[0].toUpperCase() + group.slice(1);
+    for (const [p] of made) L[p] = `${gn}: ${label}`;
+    E.write(ch, 'labels', L);
+  }
+  return { group, option, label, from: src, parts: made.map(([p]) => p) };
+}
+
 // ---- the assistants (proposals only: nothing is written) ----------------------------------
 // The AI for one message. expect: what the page told the user it would use
 // ('agent' | 'provider' | 'command'). A page that expected the agent never
@@ -577,4 +629,4 @@ function previewsOf(ch) {
   return fs.readdirSync(dir).filter((f) => /^preview-.*\.png$/.test(f)).sort().map((f) => ({ name: f, file: path.join(dir, f), at: fs.statSync(path.join(dir, f)).mtimeMs }));
 }
 
-module.exports = { mapD, askScenario, importBrief, makeKey, dropKey, keyList, makeVariant, pickVariant, dropVariant, variantList, sizeOf, layoutOf, saveLayout, svgText, saveSvg, revertShapes, keepShapes, setPathD, pathList, splitPart, mapD, transformPaths, layers, askAnim, mergeAnim, applyAnim, askParts, askBehavior, coordinate, coordinatorSchema, saveBehavior, previewsOf };
+module.exports = { newExpression, mapD, askScenario, importBrief, makeKey, dropKey, keyList, makeVariant, pickVariant, dropVariant, variantList, sizeOf, layoutOf, saveLayout, svgText, saveSvg, revertShapes, keepShapes, setPathD, pathList, splitPart, mapD, transformPaths, layers, askAnim, mergeAnim, applyAnim, askParts, askBehavior, coordinate, coordinatorSchema, saveBehavior, previewsOf };
