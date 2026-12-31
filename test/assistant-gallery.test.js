@@ -102,7 +102,7 @@ const OPS = require(path.join(ROOT, 'js/lib/ops'));
   // 5. The pages: the gallery on Generate, the drawer on the studio.
   const src = fs.readFileSync(path.join(ROOT, 'editor/source.html'), 'utf8');
   assert.ok(src.includes('id="gallery"') && src.includes('id="vGallery"') && /rigkit !== 'gen-run'/.test(src), 'the gallery, and Generate driven by the assistant');
-  const studio = fs.readFileSync(path.join(ROOT, 'editor/studio.html'), 'utf8');
+  const studio = require('./page-text')();
   assert.ok(/\/studio\/coordinate/.test(studio) && /gen-run/.test(studio) && /inScope\('parts'/.test(studio), 'the drawer: the coordinator, Generate, and areas that keep to their work');
   console.log('assistant and gallery: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

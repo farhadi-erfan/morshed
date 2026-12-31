@@ -42,7 +42,7 @@ const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 
       const base = `http://127.0.0.1:${s.address().port}`;
       const chars = await (await fetch(`${base}/studio/characters`)).json();
       assert.ok(chars.length && chars.every((c) => c.rive === false), JSON.stringify(chars.map((c) => [c.name, c.rive])));
-      const page = await (await fetch(`${base}/`)).text();
+      const page = await require('./page-text').served(base);
       assert.ok(/<button class="b" id="tRive" hidden /.test(page), 'Export Rive… starts hidden');
       assert.ok(page.includes("$('tRive').hidden = !(has && cur.rive);"), 'and shows only with rive: true');
     } finally { s.close(); }

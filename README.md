@@ -1322,12 +1322,15 @@ python/rigkit/     vec.py (drawing helpers), character.py (Character, Part, Mask
                    editor parts), biped.py (the two-view biped tree), topdown.py (the
                    three-view top-down tree), preview.py
 js/lib/            states.js (resolves poses), rive.js (RML + Rive CLI), svg.js (SVG + CSS keyframes),
-                   rml.js (markup writer), motion.js (swing, keys, pair, ...), config.js, serve.js
+                   rml.js (markup writer), motion.js (swing, keys, pair, ...), config.js;
+                   cli.js with cli/ (one file per command) and serve.js with serve/ (the studio's
+                   server: live updates, and its requests by topic)
 js/presets/biped/  states, poses, switches and inputs for two-legged characters (basic.js: the everyday states only)
 js/runtime/        rigkit.js: the browser runtime (SVG and Rive puppets)
 js/presets/topdown/  states, poses and the facing input for top-down characters
 bin/rigkit.js      the command line: init, build, demo, editor, skill
-editor/            the parts editor (served by `rigkit editor`)
+editor/            the studio (served by `rigkit editor`): studio.html with studio/ (a script per tab
+                   or feature, loaded in order, and its styles), and the parts editor
 demo/              the demo page (served by `rigkit demo`)
 skill/rigkit/      the Claude Code skill
 templates/         the starter characters `rigkit init` writes (draw.py; topdown.py for --topdown)

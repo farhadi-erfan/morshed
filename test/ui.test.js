@@ -25,7 +25,7 @@ assert.ok(/class="hot"/.test(h) && /data-key="x"/.test(h) && /role="spinbutton"/
 
 // The pages: the studio's hot text and toasts are the shared ones; Parts and
 // Rig have Layers left, Properties right, and a "?" list.
-const studio = read('studio.html'), editor = read('editor.html');
+const studio = require('./page-text')(), editor = read('editor.html');
 assert.ok(/const hotDown = \(ev, h\) => UI\.scrub\(ev, h, HOT\)/.test(studio), 'Animate scrubs with UI.scrub');
 assert.ok(/const toast = \(text\) => UI\.toast\(text\)/.test(studio), 'the studio toasts with UI.toast');
 assert.ok(!/function hotDown\(|function typeIn\(/.test(studio), 'no second copy of hot text in the studio');

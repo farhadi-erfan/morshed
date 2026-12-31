@@ -169,7 +169,7 @@ try {
     assert.strictEqual(d.labels.sArmN.label, 'Near arm');
     assert.strictEqual(d.labels.sArmN.view, 'side');
     assert.ok('labels' in d.edits, 'labels are an edit kind the page saves');
-    const page = await (await fetch(`${base}/`)).text();
+    const page = await require('./page-text').served(base);
     assert.ok(page.includes('<script src="/rigkit/editor/props.js">'), 'the page loads the shared rules');
     assert.strictEqual((await fetch(`${base}/rigkit/editor/props.js`)).status, 200);
     for (const id of ['aStates', 'aProps', 'aAutokey', 'toasts', 'hStatus']) assert.ok(page.includes(`id="${id}"`), id);

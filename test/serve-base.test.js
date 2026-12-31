@@ -69,7 +69,7 @@ const get = async (s, p, headers = {}) => {
 
   // 5. The pages route every URL through U() (so the base applies): no bare '/studio…' literals.
   const P = /['"`]\/(?:studio|source|save|svg|characters|edit|parts|built|source-dirs)\b/;
-  for (const f of ['editor/studio.html', 'editor/editor.html', 'editor/source.html', 'editor/behavior-tab.js', 'demo/index.html']) {
+  for (const f of ['editor/studio.html', ...fs.readdirSync(path.join(ROOT, 'editor/studio')).filter((x) => x.endsWith('.js')).map((x) => `editor/studio/${x}`), 'editor/editor.html', 'editor/source.html', 'editor/behavior-tab.js', 'demo/index.html']) {
     const lines = fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n');
     lines.forEach((l, i) => {
       if (!P.test(l) || /U\(\s*['"`]\//.test(l)) return;
