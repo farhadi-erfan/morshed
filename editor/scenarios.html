@@ -964,8 +964,10 @@ addEventListener('keydown', (e) => {
 });
 
 // Outside edits (the agent, the command line): follow them unless they're ours.
-if (window.EventSource) {
+if (window.EventSource) (function listen(lost) {
   const es = new EventSource(U('/studio/events'));
+  es.onerror = () => { es.close(); setTimeout(listen, 1500, true); }; // the browser gives up when the server restarts: keep trying
+  if (lost) es.onopen = () => outside(true, true);
   es.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     const files = m.files || [];
@@ -975,7 +977,7 @@ if (window.EventSource) {
     const list = files.length ? files.map((f) => (f.match(/scenarios\/([^/]+)\.json$/) || [])[1]).filter(Boolean) : [m.change.scenario || m.change.name].filter(Boolean);
     outside(!NAME || !list.length || list.some((n) => !LIST.some((x) => x.name === n)), list.includes(NAME));
   };
-}
+})(false);
 // One redraw at a time, however fast the edits come: those that arrive meanwhile
 // share the next one, after a pause as long as the last took (a big crowd is slow to draw).
 let OUT = null, TOUCHED = 0;
