@@ -546,9 +546,9 @@ function init() {
   const presetAbs = path.join(KIT, 'js', 'presets', FILES[preset]);
   const presetRel = path.relative(process.cwd(), presetAbs).split(path.sep).join('/');
   const presetPath = presetRel.startsWith('../../..') ? presetAbs : presetRel.startsWith('.') ? presetRel : './' + presetRel;
-  const entry = top ? `    { rig: 'characters/${name}/${name}.rig.json' },` : `    { rig: 'characters/${name}/${name}.rig.json', options: { look: 2.5 } },`;
+  const entry = top ? `    { rig: 'characters/${name}/${name}.rig.json' },` : `    { rig: 'characters/${name}/${name}.rig.json', options: { look: ${require('../js/lib/newchar').LOOK} } },`;
   if (fs.existsSync(cfgFile)) {
-    if (require('../js/lib/newchar').addToConfig(cfgFile, name, { topdown: top })) console.log(`added ${name} to rigkit.config.js`);
+    if (require('../js/lib/newchar').addToConfig(cfgFile, name, { topdown: top, extra: top ? null : { options: { look: require('../js/lib/newchar').LOOK } } })) console.log(`added ${name} to rigkit.config.js`);
     else console.log(`rigkit.config.js has no characters list rigkit could add to; add this to its characters:\n${entry}`);
   } else {
     fs.writeFileSync(

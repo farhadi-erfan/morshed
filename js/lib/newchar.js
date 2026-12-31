@@ -8,6 +8,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const KIT = path.join(__dirname, '..', '..');
+const LOOK = 1.1; // how far the starter's pupils travel, inside its eyes
 const NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
 // characters/<name>/draw.py from the starter (side-on biped, or top-down).
@@ -135,7 +136,7 @@ function create(cfgFile, { name, topdown = false } = {}) {
   const before = fs.readFileSync(cfgFile, 'utf8');
   const views = require('./project').viewsOf(cfgFile);
   if (views.some((v) => require('./viewkinds').TOPDOWN.includes(v.kind))) topdown = true; // a top-down project's views
-  const added = addToConfig(cfgFile, name, { topdown });
+  const added = addToConfig(cfgFile, name, { topdown, extra: topdown ? null : { options: { look: LOOK } } });
   let w = null;
   try {
     w = added ? where(cfgFile, name) : null;
@@ -178,4 +179,4 @@ function diagonals(cfgFile, name, views) {
   fs.writeFileSync(f, JSON.stringify(entries, null, 2) + '\n');
 }
 
-module.exports = { diagonals, writeStarter, addToConfig, create, start, where, draw, finish, NAME, KIT };
+module.exports = { LOOK, diagonals, writeStarter, addToConfig, create, start, where, draw, finish, NAME, KIT };

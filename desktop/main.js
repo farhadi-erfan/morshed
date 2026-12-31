@@ -16,13 +16,13 @@ let base = null; // the home server's address, once it listens
 let server = null;
 const pending = []; // paths asked for before the app was ready
 // Shown until the projects are ready: the page itself needs nothing from disk.
-const WAIT = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><title>rigkit</title><style>
+const WAIT = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><title>Morshed</title><style>
   :root { color-scheme: light dark } body { margin: 0; height: 100vh; display: grid; place-content: center; text-align: center; font: 15px/1.5 -apple-system, system-ui, sans-serif; background: light-dark(#f7f5f4, #161312); color: light-dark(#2b2523, #efe9e6) }
   p { max-width: 30em; margin: 6px auto } #more { opacity: .75 }</style><p id="say" role="status">Opening your projects…</p><p id="more"></p>`)}`;
 const saying = (w, say, more) => { if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`{ const s = document.getElementById('say'), m = document.getElementById('more'); if (s) s.textContent = ${JSON.stringify(say)}; if (m) m.textContent = ${JSON.stringify(more)}; }`).catch(() => {}); };
-const waiting = (w) => (dir) => saying(w, `macOS is asking if rigkit may open files in ${path.basename(L.askedFor(dir))}.`, 'Choose Allow to go on. If you don\u2019t see the question, look behind your other windows.');
+const waiting = (w) => (dir) => saying(w, `macOS is asking if Morshed may open files in ${path.basename(L.askedFor(dir))}.`, 'Choose Allow to go on. If you don\u2019t see the question, look behind your other windows.');
 function refusedNote(w, dir) {
-  return dialog.showMessageBox(w, { type: 'warning', message: `rigkit isn\u2019t allowed to open ${path.basename(dir)}`, detail: mac ? 'Allow it in System Settings \u2192 Privacy & Security \u2192 Files and Folders, then open the project again.' : 'Check the folder\u2019s permissions, then open the project again.' });
+  return dialog.showMessageBox(w, { type: 'warning', message: `Morshed isn\u2019t allowed to open ${path.basename(dir)}`, detail: mac ? 'Allow it in System Settings \u2192 Privacy & Security \u2192 Files and Folders, then open the project again.' : 'Check the folder\u2019s permissions, then open the project again.' });
 }
 const smoke = (() => { const i = process.argv.indexOf('--smoke'); return i >= 0 ? process.argv[i + 1] : null; })();
 
@@ -32,7 +32,7 @@ function focused() { return BrowserWindow.getFocusedWindow() || BrowserWindow.ge
 
 function newWindow(url = base + '/') {
   const w = new BrowserWindow({
-    width: 1440, height: 920, minWidth: 900, minHeight: 600, title: 'rigkit', show: !smoke,
+    width: 1440, height: 920, minWidth: 900, minHeight: 600, title: 'Morshed', show: !smoke,
     // The window's first paint, before the page draws: the studio's own --bg
     // (editor/theme.css) for the system's light or dark setting.
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#161312' : '#f7f5f4',
@@ -73,7 +73,7 @@ async function openProjectAt(p, w = focused()) {
   const [no] = await L.askAccess([p], { waiting: waiting(w) });
   if (no) { refusedNote(w, no); return; }
   const dir = L.projectDir(p, home);
-  if (!dir) { dialog.showMessageBox(w, { type: 'warning', message: 'That isn\u2019t a rigkit project', detail: `${p} has no project file or rigkit settings. Use New Project to start one.` }); return; }
+  if (!dir) { dialog.showMessageBox(w, { type: 'warning', message: 'That isn\u2019t a Morshed project', detail: `${p} has no project file or settings. Use New Project to start one.` }); return; }
   if (home.kindOf(dir) === 'files') { dialog.showMessageBox(w, { type: 'warning', message: 'Several project files in one folder', detail: `${dir} has more than one project file: keep one project per folder to open it here.` }); return; }
   const id = home.record(dir);
   if (!checkVersions(id, w)) return;
@@ -83,7 +83,7 @@ async function openProjectAt(p, w = focused()) {
 }
 
 async function pickProject(w = focused()) {
-  const r = await dialog.showOpenDialog(w, { title: 'Open a project', buttonLabel: 'Open', properties: ['openDirectory', 'openFile'], filters: [{ name: 'rigkit projects', extensions: ['barare'] }, { name: 'All files', extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(w, { title: 'Open a project', buttonLabel: 'Open', properties: ['openDirectory', 'openFile'], filters: [{ name: 'Morshed projects', extensions: ['barare'] }, { name: 'All files', extensions: ['*'] }] });
   return r.canceled ? null : r.filePaths[0];
 }
 

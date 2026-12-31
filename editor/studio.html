@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>rigkit studio</title>
+<title>Morshed</title>
+<link rel="icon" href="/rigkit/editor/morshed.png">
 <link rel="stylesheet" href="/rigkit/editor/theme.css">
 <script src="/rigkit/editor/theme.js"></script>
 <link rel="stylesheet" href="/rigkit/editor/ui.css">
@@ -20,8 +21,7 @@
   header { display: flex; gap: 6px 8px; align-items: center; padding: 8px 16px 0; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header > :not(nav) { margin-bottom: 0; }
   header h1 { display: inline-flex; align-items: baseline; gap: 5px; font-size: 16px; font-weight: 800; letter-spacing: -.01em; margin: 0 10px 0 0; }
-  header h1 .wm2 { font-weight: 500; color: var(--muted); }
-  header h1::before { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid var(--accent); align-self: center; margin-right: 2px; }
+  header h1 img { align-self: center; border-radius: 6px; }
   header a.b { text-decoration: none; }
   header > .b:not(.primary):not(.asst-btn):not(#projBtn) { background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
   header > .b:not(.primary):not(.asst-btn):not(#projBtn):hover { background: var(--hover); color: var(--ink); border-color: var(--line); }
@@ -309,6 +309,11 @@
   .asst-btn[aria-expanded="true"] .who { color: inherit; opacity: .85; }
   .asst-btn .who.busy::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); margin-right: 5px; animation: rkpulse 1s ease-in-out infinite; vertical-align: 1px; }
   @keyframes rkpulse { 50% { opacity: .25; } }
+  #hWork { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+  #hWork[hidden] { display: none; }
+  #hWork b { font-weight: 600; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+  #hWork i { width: 11px; height: 11px; flex: none; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: hspin .8s linear infinite; }
+  @keyframes hspin { to { transform: rotate(360deg); } }
   #pPreview { position: absolute; inset: 0; background: var(--overlay); border: 2px solid var(--warn); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
   #pPreview[hidden] { display: none; }
   #pPrevArt { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
@@ -424,10 +429,11 @@
 <body>
 <header>
   <a class="b" id="homeBtn" href="/" hidden title="All your projects: recent, pinned, new and open">⌂ Projects</a>
-  <h1>rigkit <span class="wm2">studio</span></h1>
+  <h1><img src="/rigkit/editor/morshed.png" alt="" width="24" height="24"> Morshed</h1>
   <button class="b" id="projBtn" title="Project settings: the assistant and image keys, the views every character is drawn in, and the characters" aria-label="Project settings"><span id="projName"></span><span class="pi">ⓘ</span></button>
   <span class="crumb" aria-hidden="true">›</span>
   <select id="char" aria-label="Character"></select>
+  <span id="hWork" role="status" hidden><i></i><b></b></span>
   <button class="b" id="hStatus" title="Build: puts the studio's edits in the app's art" hidden>Build</button>
   <button class="b" id="hExport" title="Save this character as one file to share or keep: its drawing, rig, parts, animations and behavior, with or without its history (gallery, references, assistant chats)">Export</button>
   <button class="b" id="hImport" title="Add a character from a file saved with Export, or put shared animations on the character open now">Import</button>
@@ -2581,10 +2587,10 @@ $('aShare').onclick = async () => {
   if (!D || !cur) return;
   const st = stateOf().name, all = D.states.map((s) => s.name);
   const el = document.createElement('div'); el.className = 'pj';
-  el.innerHTML = `<p>Save ${escH(cur.name)}'s animations as one file. Drop it on any rigkit studio to put them on the character open there: parts with the same name get the keys, and the rest go by body part (an arm onto an arm).</p>
+  el.innerHTML = `<p>Save ${escH(cur.name)}'s animations as one file. Drop it on Morshed to put them on the character open there: parts with the same name get the keys, and the rest go by body part (an arm onto an arm).</p>
     <fieldset><legend>Animations</legend><div class="ticks">${all.map((n) => `<label class="tick"><input type="checkbox" value="${escH(n)}"${n === st ? ' checked' : ''}> ${escH(n)}</label>`).join('')}</div>
       <div><button class="b sm" type="button" id="shAll">Pick all</button></div></fieldset>
-    <fieldset><legend>For</legend><label class="tick" title="Any rigkit studio: every animation you picked, by body part"><input type="radio" name="shFor" value="rigkit" checked> rigkit</label>
+    <fieldset><legend>For</legend><label class="tick" title="Any Morshed studio: every animation you picked, by body part"><input type="radio" name="shFor" value="rigkit" checked> rigkit</label>
       <label class="tick" title="Blender, game engines and other 3D tools: one animation as a skeleton (the parts as joints of the view it plays on). Stretching and fades stay behind."><input type="radio" name="shFor" value="bvh"> 3D tools (one animation)</label></fieldset>`;
   el.querySelector('#shAll').onclick = () => el.querySelectorAll('fieldset input[type=checkbox]').forEach((x) => { x.checked = true; });
   const forOf = () => (el.querySelector('input[name=shFor]:checked') || {}).value;
@@ -3493,6 +3499,16 @@ function groupRows(l, W) {
 }
 
 // ---- the toolbar: rigkit's project steps, run by the studio's server ------------
+// What's going on behind the scenes (a save, a redraw, a build), shown in the header until it's done.
+const WORK = new Map(); // what -> {text, at}
+function working(what, text) { if (text) WORK.set(what, { text, at: Date.now() }); else if (!WORK.delete(what)) return; paintWork(); }
+function paintWork() {
+  for (const [k, v] of WORK) if (Date.now() - v.at > 120000) WORK.delete(k); // never stuck
+  const last = [...WORK.values()].pop(), h = $('hWork');
+  h.hidden = !last; $('hStatus').hidden = !!last || !cur || !!cur.noConfig;
+  if (last) { h.querySelector('b').textContent = last.text; h.title = [...WORK.values()].map((v) => v.text).join('\n'); }
+}
+setInterval(() => { if (WORK.size) paintWork(); }, 5000);
 let STATUS = {};
 async function refreshStatus() {
   const r = await fetch(U('/studio/status'));
@@ -3511,6 +3527,7 @@ async function refreshStatus() {
     h.title = (!mine.ok ? `Build ${cur.name}: its art is behind its edits:\n` + mine.problems.join('\n') : `${cur.name}'s art is up to date (Build again anyway)`) + (others ? `\n${others} other output${others > 1 ? 's' : ''} need Build: the Build tab has them all` : '');
     void ok;
   }
+  paintWork();
   buildCards();
   const has = cur && !cur.noConfig;
   $('tBuild').disabled = !has; $('tRive').disabled = !has;
@@ -3578,6 +3595,8 @@ async function run(step, extra = {}, after) {
   const r = await fetch(U('/studio/run'), { method: 'POST', body: JSON.stringify({ step, ...extra }) });
   if (!r.ok) return say(await r.text(), true);
   const { job, label } = await r.json();
+  working('job' + job, `${label}…`);
+  try {
   $('jobs').textContent = `${label}…`; $('bJobs').textContent = `${label}…`;
   $('log').textContent = `${label}…\n`; $('log').classList.remove('idle');
   for (;;) {
@@ -3592,6 +3611,7 @@ async function run(step, extra = {}, after) {
       return j.code === 0;
     }
   }
+  } finally { working('job' + job); }
 }
 const reloadChar = async () => { D = null; await show(tab); };
 $('tBuild').onclick = () => run('build', { character: cur.name }, reloadChar);
@@ -4036,7 +4056,8 @@ function onBuilt({ built, failed }) {
 }
 async function onLive(msg) {
     if (msg.agent) return agentLive(msg.agent);
-    if (msg.built) return onBuilt(msg);
+    if (msg.building) return working('build', `Updating ${msg.building.map(charLabel).join(', ')} in every tab…`);
+    if (msg.built) { working('build'); return onBuilt(msg); }
     if (msg.change) return onChange(msg.change);
     const frame = $('partsFrame').contentWindow;
     const own = Math.max(OWN, (frame && frame.RIGKIT_OWN) || 0);
@@ -4095,6 +4116,8 @@ async function onChange(c) {
     return;
   }
   // The drawing code was saved: its parts are drawn again (parts edited by hand keep their edits).
+  if (c.type === 'redrawing') working('draw' + c.character, `Drawing ${charLabel(c.character)}…`);
+  if (c.type === 'redrawn' || c.type === 'redraw-failed') working('draw' + c.character);
   if (c.type === 'redrawing') { if (cur && cur.name === c.character) say(`Drawing ${c.character} again from its drawing code…`); return; }
   if (c.type === 'redraw-failed') { toast(c.error, true); return; }
   if (c.type === 'redrawn') {

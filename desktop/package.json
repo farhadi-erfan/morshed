@@ -1,8 +1,8 @@
 {
   "name": "rigkit-desktop",
   "private": true,
-  "version": "0.1.0",
-  "description": "rigkit as a desktop app: your projects, each opened with its own rigkit",
+  "version": "0.2.0",
+  "description": "Morshed, the rigkit studio as a desktop app: your projects, each opened with its own rigkit",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "dev.rigkit.desktop",
-    "productName": "rigkit",
+    "productName": "Morshed",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -51,8 +51,8 @@
     "fileAssociations": [
       {
         "ext": "barare",
-        "name": "rigkit project",
-        "description": "A rigkit project",
+        "name": "Morshed project",
+        "description": "A Morshed project",
         "role": "Editor"
       }
     ],
@@ -67,7 +67,7 @@
       "gatekeeperAssess": false
     },
     "dmg": {
-      "title": "rigkit"
+      "title": "Morshed"
     },
     "win": {
       "target": [

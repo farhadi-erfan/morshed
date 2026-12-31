@@ -109,7 +109,7 @@ function menuTemplate({ mac, recent = [] }) {
     { role: mac ? 'close' : 'quit' },
   ] };
   return [
-    ...(mac ? [{ label: 'rigkit', submenu: [{ role: 'about' }, { label: 'Check for Updates\u2026', action: 'update' }, { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }] : []),
+    ...(mac ? [{ label: 'Morshed', submenu: [{ role: 'about' }, { label: 'Check for Updates\u2026', action: 'update' }, { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }] : []),
     file,
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },

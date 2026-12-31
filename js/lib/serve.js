@@ -168,7 +168,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
       const c = known.find((x) => f.startsWith(path.dirname(x.rig) + path.sep));
       if (c && fs.existsSync(c.rig)) due.add(c.name);
     }
-    if (due.size) buildSoon();
+    if (due.size) { for (const res of clients) res.write(`data: ${JSON.stringify({ building: [...due] })}\n\n`); buildSoon(); } // the pages show it's on its way
   };
   const buildDue = () => {
     if (!due.size) return;
