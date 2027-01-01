@@ -11,17 +11,17 @@ async function projectForm({ first = false, focus = null } = {}) {
   const hs = j.harness;
   el.innerHTML = `
     ${first ? '<p>A few choices for this project. You can change all of them later in the Project tab.</p>' : ''}
-    <label>Project name <input id="pjName" value="${esc(st.name || '')}" placeholder="${esc(j.folder || '')}"></label>
+    <label id="pjNameRow">Project name <input id="pjName" value="${esc(st.name || '')}" placeholder="${esc(j.folder || '')}"></label>
     <fieldset id="pjAI"><legend>Assistant</legend>
       <label><input type="radio" name="pjMode" value="harness"${ai.mode === 'harness' ? ' checked' : ''}> My agent (Claude Code, Codex or another), signed in with my own account</label>
       <label><input type="radio" name="pjMode" value="keys"${ai.mode === 'keys' ? ' checked' : ''}> API keys only (every message is a paid request)</label>
       <label><input type="radio" name="pjMode" value="none"${ai.mode === 'none' ? ' checked' : ''}> No AI: I draw, rig and animate by hand</label>
       <div id="pjHarness"><label>Which agent <select id="pjH">${hs.list.map((h) => opt(h.id, ai.harness || (hs.connected ? '' : 'claude'), `${h.label}${h.installed === true ? ' (installed)' : h.installed === false ? ' (not found)' : ''}`)).join('')}</select></label>
-        <p class="hint" id="pjHState">${hs.connected ? `● Your agent is connected${hs.connected.client && hs.connected.client !== 'an agent' ? ` (${esc(hs.connected.client)})` : ''}.` : '○ Not connected yet: connect it below.'}</p>
-        <details id="pjHow"${hs.connected ? '' : ' open'}><summary>How to connect it</summary>
-          <p class="hint">Easiest: paste this into your agent's chat. It connects itself and starts taking the studio's work:</p>
-          <div class="row"><code id="pjAsk"></code><button class="b" type="button" id="pjCopyAsk">Copy</button></div>
-          <p class="hint">Or run this once in a terminal, then ask it to watch the studio's tasks:</p>
+        <p class="hint" id="pjHState">${hs.connected ? `● Your agent is connected${hs.connected.client && hs.connected.client !== 'an agent' ? ` (${esc(hs.connected.client)})` : ''}.` : '○ Not connected yet.'}</p>
+        <div class="row"${hs.connected ? ' hidden' : ''}><button class="b" type="button" id="pjCopyAsk">Copy the message for my agent</button><span class="hint">Paste it into your agent's chat. It connects by itself.</span></div>
+        <details id="pjHow"><summary>${hs.connected ? 'Connect another agent' : 'See the message, or connect from a terminal'}</summary>
+          <div class="row"><code id="pjAsk"></code></div>
+          <p class="hint">Or run this once in a terminal, then ask your agent to watch the studio's tasks:</p>
           <div class="row"><code id="pjCmd"></code><button class="b" type="button" id="pjCopy">Copy</button></div>
         </details></div>
     </fieldset>
@@ -36,9 +36,11 @@ async function projectForm({ first = false, focus = null } = {}) {
       <label>Start from <select id="pjSet">${Object.entries(j.viewSets || {}).map(([k, v]) => opt(k, j.viewSet, esc(v.label))).join('')}${opt('custom', j.viewSet, 'My own list')}</select></label>
       <table class="pjChars grid" id="pjViewRows"><thead><tr><th>Name</th><th>Kind</th><th></th></tr></thead><tbody></tbody></table>
       <div class="row" style="margin:4px 0 8px"><button class="b" type="button" id="pjAddView">+ Add a view</button></div>
+      <details class="pjMore"${req ? ' open' : ''}><summary>Directions every character must have</summary>
+      <label>Directions every character must have <input id="pjReq" value="${esc(req)}" placeholder="every view above" title="Camera directions, comma-separated: front, back, down, up, right, left, downRight… Empty: every view above. Characters, in Overview, says who lacks one"></label>
+      </details>
     </fieldset>
-    <details class="pjMore"${req || st.make ? ' open' : ''}><summary>More settings</summary>
-      <label>Directions every character must have <input id="pjReq" value="${esc(req)}" placeholder="every view above" title="Camera directions, comma-separated: front, back, down, up, right, left, downRight… Empty: every view above. The check below lists who lacks one"></label>
+    <details class="pjMore" id="pjAdv"${st.make ? ' open' : ''}><summary>Advanced</summary>
       <label>Build step <input id="pjMake" value="${esc(st.make || '')}" placeholder="none: the drawings make the rigs" title="Only if this project makes its rigs from the drawings with its own command. It runs after a character is drawn or imported, for that character."></label>
     </details>`;
   // The characters: a section of its own (they aren't settings: no Save).
@@ -46,6 +48,7 @@ async function projectForm({ first = false, focus = null } = {}) {
   const isProp = (n) => ((chars || []).find((c) => c.name === n) || {}).kind === 'prop';
   chEl.innerHTML = `<h2>Characters${j.check.some((c) => isProp(c.character)) ? ' and props' : ''}</h2><table class="pjChars grid"><tbody>${j.check.map((c) => `<tr data-n="${esc(c.character)}"><td><b>${esc(charLabel(c.character))}</b>${charLabel(c.character).toLowerCase() !== c.character.replace(/-/g, ' ') ? ` <span class="hint" title="Its key: what the app and the project's files use">${esc(c.character)}</span>` : ''}</td>${c.error ? `<td colspan="2" class="warn">can't load: ${esc(c.error)}</td>` : c.state ? `<td colspan="2" class="warn">${c.state === 'not-drawn' ? 'not drawn yet' : 'its rig isn\'t made'}: ${esc(c.note)}</td>` : `<td>${esc(c.views.join(', '))}</td><td class="${c.missing.length ? 'warn' : 'hint'}">${isProp(c.character) ? 'prop' : c.missing.length ? 'missing ' + esc(c.missing.join(', ')) : req ? 'all directions' : ''}</td>`}<td class="acts"><button class="b sm" type="button" data-ren="${esc(c.character)}">Rename…</button> <button class="b sm" type="button" data-ver="${esc(c.character)}">Versions</button> <button class="b sm danger" type="button" data-del="${esc(c.character)}">Delete…</button></td></tr>`).join('') || '<tr><td class="hint">No characters yet: + New character… in the list.</td></tr>'}</tbody></table>`;
   const $$ = (q) => el.querySelector(q);
+  const viewsNow = () => JSON.stringify([views.filter((v) => v.name), $$('#pjReq').value.trim()]);
   const mode = () => (el.querySelector('input[name=pjMode]:checked') || {}).value;
   const keyRow = () => {
     const pv = $$('#pjProv').value, k = j.keys[pv];
@@ -125,17 +128,17 @@ async function projectForm({ first = false, focus = null } = {}) {
     return { name: $$('#pjName').value.trim() || undefined, ai: { mode: mode(), harness: mode() === 'harness' ? $$('#pjH').value : null, images: $$('#pjImages').value, provider: $$('#pjProv').value }, views: { ...(st.views || {}), required: reqs.length ? reqs : undefined, drawn: views.filter((v) => v.name) }, make: $$('#pjMake').value.trim() || null };
   };
   setTimeout(() => { const f = focus === 'keys' ? $$('#pjKeyIn') || $$('#pjProv') : focus === 'ai' ? $$('#pjImages') : null; if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } }, 50);
-  return { el, chEl, collect, j };
+  return { el, chEl, collect, j, viewsNow };
 }
 // Save project settings (morshed.project.json), asking first when the change has consequences.
-async function saveProject(v) {
+async function saveProject(v, { quiet = false } = {}) {
   let r = await (await fetch(U('/studio/project'), { method: 'POST', body: JSON.stringify({ settings: v }) })).json();
   if (r.error) { toast(r.error); return null; }
   if (r.warnings && r.warnings.length && !r.saved) {
     if (!(await UI.confirm('Change the project settings?', r.warnings.join('\n\n'), { ok: 'Change them' }))) return null;
     r = await (await fetch(U('/studio/project'), { method: 'POST', body: JSON.stringify({ settings: v, confirm: true }) })).json();
   }
-  if (r.saved) { toast('Project settings saved.'); aiStatus(); projectName(); }
+  if (r.saved) { if (!quiet) toast('Project settings saved.'); aiStatus(); projectName(); }
   return r.saved ? r : null;
 }
 async function projectDialog(o = {}) {
@@ -143,19 +146,55 @@ async function projectDialog(o = {}) {
   const v = await UI.win({ title: o.first ? 'Set up this project' : 'Project settings', body: el, wide: true, buttons: [{ label: o.first ? 'Later' : 'Cancel', value: null }, { label: 'Save', value: collect, primary: true }] });
   if (v) await saveProject(v);
 }
-// The Project tab: the project's settings and its variables, on a page of their own.
+// The Project tab: one section at a time, listed on the left. What you change is saved as
+// you change it; the views alone wait for Save, since every new character follows them.
+const PROJECT_PANES = [['overview', 'Overview'], ['views', 'Views'], ['rules', 'Rules'], ['assistant', 'Assistant and images'], ['controls', 'Game controls']];
+let PROJECT_AT = 'overview';
 async function projectTab() {
   const box = $('pjPage');
-  box.innerHTML = '<p class="hint">Loading…</p>';
+  if (!box.firstChild) box.innerHTML = '<p class="hint">Loading…</p>';
   let f; try { f = await projectForm({}); } catch (e) { box.innerHTML = ''; return say(`Project settings didn't load: ${e.message}`, true); }
-  const { el, chEl, collect, j } = f;
-  box.innerHTML = '<h2 style="margin-top:0">Project settings</h2>';
-  box.append(el);
-  const bar = document.createElement('div'); bar.className = 'row'; bar.style.margin = '10px 0 24px';
-  const save = document.createElement('button'); save.className = 'b primary'; save.type = 'button'; save.textContent = 'Save settings';
-  save.onclick = async () => { save.disabled = true; try { await saveProject(collect()); } finally { save.disabled = false; } };
-  bar.append(save); box.append(bar);
-  box.append(rulesSection(), chEl, variablesSection(j));
+  const { el, chEl, collect, j, viewsNow } = f, q = (s) => el.querySelector(s);
+  const nav = document.createElement('div'); nav.className = 'pjNav'; nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', 'Project');
+  nav.innerHTML = PROJECT_PANES.map(([k, t]) => `<button type="button" role="tab" id="pjTab-${k}" data-pane="${k}">${t}</button>`).join('');
+  const main = document.createElement('div'); main.className = 'pjMain'; main.setAttribute('role', 'tabpanel');
+  const head = document.createElement('h2'), rules = rulesSection(), vars = variablesSection(j);
+  // Each piece of the form, in its section.
+  const IN = [[q('#pjNameRow'), 'overview'], [q('#pjAdv'), 'overview'], [q('#pjViews'), 'views'], [q('#pjAI'), 'assistant'], [q('#pjImg'), 'assistant'], [chEl, 'overview'], [rules, 'rules'], [vars, 'controls']];
+  q('#pjNameRow').after(chEl);
+  const bar = document.createElement('div'); bar.className = 'row pjBar'; bar.hidden = true;
+  bar.innerHTML = '<button class="b primary" type="button" data-v="save">Save views</button><button class="b" type="button" data-v="undo">Undo</button><span class="hint">New characters are drawn in these views. The ones you have stay as they are.</span>';
+  q('#pjViews').append(bar);
+  main.append(head, el, rules, vars);
+  const open = (k) => {
+    PROJECT_AT = PROJECT_PANES.some(([p]) => p === k) ? k : 'overview';
+    head.textContent = PROJECT_PANES.find(([p]) => p === PROJECT_AT)[1];
+    main.setAttribute('aria-labelledby', `pjTab-${PROJECT_AT}`);
+    nav.querySelectorAll('button').forEach((b) => { const on = b.dataset.pane === PROJECT_AT; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+    IN.forEach(([x, p]) => x.classList.toggle('pjOff', p !== PROJECT_AT));
+    el.classList.toggle('pjOff', !IN.some(([x, p]) => p === PROJECT_AT && el.contains(x)));
+    main.scrollTop = 0;
+  };
+  nav.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) open(b.dataset.pane); });
+  nav.addEventListener('keydown', (e) => {
+    const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault();
+    const at = PROJECT_PANES.findIndex(([p]) => p === PROJECT_AT); open(PROJECT_PANES[(at + d + PROJECT_PANES.length) % PROJECT_PANES.length][0]); nav.querySelector('[aria-selected=true]').focus();
+  });
+  let was = viewsNow();
+  const changed = () => { bar.hidden = viewsNow() === was; };
+  q('#pjViews').addEventListener('input', changed); q('#pjViews').addEventListener('change', changed); q('#pjViews').addEventListener('click', () => setTimeout(changed));
+  bar.addEventListener('click', async (e) => {
+    const v = e.target.dataset.v; if (!v) return; e.stopPropagation();
+    if (v === 'undo') return projectTab();
+    if (await saveProject({ views: collect().views })) { was = viewsNow(); changed(); D = null; projectTab(); }
+  });
+  // Everything else saves itself.
+  el.addEventListener('change', async (e) => {
+    if (q('#pjViews').contains(e.target) || e.target.id === 'pjKeyIn' || chEl.contains(e.target)) return;
+    const { name, ai, make } = collect();
+    if (await saveProject({ name: name || null, ai, make }, { quiet: true })) say('Saved.');
+  });
+  box.replaceChildren(nav, main); open(PROJECT_AT);
 }
 // The project's rules: what Morshed works out by itself, and what editing a character set.
 // One list: a rule for everyone with its exceptions under it, then each character's own.
@@ -171,7 +210,7 @@ function rulesSection() {
   };
   const draw = () => {
     const mine = rules.filter((r) => r.character && !r.of), who = [...new Set(mine.map((r) => r.character))];
-    sec.innerHTML = `<h2>Rules</h2><p class="hint">What Morshed works out by itself. Each rule is for every character, and one character can have an exception.</p>
+    sec.innerHTML = `<p class="hint">What Morshed works out by itself. Each rule is for every character, and one character can have an exception.</p>
       <div class="rlist">${rules.filter((r) => !r.character).map(row).join('')}</div>
       ${who.length ? `<h3>Set on one character</h3><p class="hint">These came from edits, and stay until you remove them.</p>${who.map((n) => `<div class="rlist"><div class="rwho">${escH(charLabel(n))}</div>${mine.filter((r) => r.character === n).map((r) => `<div class="rrow"><div class="rw"><b>${escH(r.words)}</b><span class="hint">${escH(r.note || '')}</span></div><button class="b sm" type="button" data-rmrule="${escH(r.id)}">Remove</button></div>`).join('')}</div>`).join('')}` : ''}`;
   };
@@ -195,28 +234,35 @@ function rulesSection() {
     const b = t.getBoundingClientRect();
     UI.menu(b.left, b.bottom + 4, r.fits.filter((n) => !r.except.includes(n)).map((n) => ({ label: `${r.on ? 'Off' : 'On'} for ${charLabel(n)}`, run: () => act({ id: `${r.id}@${n}`, on: !r.on }) })));
   });
-  sec.innerHTML = '<h2>Rules</h2><p class="hint">Loading\u2026</p>';
-  fetch(U('/studio/rules')).then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error); rules = j.rules; draw(); }).catch((e) => { sec.innerHTML = `<h2>Rules</h2><p class="hint">The rules didn't load: ${escH(e.message)}</p>`; });
+  sec.innerHTML = '<p class="hint">Loading\u2026</p>';
+  fetch(U('/studio/rules')).then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error); rules = j.rules; draw(); }).catch((e) => { sec.innerHTML = `<p class="hint">The rules didn't load: ${escH(e.message)}</p>`; });
   return sec;
 }
-// The project's variables: the inputs its config (and preset) define, what each
-// moves, and whether this project drops it (morshed.project.json "inputs": {name: null}).
+// Game controls: the inputs the project's setup (and its kind of character) defines, each
+// used in this project or not (kept as "inputs": {name: null}). Their names are what the
+// game's code sets, so they show too, small.
+const CONTROL_WORDS = { lookX: 'Look left and right', lookY: 'Look up and down', dir: 'Face left or right', talking: 'Talking', holding: 'Holding something', view: 'Which way it faces' };
 function variablesSection(j) {
-  const sec = document.createElement('section');
+  const sec = document.createElement('section'); sec.id = 'pjControls';
   const dropped = { ...((j.settings || {}).inputs || {}) };
-  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const kind = { slider: 'slider', switch: 'on/off', toggle: 'on/off', view: 'picks the view' };
+  const words = (v) => CONTROL_WORDS[v.name] || v.name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  const KIND = { slider: 'A slider', switch: 'On or off', toggle: 'On or off', view: 'Picks the view' };
+  const moves = (v) => { const l = [...new Set(v.parts.filter((n) => typeof D !== 'undefined' && D && D.labels && D.labels[n]).map((n) => labelOf(n).toLowerCase()))]; return l.length ? `, moves the ${l.slice(0, 4).join(', ')}` : ''; };
   const draw = () => {
-    sec.innerHTML = `<h2>Variables</h2><p class="hint">What the game sets on every character (the preview inputs in Animate), from the project and its character kind. Drop the ones this project doesn't use; a character's own come from its edits.</p>` +
-      (j.variables.length ? `<table class="pjChars grid"><thead><tr><th>Name</th><th>Kind</th><th>Default</th><th>Moves</th><th></th></tr></thead><tbody>${j.variables.map((v) => { const off = v.name in dropped; return `<tr${off ? ' style="opacity:.55"' : ''}><td><b>${esc(v.name)}</b></td><td>${esc(kind[v.kind] || v.kind)}</td><td>${esc(v.default)}</td><td>${esc(v.parts.join(', ') || '–')}</td><td><button class="b sm" type="button" data-var="${esc(v.name)}">${off ? 'Bring back' : 'Drop'}</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="hint">The config defines no variables.</p>');
+    sec.innerHTML = `<p class="hint">What your game can change on a character while it plays. Turn off the ones this project doesn't need.</p>` +
+      (j.variables.length ? `<div class="rlist">${j.variables.map((v) => { const on = !(v.name in dropped); return `<div class="rrow"><div class="rw"><b>${escH(words(v))}</b><span class="hint">${KIND[v.kind] || 'A setting'}${escH(moves(v))}. In code: ${escH(v.name)}</span></div><label class="rsw"><input type="checkbox" data-var="${escH(v.name)}"${on ? ' checked' : ''} aria-label="${escH(words(v))}"><span>${on ? 'On' : 'Off'}</span></label></div>`; }).join('')}</div>` : '<p class="hint">This project has none.</p>');
   };
-  sec.addEventListener('click', async (e) => {
-    const n = e.target.dataset && e.target.dataset.var; if (!n) return;
-    const next = { ...dropped }; if (n in next) delete next[n]; else next[n] = null;
-    e.target.disabled = true;
-    const r = await saveProject({ inputs: next });
-    if (r) { for (const k of Object.keys(dropped)) delete dropped[k]; Object.assign(dropped, next); D = null; refreshStatus(); toast(`${n} ${n in next ? 'dropped from' : 'is back in'} this project: Build to update the art.`); }
-    draw();
+  sec.addEventListener('change', async (e) => {
+    const n = e.target.dataset.var; if (!n) return;
+    const next = { ...dropped }; if (e.target.checked) delete next[n]; else next[n] = null;
+    sec.setAttribute('aria-busy', 'true');
+    try {
+      if (await saveProject({ inputs: next }, { quiet: true })) {
+        for (const k of Object.keys(dropped)) delete dropped[k]; Object.assign(dropped, next);
+        await run('build', {}, async () => { D = null; }); if (cur) await reloadChar();
+      }
+    } catch (err) { toast(err.message); }
+    sec.removeAttribute('aria-busy'); draw();
   });
   draw();
   return sec;

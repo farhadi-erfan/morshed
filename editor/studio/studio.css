@@ -472,10 +472,23 @@ main > .rz-left { margin: 0 -4px 0 -8px; }
 
 /* The project's rules (Project tab) */
 #pjRules h3 { margin: 18px 0 2px; font-size: 13px; }
-#pjRules[aria-busy] { opacity: .6; pointer-events: none; }
+#pjRules[aria-busy], #pjControls[aria-busy] { opacity: .6; pointer-events: none; }
 .rlist { border-top: 1px solid var(--line); margin-top: 8px; }
 .rwho { padding: 8px 0 0; font-weight: 650; color: var(--muted); font-size: 12px; }
 .rrow { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .rw { flex: 1; min-width: 0; } .rw b { display: block; font-weight: 600; } .rw > .hint { display: block; }
 .rex { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12.5px; }
 .rsw { display: inline-flex; align-items: center; gap: 6px; min-width: 52px; cursor: pointer; } .rrow > .rsw { padding-top: 3px; }
+
+/* The Project tab: its sections on the left, one shown at a time */
+#pjPage { display: grid; grid-template-columns: 190px minmax(0, 720px); gap: 28px; justify-content: center; height: 100%; box-sizing: border-box; padding: 20px 20px 0; }
+.pjNav { display: flex; flex-direction: column; gap: 2px; align-self: start; }
+.pjNav button { text-align: left; border: 0; border-radius: 8px; padding: 8px 12px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.pjNav button:hover { color: var(--ink); background: var(--field); }
+.pjNav button[aria-selected=true] { color: var(--ink); font-weight: 650; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); }
+.pjMain { overflow: auto; padding: 0 4px 40px; } .pjMain > h2 { margin: 4px 0 14px; } .pjMain section > h2 { font-size: 14px; margin: 20px 0 6px; }
+.pjMain .pj { width: auto; } .pjMain .pj > fieldset > legend { font-weight: 650; }
+.pjMain #pjViews { border: 0; padding: 0; background: none; } .pjMain #pjViews > legend { display: none; }
+.pjBar { margin-top: 10px; } .pjBar[hidden], .pj .row[hidden] { display: none; }
+.pjOff { display: none !important; }
+@media (max-width: 760px) { #pjPage { grid-template-columns: 1fr; gap: 10px; align-content: start; } .pjNav { flex-direction: row; flex-wrap: wrap; } }

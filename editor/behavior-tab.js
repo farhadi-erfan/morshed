@@ -788,7 +788,7 @@ function bChatHeader() {
     : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
     : c.kind === 'command' ? 'Uses your project\'s chat command.'
     : c.ready ? `${esc(c.label)}: it sees this behavior, the actors' states and the project's actions and events, and proposes a revised behavior. Each message is one paid request; nothing changes until you Apply.`
-    : `<b>No ${/GEMINI/.test(c.needs || '') ? 'Gemini' : 'OpenAI'} key yet.</b> Add one in the <a href="#" onclick="show('project');return false">Project tab</a>.`;
+    : `<b>No ${/GEMINI/.test(c.needs || '') ? 'Gemini' : 'OpenAI'} key yet.</b> Add one in the <a href="#" onclick="PROJECT_AT='assistant';show('project');return false">Project tab</a>.`;
   $('bChatSend').disabled = !c || (c.kind === 'provider' && !c.ready);
   const log = $('bChatLog'); log.innerHTML = '';
   for (const m of BV.chats[BV.id] || []) {

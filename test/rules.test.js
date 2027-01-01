@@ -50,6 +50,18 @@ let server, browser;
   const url = await new Promise((ok, no) => { let b = ''; const f = (d) => { b += d; const u = /http:\/\/[^\s]+/.exec(b); if (u) ok(u[0]); }; server.stdout.on('data', f); server.stderr.on('data', f); setTimeout(() => no(new Error(b)), 15000); });
   ({ browser } = await RD.launch(require(pw).chromium)); const page = await browser.newPage(); page.setDefaultTimeout(15000); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
   await page.goto(url); await page.waitForFunction(() => typeof show === 'function' && typeof cur !== 'undefined' && cur); await page.evaluate(() => show('project'));
+  // One section at a time; a change saves itself, and the views wait for Save.
+  const shown = () => page.evaluate(() => ['#pjNameRow', '#pjViews', '#pjRules', '#pjAI', '#pjControls'].filter((q) => document.querySelector(q).offsetParent));
+  await page.waitForSelector('.pjNav [data-pane=overview][aria-selected=true]'); assert.deepStrictEqual(await shown(), ['#pjNameRow']);
+  const PJ = () => require('../js/lib/project').read(file) || {};
+  await page.fill('#pjName', 'Friends'); await page.press('#pjName', 'Tab'); await page.waitForFunction(() => document.getElementById('projName').textContent === 'Friends'); assert.strictEqual(PJ().name, 'Friends');
+  await page.click('.pjNav [data-pane=views]'); assert.deepStrictEqual(await shown(), ['#pjViews']); assert(!(await page.isVisible('.pjBar')));
+  const before = JSON.stringify(PJ().views); await page.click('#pjAddView'); await page.waitForSelector('.pjBar', { state: 'visible' }); assert.strictEqual(JSON.stringify(PJ().views), before, 'not saved yet');
+  await page.click('.pjBar [data-v=undo]'); await page.waitForFunction(() => document.querySelectorAll('#pjViewRows tbody tr').length === 2); assert.deepStrictEqual(await shown(), ['#pjViews'], 'stays where it was');
+  await page.click('.pjNav [data-pane=assistant]'); assert.deepStrictEqual(await shown(), ['#pjAI']);
+  await page.check('input[name=pjMode][value=none]'); await page.waitForFunction(() => /Saved/.test(document.body.innerText)); assert.strictEqual(PJ().ai.mode, 'none'); assert.strictEqual(JSON.stringify(PJ().views), before);
+  await page.click('.pjNav [data-pane=controls]'); assert.deepStrictEqual(await shown(), ['#pjControls']);
+  await page.click('.pjNav [data-pane=rules]'); assert.deepStrictEqual(await shown(), ['#pjRules']);
   await page.waitForSelector('#pjRules [data-rule=hands]:checked');
   const settled = () => page.waitForFunction(() => !document.querySelector('#pjRules[aria-busy]'));
   await page.click('#pjRules [data-rule=hands]'); await page.waitForSelector('#pjRules [data-rule=hands]:not(:checked)'); await settled(); assert.strictEqual(rule('hands').on, false);

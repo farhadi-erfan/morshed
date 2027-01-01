@@ -23,7 +23,7 @@ function chatHeader() {
     : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
     : c.kind === 'command' ? 'Uses your project\'s own chat command (set in the project\'s settings).'
     : c.ready ? `${esc(c.label)}. Each message is one paid request to your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account; nothing changes until you Apply.`
-    : `<b>No ${esc(keyWords(c.needs).replace(/^an? /, ''))} yet.</b> Add one in the <a href="#" onclick="show('project');return false">Project tab</a>; it stays on this computer and the page never sees it.`;
+    : `<b>No ${esc(keyWords(c.needs).replace(/^an? /, ''))} yet.</b> Add one in the <a href="#" onclick="PROJECT_AT='assistant';show('project');return false">Project tab</a>; it stays on this computer and the page never sees it.`;
   $('chatSend').disabled = !c || (c.kind === 'provider' && !c.ready);
   const log = $('chatLog'); log.innerHTML = '';
   for (const m of CHATS[cur.name] || []) log.append(bubble(m));
