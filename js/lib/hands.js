@@ -55,7 +55,7 @@ function looks({ kind, hand }) {
 function add(cfg, ch, { size = 1, color = null } = {}) {
   const C = require('./config'), E = require('./edits'), VK = require('./viewkinds');
   const charDir = path.dirname(ch.rig);
-  const rig = C.readRig(ch), setup = C.setupFor(cfg, ch);
+  const rig = C.readRig(ch, { far: false }), setup = C.setupFor(cfg, ch);
   if (!rig.views_meta) throw new Error('this character was drawn by an old rigkit: run its drawing code again first');
   const arms = armsOf(rig, (v) => VK.kindOf(v, setup.viewKinds || {}));
   if (!arms.length) throw new Error(`${ch.name} has no arm with a forearm to put a hand on (parts named like armL and foreL, or sArmN and sForeN)`);
@@ -132,15 +132,20 @@ function remove(cfg, ch) {
 function endPaint(root, fore, tip, k, ss) {
   let node = null; const walk = (n) => { if (n.kind !== 'part') return; if (n.name === fore) node = n; n.children.forEach(walk); }; walk(root);
   const out = { fill: '#F6F1E6', ink: '#28323C', width: 5 };
-  let best = Infinity;
+  // Of the shapes that are more than a detail (a line of grain, a worn spot) and
+  // reach about as far as any, the one on top is what the hand looks like.
+  const { areaOf } = require('./shades'), all = [];
   for (const s of node.children) {
-    const p = s.paint; if (!p) continue;
-    if (p.stroke && p.width) { out.ink = p.stroke; out.width = p.width / k / ss; }
-    if (!p.fill || p.fill === 'none') continue;
-    const pts = (s.paths || []).flatMap((q) => [q.start, ...q.segs.map((x) => x.p)]);
-    const d = Math.min(Infinity, ...pts.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1])));
-    if (d <= best) { best = d; out.fill = p.fill; }
+    const p = s.paint; if (!p || (p.alpha != null && p.alpha < 0.5)) continue; // a glaze isn't its colour
+    if (!p.fill || p.fill === 'none') { if (p.stroke && p.width && !all.length) { out.ink = p.stroke; out.width = p.width / k / ss; } continue; }
+    const pts = (s.paths || []).flatMap((q) => [q.start, ...q.segs.map((x) => x.p)]).filter(Boolean);
+    all.push({ p, size: areaOf(s), d: Math.min(Infinity, ...pts.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1]))), long: Math.max(0, ...pts.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1]))) });
   }
+  const big = Math.max(0, ...all.map((x) => x.size)), main = all.filter((x) => x.size >= big * 0.25), best = Math.min(...main.map((x) => x.d)), reach = Math.max(0, ...main.map((x) => x.long)) * 0.35;
+  const top = main.filter((x) => x.d <= best + reach).pop();
+  if (top) out.fill = top.p.fill;
+  const line = main.find((x) => x.p.stroke && x.p.stroke !== 'none' && x.p.width); // the outline is the lowest shape's
+  if (line) { out.ink = line.p.stroke; out.width = line.p.width / k / ss; }
   return out;
 }
 

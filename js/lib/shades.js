@@ -112,4 +112,4 @@ function look(ch) {
   return { slots: saved.slots || {}, far: { parts: [], shade: P.SHADE, colors: {}, ...(saved.far || {}) }, areas: areas(rig, labels), pairs: pairs(rig, labels), twins: twins(rig, labels), outside: outside(rig), views: Object.keys(rig.views) };
 }
 
-module.exports = { look, areas, pairs, twins, outside, hsl };
+module.exports = { areaOf, look, areas, pairs, twins, outside, hsl };
