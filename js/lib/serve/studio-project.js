@@ -182,6 +182,12 @@ async function versionsRoute({ configFile, json, readBody, req }) {
 async function projectRoute({ configFile, json, load, p, readBody, req }) {
   const P = require('../project'), pr = path.dirname(configFile);
   const ctx = { config: configFile, root: pr, by: 'studio' };
+  // The project's rules (rules.js): the list, and one turned on, off or taken away.
+  if (p === '/studio/rules') {
+    const R = require('../rules');
+    if (req.method === 'POST') { const a = JSON.parse((await readBody()) || '{}'); R.change(load(configFile), configFile, a.id, { on: a.on, remove: a.remove }); require('../actions').record(pr, { type: 'project', by: 'studio' }); }
+    return json({ rules: R.list(load(configFile), configFile) });
+  }
   if (p === '/studio/project' && req.method !== 'POST') {
     // The variables the config (and its preset) define, for the Project tab: what each moves; settings.inputs says which are dropped.
     let variables = [];

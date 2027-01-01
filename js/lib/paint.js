@@ -113,7 +113,8 @@ function validate(data) {
 // Whether a view shades its far side: its own rule, else whether it has one. Seen
 // from the front, the back or straight above, neither side is farther.
 const FACING = new Set(['front', 'back', 'down', 'up']);
-const shadesView = (far, v) => (far && far.views && far.views[v] !== undefined ? !!far.views[v] : !FACING.has(require('./viewkinds').kindOf(v)));
+// rules: the project's (rules.js).
+const shadesView = (far, v, rules) => (far && far.views && far.views[v] !== undefined ? !!far.views[v] : rules && rules.shade && rules.shade[v] !== undefined ? rules.shade[v] : !FACING.has(require('./viewkinds').kindOf(v)));
 // A character's colour slots (edits/paint.json), {} when none.
 function slotsOf(ch) {
   try {
@@ -161,7 +162,7 @@ function list(rig) {
 }
 
 // The rig with the paint edits applied (a copy). warn(message) for skipped ones.
-function apply(rig, paint, warn = () => {}) {
+function apply(rig, paint, warn = () => {}, rules = null) {
   if (none(paint)) return rig;
   const out = JSON.parse(JSON.stringify(rig));
   const runs = require('./partedits').runsOf(out);
@@ -207,7 +208,7 @@ function apply(rig, paint, warn = () => {}) {
       if (want.has(n.name)) seen.add(n.name);
       n.children.forEach((c) => walk(c, inFar || want.has(n.name) || want.has(n.follows), on));
     };
-    Object.entries(out.views).forEach(([v, r]) => walk(r, false, shadesView(paint.far, v)));
+    Object.entries(out.views).forEach(([v, r]) => walk(r, false, shadesView(paint.far, v, rules)));
     for (const p of want) if (!seen.has(p)) warn(`edits/paint.json: far: "${p}" isn't a part of this rig any more; skipped`);
   }
   return out;

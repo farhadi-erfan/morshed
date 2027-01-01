@@ -47,7 +47,7 @@ function colorSlots({ ch, opt, pos, say, sub }) {
 function farSide({ ch, opt, pos, say }) {
   const P = require('../paint'), saved = E.read(ch, 'paint');
   const far = { parts: [], shade: P.SHADE, colors: {}, ...(saved.far || {}) }, names = pos.slice(2);
-  const rig = readRig(ch), home = require('./anim-views').homes(rig), shaded = (v) => P.shadesView(far, v);
+  const rig = readRig(ch), home = require('./anim-views').homes(rig), shaded = (v) => P.shadesView(far, v, ch.rules);
   const rule = () => Object.keys(rig.views).map((v) => `${v}: ${shaded(v) ? 'shaded' : 'not shaded'}`).join(', ');
   if (!names.length && opt.shade === undefined && !opt.color && !opt.view) return out({ ...far, views: Object.fromEntries(Object.keys(rig.views).map((v) => [v, shaded(v)])) }, opt.json, () => (far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker (${rule()})` : `no part of ${ch.name} is marked far (morshed parts ${ch.name} far <part>...)`));
   if (names.length) {

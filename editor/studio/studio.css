@@ -469,3 +469,13 @@ main { position: relative; }
 #hUndos { display: inline-flex; } #hUndos[hidden] { display: none; }
 main > .rz-left { margin: 0 -4px 0 -8px; }
 @media (max-width: 1440px) { header .theme-pick label span { display: none; } }
+
+/* The project's rules (Project tab) */
+#pjRules h3 { margin: 18px 0 2px; font-size: 13px; }
+#pjRules[aria-busy] { opacity: .6; pointer-events: none; }
+.rlist { border-top: 1px solid var(--line); margin-top: 8px; }
+.rwho { padding: 8px 0 0; font-weight: 650; color: var(--muted); font-size: 12px; }
+.rrow { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rw { flex: 1; min-width: 0; } .rw b { display: block; font-weight: 600; } .rw > .hint { display: block; }
+.rex { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12.5px; }
+.rsw { display: inline-flex; align-items: center; gap: 6px; min-width: 52px; cursor: pointer; } .rrow > .rsw { padding-top: 3px; }
