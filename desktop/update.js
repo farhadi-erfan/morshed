@@ -8,9 +8,10 @@ const os = require('os');
 const path = require('path');
 const cp = require('child_process');
 
-const REPO = 'farhadi-erfan/rigkit';
-const LATEST = `https://raw.githubusercontent.com/${REPO}/main/package.json`;
-const TARBALL = `https://codeload.github.com/${REPO}/tar.gz/refs/heads/main`;
+// Under its new name first, then the old one.
+const REPOS = ['farhadi-erfan/morshed', 'farhadi-erfan/rigkit'];
+const LATEST = (repo) => `https://raw.githubusercontent.com/${repo}/main/package.json`;
+const TARBALL = (repo) => `https://codeload.github.com/${repo}/tar.gz/refs/heads/main`;
 const PARTS = ['bin', 'js', 'python', 'editor', 'demo', 'skill', 'templates', 'mocap', 'desktop', 'package.json', 'README.md', 'LICENSE'];
 const settings = () => process.env.RIGKIT_CONFIG_DIR || path.join(os.homedir(), '.config', 'rigkit');
 const kitsDir = () => path.join(settings(), 'app-rigkit');
@@ -22,7 +23,7 @@ function cmpVersion(a, b) {
   return 0;
 }
 const versionAt = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version; } catch (e) { return null; } };
-const whole = (dir) => ['bin/rigkit.js', 'js/lib/home.js', 'editor/studio.html', 'package.json'].every((f) => fs.existsSync(path.join(dir, f)));
+const whole = (dir) => ['js/lib/home.js', 'js/lib/serve.js', 'editor/studio.html', 'package.json'].every((f) => fs.existsSync(path.join(dir, f)));
 const VERSION = /^\d+\.\d+\.\d+$/; // also the folder's name: a downloaded one is finished only once it has it
 
 // The rigkit to run: the newest downloaded one that's newer than the app's own, else the app's own.
@@ -38,8 +39,9 @@ function reject(dir) {
   try { fs.renameSync(dir, `${dir}.broken-${Date.now()}`); return true; } catch (e) { return false; }
 }
 
-async function get(url, fetcher) {
-  const r = await fetcher(url, { signal: AbortSignal.timeout(180000) }).catch(() => null);
+async function get(address, fetcher) {
+  let r = null;
+  for (const repo of REPOS) { r = await fetcher(address(repo), { signal: AbortSignal.timeout(180000) }).catch(() => null); if (!r || r.status !== 404) break; }
   if (!r) throw new Error('Couldn\u2019t reach GitHub. Check the internet connection, then try again.');
   if (!r.ok) throw new Error(`GitHub didn\u2019t send the update (answer ${r.status}). Try again in a few minutes.`);
   return r;

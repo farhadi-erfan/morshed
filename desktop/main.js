@@ -60,12 +60,12 @@ function checkVersions(id, w) {
   if (!p) return true;
   let v; try { v = L.versionCheck(p.path); } catch (e) { return true; }
   if (v.blocked) {
-    dialog.showMessageBox(w, { type: 'warning', message: 'This project needs a newer rigkit', detail: v.blocked, buttons: ['Update the app', 'Cancel'], defaultId: 0, cancelId: 1 })
+    dialog.showMessageBox(w, { type: 'warning', message: 'This project needs a newer Morshed', detail: v.blocked, buttons: ['Update the app', 'Cancel'], defaultId: 0, cancelId: 1 })
       .then(({ response }) => { if (response === 0) update(w, p.path); });
     return false;
   }
   if (v.newer && v.runs === 'project' && !U.skipped(v.project)) {
-    dialog.showMessageBox(w, { type: 'info', message: `${p.name || path.basename(p.path)} uses a newer rigkit (${v.project}) than this app (${v.app})`, detail: 'Nothing is wrong: the project runs on its own, newer one. Updating the app brings the rest of it up to date too.', buttons: ['Update the app', 'Not now'], defaultId: 0, cancelId: 1 })
+    dialog.showMessageBox(w, { type: 'info', message: `${p.name || path.basename(p.path)} uses a newer Morshed (${v.project}) than this app (${v.app})`, detail: 'Nothing is wrong: the project runs on its own, newer one. Updating the app brings the rest of it up to date too.', buttons: ['Update the app', 'Not now'], defaultId: 0, cancelId: 1 })
       .then(({ response }) => { if (response === 0) update(w, p.path, { asked: true }); else U.skip(v.project); });
   }
   return true;
@@ -114,8 +114,8 @@ async function updateInstalled(w, project, { asked = false } = {}) {
 function update(w = focused(), project = shownIn(w), how = {}) {
   const plan = L.updatePlan();
   if (plan.how === 'download') return updateInstalled(w, project, how);
-  if (plan.how === 'manual') return dialog.showMessageBox(w, { type: 'info', message: 'Updating rigkit', detail: plan.text });
-  dialog.showMessageBox(w, { type: 'question', message: 'Update the app\u2019s rigkit?', detail: `Gets the newest rigkit into ${plan.cwd} and opens the app again. Projects with their own rigkit keep theirs.`, buttons: ['Update', 'Cancel'], defaultId: 0, cancelId: 1 }).then(async ({ response }) => {
+  if (plan.how === 'manual') return dialog.showMessageBox(w, { type: 'info', message: 'Updating Morshed', detail: plan.text });
+  dialog.showMessageBox(w, { type: 'question', message: 'Update Morshed?', detail: `Gets the newest version into ${plan.cwd} and opens the app again. Projects with their own version keep it.`, buttons: ['Update', 'Cancel'], defaultId: 0, cancelId: 1 }).then(async ({ response }) => {
     if (response !== 0) return;
     const run = (cmd, args) => new Promise((ok, no) => { const c = spawn(cmd, args, { cwd: plan.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: process.env }); let err = ''; c.stderr.on('data', (d) => { err += d; }); c.on('error', no); c.on('exit', (code) => (code === 0 ? ok() : no(new Error(err.trim().split('\n').pop() || `${cmd} stopped`)))); });
     try { for (const [cmd, args] of plan.steps) await run(cmd, args); }

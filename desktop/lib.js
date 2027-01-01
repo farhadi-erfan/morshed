@@ -79,7 +79,7 @@ function versionCheck(dir, { kit = KIT } = {}) {
   for (const f of fs.readdirSync(dir).filter((x) => /\.barare$/i.test(x))) {
     let fmt = null;
     try { const DB = require(path.join(kit, 'js', 'lib', 'state')).sqlite(); const db = new DB(path.join(dir, f), { readOnly: true }); const r = db.prepare("SELECT value FROM meta WHERE key = 'format'").get(); db.close(); fmt = r ? Number(JSON.parse(r.value)) : null; } catch (e) { /* not readable here: the studio says why */ }
-    if (fmt && fmt > B.FORMAT) return { runs: 'app', app, newer: true, blocked: `${f} was saved by a newer rigkit (project format ${fmt}; this app reads up to ${B.FORMAT}). Update the app to open it.` };
+    if (fmt && fmt > B.FORMAT) return { runs: 'app', app, newer: true, blocked: `${f} was saved by a newer Morshed (project format ${fmt}; this one reads up to ${B.FORMAT}). Update the app to open it.` };
   }
   return { runs: 'app', app };
 }
@@ -109,7 +109,7 @@ function menuTemplate({ mac, recent = [] }) {
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
-    { role: 'help', submenu: [...(mac ? [] : [{ label: 'Check for Updates\u2026', action: 'update' }]), { label: 'rigkit on GitHub', action: 'docs' }] },
+    { role: 'help', submenu: [...(mac ? [] : [{ label: 'Check for Updates\u2026', action: 'update' }]), { label: 'Morshed on GitHub', action: 'docs' }] },
   ];
 }
 

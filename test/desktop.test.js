@@ -44,7 +44,7 @@ assert.deepStrictEqual(L.versionCheck(proj), { runs: 'app', app });
 // A project file saved by a newer rigkit: blocked, with words to say why.
 { const q = B.open(path.join(proj, 'pip.barare')); q.meta('format', B.FORMAT + 1); q.close(); }
 const v = L.versionCheck(proj);
-assert.ok(v.blocked && v.newer && /newer rigkit/.test(v.blocked) && !/\.barare|JSON/i.test(v.blocked.replace('pip.barare', '')), JSON.stringify(v));
+assert.ok(v.blocked && v.newer && /newer Morshed/.test(v.blocked) && !/\.barare|JSON/i.test(v.blocked.replace('pip.barare', '')), JSON.stringify(v));
 { const q = require(path.join(ROOT, 'js', 'lib', 'state')).sqlite(); const d = new q(path.join(proj, 'pip.barare')); d.prepare("UPDATE meta SET value = ? WHERE key = 'format'").run(JSON.stringify(B.FORMAT)); d.close(); }
 // A project with its own rigkit runs it; a newer one is said, not blocked.
 const own = path.join(proj, 'node_modules', 'rigkit');
@@ -100,6 +100,7 @@ const updates = (async () => {
   // One that doesn't start, no network, and a refusal leave everything as it was, and say so.
   await assert.rejects(U.download({ fetcher: github('1.3.0', 'throw new Error("nope")') }), /doesn.t start here/);
   await assert.rejects(U.latest({ fetcher: async () => { throw new Error('x'); } }), /reach GitHub/);
+  { const asked = [], f = github('1.2.0'); await U.latest({ fetcher: async (u) => { asked.push(u); return /morshed/.test(u) ? { ok: false, status: 404 } : f(u); } }); assert.strictEqual(asked.length, 2, 'the old address when the new one has nothing'); }
   await assert.rejects(U.download({ fetcher: async () => ({ ok: false, status: 503 }) }), /503/);
   assert.deepStrictEqual(fs.readdirSync(U.kitsDir()), ['1.2.0']);
   assert.strictEqual(U.choose(make(path.join(tmp, 'app2', 'rigkit'), '2.0.0')), path.join(tmp, 'app2', 'rigkit'), 'a newer app uses its own');
