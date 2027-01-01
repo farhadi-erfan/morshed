@@ -20,8 +20,7 @@
   canvas { position: absolute; left: 0; top: 0; cursor: default; }
   #left select { width: 100%; }
   #groups label { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 12.5px; }
-  #groups label span { width: 60px; color: var(--muted); }
-  #groups label span::first-letter { text-transform: uppercase; }
+  #groups label span { display: none; }
   #groups select { flex: 1; min-width: 0; }
   #askPart { display: none; }
   body.embedded #askPart { display: inline-flex; }
@@ -30,12 +29,25 @@
   #status:empty { display: none; }
   #status.dirty { color: var(--accent-ink); }
   #layers { flex: 1; max-height: none; font-size: 12px; user-select: none; }
-  .ly { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 0; min-height: 26px; cursor: pointer; border-top: 2px solid transparent; border-bottom: 2px solid transparent; border-bottom-color: var(--rowline); white-space: nowrap; }
+  .ly { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 0; min-height: 26px; cursor: pointer; border-top: 2px solid transparent; border-bottom: 2px solid transparent; white-space: nowrap; border-radius: 5px; }
+  /* Eye and lock: there when you reach for a row, or when they're set */
+  .ly .ic:not(.set) { opacity: 0; }
+  .ly:hover .ic, .ly.on .ic, .ly .ic:focus-visible { opacity: 1; }
+  /* An expression: one row, with the look it shows; its looks open under it */
+  .ly.src .fi { width: 18px; flex: none; display: inline-flex; justify-content: center; color: var(--warn-ink); }
+  .ly.src .lk { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; border: 0; background: var(--warn-bg); color: var(--warn-ink); border-radius: 5px; padding: 1px 7px; font: inherit; font-size: 11px; cursor: pointer; }
+  .ly.src .lk:hover { box-shadow: inset 0 0 0 1px var(--warn); }
+  .ly.look .ln { width: 18px; flex: none; display: inline-flex; justify-content: center; color: var(--muted); cursor: pointer; border-radius: 4px; }
+  .ly.look .ln.off { color: var(--warn-ink); }
+  .ly.look .ln:hover { background: var(--hover); color: var(--ink); }
+  .tbar .grp.solo { display: inline-flex; gap: 4px; }
+  body.embedded .tbar .solo { display: none; }
   .ly:hover { background: var(--hover); }
   .ly.on { background: var(--sel); box-shadow: inset 3px 0 0 var(--sel-line); }
   .ly.dim .nm { color: var(--faint); }
   .ly.drop-above { border-top-color: var(--blue-ink); }
   .ly.drop-below { border-bottom-color: var(--blue-ink); }
+  .ly.dragging { opacity: .45; }
   .ly .tw { width: 16px; flex: none; text-align: center; color: var(--muted); font-size: 11px; }
   .ly .ic { width: 18px; height: 18px; flex: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); border-radius: 4px; }
   .ly .ic:hover { color: var(--ink); background: var(--hover); }
@@ -67,21 +79,21 @@
   <a id="sourceLink" href="/source" style="color:var(--accent-ink)">Source artwork (image, video frame, AI)…</a>
   <h2 title="The view of the character on the stage">View</h2>
   <div id="groups"></div>
-  <h2>Layers <button class="b help" id="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button></h2>
-  <div id="layers" role="tree" aria-label="Layers: the view's parts, front at the top" title="Front at the top. Click to select · 👁 hide · 🔒 lock · drag to restack among siblings · double-click or F2 to rename it"></div>
+  <h2>Layers <button class="b" id="showAll" hidden title="Show the parts you hid (hiding is only for looking, never saved)">Show hidden</button><button class="b help" id="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button></h2>
+  <div id="layers" role="tree" aria-label="Layers: the view's parts, front at the top" title="Front at the top. Drag a layer to change what it's in front of; double-click or F2 to rename it"></div>
   <div id="layersHint" class="hint"></div>
 </aside>
 <div id="center">
   <div class="tbar" role="toolbar" aria-label="Parts tools">
-    <button class="b" id="undo" title="Undo (Ctrl/⌘ Z)">Undo</button><button class="b" id="redo" title="Redo (Shift+Ctrl/⌘ Z or Ctrl Y)">Redo</button>
+    <span class="grp solo"><button class="b ib" id="undo" data-icon="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo"></button><button class="b ib" id="redo" data-icon="redo" title="Redo (Shift+Ctrl/⌘ Z)" aria-label="Redo"></button><span class="sep"></span></span>
+    <button class="b ib" data-k="BracketRight" data-icon="front" title="Bring forward (])" aria-label="Bring forward"></button><button class="b ib" data-k="BracketLeft" data-icon="back" title="Send back ([)" aria-label="Send back"></button>
     <span class="sep"></span>
-    <button class="b" data-k="KeyF" title="Mirror the selected part left to right (F)">Mirror</button><button class="b" data-k="KeyR" title="Set the selected part's rotation to 0 (R)">No rotation</button>
-    <button class="b" data-k="BracketLeft" title="Send the selected part one layer back ([)">Send back</button><button class="b" data-k="BracketRight" title="Bring the selected part one layer forward (])">Bring forward</button>
+    <button class="b ib" data-k="KeyF" data-icon="mirror" title="Mirror left to right (F)" aria-label="Mirror"></button><button class="b ib" data-k="KeyR" data-icon="straighten" title="Turn back to 0° (R)" aria-label="No rotation"></button>
     <span class="sep"></span>
-    <button class="b" id="hide" title="Hide the selected part to see what's behind it (H); not saved">Hide</button><button class="b" id="showAll" title="Show the parts you hid">Show hidden</button><button class="b" id="colorsBtn" title="Colour variants: name some of this character's colours (hair, robe…) and list other looks; the game picks one per copy">Colour variants…</button><button class="b" id="handsBtn" title="Draw hands with a palm and a back on this character's arms. The side that shows turns with the forearm: the back when the arm hangs, the palm when it's raised.">Two-sided hands…</button>
-    <span class="sep"></span>
-
-    <button class="b agent" id="askPart" title="Ask the assistant to split a part in two, redraw or recolour parts, or add new ones (a frowning mouth, a winking eye), about the selected part if any. You see a preview first.">✦ Ask the assistant</button>
+    <button class="b ib" id="tShapes" data-icon="shapes" title="Edit its shapes (E, or double-click it)" aria-label="Edit shapes"></button><button class="b ib" id="tSplit" data-icon="split" title="Split it into two parts (S)" aria-label="Split"></button>
+    <span class="grow"></span>
+    <button class="b" id="colorsBtn" data-icon="colours" title="Colours: near and far limbs, and other looks for the same drawing">Colours</button><button class="b ib" id="handsBtn" data-icon="hand" title="Two-sided hands: a palm and a back, turning with the arm" aria-label="Two-sided hands"></button>
+    <button class="b agent" id="askPart" title="Ask the assistant to split a part in two, redraw or recolour parts, or add new ones (a frowning mouth, a winking eye), about the selected part if any. You see a preview first.">✦ Ask</button>
   </div>
   <div id="wrap"><canvas id="cv" aria-label="The parts on the stage: drag to move, wheel to scale, Shift+wheel to rotate"></canvas></div>
 </div>
@@ -111,8 +123,10 @@ const $ = (id) => document.getElementById(id);
 let ch = '', layout = [], imgs = {}, alpha = {}, ref = null, refImg = null;
 // sel: the part Properties shows; more: other parts shift-clicked with it.
 let more = new Set();
+let whole = null; // the expression (group) picked as one: moving it takes its linked looks along
 const selAll = () => sel < 0 ? [] : [sel, ...layout.map((e, n) => (n !== sel && more.has(e[0]) && visible(e) ? n : -1)).filter((n) => n >= 0)];
-function pick(n, add) {
+function pick(n, add, g = null) {
+  whole = n >= 0 && !add ? g : null;
   if (!add || sel < 0) { more.clear(); sel = n; return; }
   if (n < 0) return;
   if (n === sel) { const rest = selAll().slice(1); more.clear(); sel = rest.length ? rest[0] : -1; rest.slice(1).forEach((i) => more.add(layout[i][0])); return; }
@@ -173,13 +187,9 @@ async function open(name) {
   try { ref = await (await fetch(`${base()}/reference.json`)).json(); if (ref.stage) [STAGE.w, STAGE.h] = ref.stage; if (!ref.image) throw new Error('no reference image'); refImg = await load(`${base()}/reference-image?t=${Date.now()}`); if (!ref.crop) ref.crop = [0, 0, refImg.naturalWidth, refImg.naturalHeight]; }
   catch (e) { ref = null; refImg = null; }
   for (const k of Object.keys(refByView)) delete refByView[k];
-  imgs = {}; alpha = {};
+  imgs = {}; alpha = {}; tinted = {};
   await Promise.all([...new Set(layout.map(file))].map(async (f) => {
-    const i = await load(`${base()}/${f}.svg?t=${Date.now()}`);
-    imgs[f] = i;
-    const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
-    const x = c.getContext('2d'); x.drawImage(i, 0, 0);
-    alpha[f] = x.getImageData(0, 0, c.width, c.height);
+    await loadImage(f);
   }));
   shown = {}; picked.clear();
   for (const e of layout) if (group(e) && !(group(e) in shown)) shown[group(e)] = option(e);
@@ -331,7 +341,7 @@ function showSel() {
   renderLayers();
   const box = $('props');
   if (sel < 0) { box.innerHTML = '<div class="empty">Click a part on the stage or in Layers.</div>'; return; }
-  const e = layout[sel], [sx, sy] = scl(e), f = file(e), n = nodeOf(f), esc = UI.esc;
+  const e = layout[sel], [sx, sy] = scl(e), f = file(e), n = nodeOf(f), esc = UI.esc, src = whole && n && n.expr && n.expr.group === whole;
   const views = LY.tree ? Object.keys(LY.tree.views) : [];
   const label = n ? n.label || n.name : f;
   const badge = n && views.length > 1 ? `<span class="vbadge" title="The ${esc(n.view)} view">${esc(n.view.charAt(0).toUpperCase() + n.view.slice(1))}</span>` : '';
@@ -340,8 +350,9 @@ function showSel() {
   const dr = DRW[f];
   const shapes = dr ? (dr.made ? 'made in the studio' : dr.changed ? 'edited by hand · the drawing changed since' : 'edited by hand (the drawing doesn\u2019t change it)') : 'as drawn';
   const opt = option(e) || group(e) ? (group(e) === 'view' ? `${option(e)} view` : `${group(e) || 'option'}: ${option(e)}`) : '';
-  box.innerHTML = `<div class="phead"><span class="lname" title="${esc(label)}">${esc(label)}</span>${badge}</div>
-    <div class="pid" title="The part's name: animations and edits use it">${esc(f)}${n && n.files.length > 1 ? ` · piece ${n.files.indexOf(f) + 1} of ${n.files.length}` : ''}</div>
+  box.innerHTML = `<div class="phead"><span class="lname" title="${esc(src ? groupWord(whole) : label)}">${src ? UI.icon('face') + ' ' + esc(groupWord(whole)) : esc(label)}</span>${badge}</div>
+    ${src ? `<div class="pkind">Every look moves with it, but the ones you detached.</div>` : ''}
+    <div class="pid" title="The part's name: animations and edits use it">${esc(src ? lab(f) : f)}${n && n.files.length > 1 ? ` · piece ${n.files.indexOf(f) + 1} of ${n.files.length}` : ''}</div>
     ${selAll().length > 1 ? `<div class="pid" title="Shift-click adds or removes parts; Esc keeps only this one. Dragging, arrows, Mirror, No rotation and Hide act on all of them.">+ ${selAll().length - 1} more selected: ${esc(selAll().slice(1).map((i) => lab(file(layout[i]))).join(', '))}</div>` : ''}
     <div class="group">Transform${ro ? ' · locked' : ''}</div>
     <div class="prow"><div class="pctl" title="Where the part's top centre is on the stage, in stage pixels"><span class="pname">Position</span><span class="vals">${hv(e[1], 'x', 'Position X')}<span class="sep">,</span>${hv(e[2], 'y', 'Position Y')}</span><span class="unit">px</span></div></div>
@@ -351,17 +362,22 @@ function showSel() {
     <div class="group">Layer</div>
     <div class="prow"><span class="lab">Order</span><span class="val">${sel + 1} of ${layout.length} (front is ${layout.length})</span></div>
     ${opt ? (group(e) === 'view' ? `<div class="prow" title="The view it's drawn in"><span class="lab">View</span><span class="val">${esc(option(e))}</span></div>` : '') : ''}
-    ${n && n.expr ? `<div class="group">${esc(groupWord(n.expr.group))}</div>
+    ${n && !n.expr && /^(left|right) /i.test(n.label || '') ? `<div class="prow"><label class="pctl" title="On the far side: a darker shade, with everything that hangs from it, in every animation of this view. Colours sets how dark."><span class="pname">Far side</span><input type="checkbox" id="pFar" ${((LY.tree.far || {}).files || []).includes(f) ? 'checked' : ''}></label></div>` : ''}
+    ${n && n.expr ? `<div class="group">${src ? 'Look' : esc(groupWord(n.expr.group))}</div>
+    ${src ? `<div class="prow"><label class="pctl"><span class="pname">Shown</span><select id="pLook">${looksIn(whole).map((x) => `<option value="${esc(x.option)}"${x.option === n.expr.option ? ' selected' : ''}>${esc(Cap(lookWord(whole, x.option)))}</option>`).join('')}</select></label></div>` : `<div class="prow"><label class="pctl" title="On: it goes along when the ${esc(groupWord(n.expr.group).toLowerCase())} is moved, turned or scaled. Off: it keeps its own place."><span class="pname">Moves with ${esc(groupWord(n.expr.group).toLowerCase())}</span><input type="checkbox" id="pLink" ${n.expr.loose ? '' : 'checked'}></label></div>`}
     <div class="prow"><span class="val">${worn(n.expr) ? 'The one it has, in every animation that doesn\u2019t pick another' : 'Shown here to look at or edit'}</span></div>
-    <div class="acts">${worn(n.expr) ? '' : `<button class="b primary" data-do="wear" title="Every animation that doesn't pick another shows it">Use this ${esc(groupWord(n.expr.group).toLowerCase())}</button>`}<button class="b" data-do="newlook" title="A new one, starting as a copy of this one in every view">New expression…</button></div>` : ''}
+    <div class="acts">${worn(n.expr) ? '' : `<button class="b primary" data-do="wear" title="Every animation that doesn't pick another shows it">Use this ${esc(groupWord(n.expr.group).toLowerCase())}</button>`}<button class="b" data-do="newlook" title="A new one, starting as a copy of this one in every view">New look…</button></div>` : ''}
     <div class="group">Shapes</div>
     <div class="prow"><span class="val${dr && dr.changed ? ' warn' : ''}">${esc(shapes)}</span></div>
     <div class="acts"><button class="b" data-do="shapes" title="The part alone, to edit its shapes and points (E, or double-click it)">Edit shapes…</button><button class="b" data-do="split" title="Move some of its shapes into a new part (S)">Split…</button></div>`;
+  { const pf = $('pFar'); if (pf) pf.onchange = () => setFar(n, pf.checked); }
   if (ro) box.querySelectorAll('.hot').forEach((h) => { h.classList.remove('hot'); h.removeAttribute('tabindex'); });
   const m = $('pMirror'); if (m) m.onchange = () => act('KeyF', false);
   if (n && n.expr) {
     const w = box.querySelector('[data-do="wear"]'); if (w) w.onclick = () => wear(n.expr.group, n.expr.option);
     box.querySelector('[data-do="newlook"]').onclick = () => newLook(n.expr);
+    const pl = $('pLook'); if (pl) pl.onchange = () => selectLook(n.expr.group, pl.value, true);
+    const pk = $('pLink'); if (pk) pk.onchange = () => setLink(n.expr, pk.checked);
   }
   box.querySelector('[data-do="shapes"]').onclick = () => openShapes();
   box.querySelector('[data-do="split"]').onclick = () => openShapes({ split: true });
@@ -374,10 +390,11 @@ const PHOT = {
   set: (h, v) => {
     if (sel < 0) return;
     snapshot('hot' + sel + h.dataset.key);
-    const e = layout[sel], [sx, sy] = scl(e), k = h.dataset.key;
+    const e = layout[sel], [sx, sy] = scl(e), k = h.dataset.key, was = e.slice();
     if (k === 'x') e[1] = v; else if (k === 'y') e[2] = v; else if (k === 'rot') e[4] = +(+v).toFixed(1);
     else if (k === 'sx') e[3] = [+(Math.sign(sx || 1) * v / 100).toFixed(4), sy];
     else if (k === 'sy') e[3] = [sx, +(v / 100).toFixed(4)];
+    carry(e, was);
     changed();
   },
   cancel: () => showSel(),
@@ -409,7 +426,7 @@ cv.addEventListener('pointerdown', (ev) => {
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   const p = toStage(ev), n = hit(p);
   if (ev.shiftKey) { pick(n, true); revealSel(); renderLayers(); draw(); return; }
-  if (!(n >= 0 && (n === sel || more.has(layout[n][0])))) pick(n, false);
+  if (!(n >= 0 && (n === sel || more.has(layout[n][0])))) { const nd = n >= 0 && nodeOf(file(layout[n])); pick(n, false, nd && nd.expr ? nd.expr.group : null); } // on the stage, a mouth is the whole mouth
   else if (n !== sel) { more.add(layout[sel][0]); more.delete(layout[n][0]); sel = n; }
   if (sel >= 0) { drag = { p, at: selAll().filter((i) => !locked.has(layout[i][0])).map((i) => [layout[i], layout[i][1], layout[i][2]]), moved: false }; cv.setPointerCapture(ev.pointerId); }
   revealSel();
@@ -419,20 +436,21 @@ cv.addEventListener('pointermove', (ev) => {
   if (!drag) { cv.style.cursor = hit(toStage(ev)) >= 0 ? 'grab' : 'default'; return; }
   const p = toStage(ev);
   if (!drag.moved) { snapshot(); drag.moved = true; }
-  for (const [e, l, t] of drag.at) { e[1] = l + p.x - drag.p.x; e[2] = t + p.y - drag.p.y; } changed();
+  for (const [e, l, t] of drag.at) { const was = e.slice(); e[1] = l + p.x - drag.p.x; e[2] = t + p.y - drag.p.y; carry(e, was); } changed();
 });
 cv.addEventListener('pointerup', () => (drag = null));
 cv.addEventListener('wheel', (ev) => {
   if (sel < 0 || locked.has(layout[sel][0])) return;
   ev.preventDefault();
   snapshot('wheel' + sel + (ev.shiftKey ? 'r' : 's'));
-  const e = layout[sel];
+  const e = layout[sel], was0 = e.slice();
   if (ev.shiftKey) e[4] = +(e[4] + Math.sign(ev.deltaY || ev.deltaX) * 1.5).toFixed(1);
   else {
     const [sx, sy] = scl(e), f = Math.exp(-ev.deltaY * 0.0015), w = imgs[file(e)].naturalWidth;
     // Keep the top centre where it is.
     e[3] = [+(sx * f).toFixed(4), +(sy * f).toFixed(4)];
   }
+  carry(e, was0);
   changed();
 }, { passive: false });
 
@@ -467,13 +485,16 @@ function act(code, shift, ev) {
   snapshot(code.startsWith('Arrow') ? 'nudge' + sel : '');
   // Moves, mirror and rotation go to every selected part that isn't locked.
   const all = selAll().filter((i) => !locked.has(layout[i][0])).map((i) => layout[i]), step = shift ? 10 : 1;
+  const wases = all.map((e) => e.slice());
   const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
   if (moves[code]) { if (ev) ev.preventDefault(); for (const e of all) { e[1] += moves[code][0]; e[2] += moves[code][1]; } }
   else if (code === 'KeyF') for (const e of all) { const [sx, sy] = scl(e); e[3] = [-sx, sy]; }
   else if (code === 'KeyR') for (const e of all) e[4] = 0;
+  else if (LY.tree && code.startsWith('Bracket')) { past.pop(); return nudgeOrder(code === 'BracketRight'); }
   else if (code === 'BracketLeft' && sel > 0) { [layout[sel - 1], layout[sel]] = [layout[sel], layout[sel - 1]]; sel--; }
   else if (code === 'BracketRight' && sel < layout.length - 1) { [layout[sel + 1], layout[sel]] = [layout[sel], layout[sel + 1]]; sel++; }
   else return;
+  all.forEach((e, i) => carry(e, wases[i]));
   changed();
 }
 document.querySelectorAll('.tbar button[data-k]').forEach((b) => (b.onclick = () => act(b.dataset.k, false)));
@@ -482,8 +503,8 @@ function hidePart() {
   const names = selAll().map((i) => layout[i][0]);
   names.forEach((k) => hidden.add(k)); status(`Hid ${names.length > 1 ? names.length + ' parts' : lab(names[0])} (Show hidden brings ${names.length > 1 ? 'them' : 'it'} back)`); sel = -1; more.clear(); draw(); renderLayers();
 }
-$('hide').onclick = hidePart;
-$('showAll').onclick = () => { const n = hidden.size; hidden.clear(); status(n ? `Showing ${n} hidden part${n > 1 ? 's' : ''} again` : 'Nothing is hidden'); draw(); };
+$('tShapes').onclick = () => openShapes(); $('tSplit').onclick = () => openShapes({ split: true });
+$('showAll').onclick = () => { const n = hidden.size; hidden.clear(); status(n ? `Showing ${n} hidden part${n > 1 ? 's' : ''} again` : 'Nothing is hidden'); draw(); renderLayers(); };
 $('undo').onclick = () => undo(false);
 $('redo').onclick = () => undo(true);
 
@@ -497,7 +518,7 @@ function snapshot(kind = '', svg = null) {
   const merge = !svg && kind && kind === lastKind && Date.now() - lastSnap < 600;
   lastSnap = Date.now(); lastKind = kind;
   if (merge) return;
-  past.push({ layout: JSON.stringify(layout), svg }); if (past.length > 200) past.shift();
+  past.push({ layout: JSON.stringify(layout), svg, tree: LY.tree, gen: treeStamp }); if (past.length > 200) past.shift();
   future = [];
 }
 async function undo(redo = false) {
@@ -513,9 +534,10 @@ async function undo(redo = false) {
   if (step.svg) {
     try { await vrestore(step.svg, redo); } catch (e) { return status((redo ? 'Redo' : 'Undo') + ' failed: ' + e.message); }
   }
-  from.pop(); to.push({ layout: JSON.stringify(layout), svg: step.svg });
+  from.pop(); to.push({ layout: JSON.stringify(layout), svg: step.svg, tree: LY.tree, gen: treeStamp });
+  if (step.tree && step.gen === treeStamp) LY.tree = step.tree;
   const name = sel >= 0 ? layout[sel][0] : null;
-  layout = JSON.parse(step.layout);
+  layout = JSON.parse(step.layout); if (step.gen !== treeStamp) sortTree();
   sel = name ? layout.findIndex((e) => e[0] === name) : -1;
   lastKind = ''; changed();
   if (step.svg) status(`${redo ? 'Redid' : 'Undid'} the shape edits to ${lab(step.svg.file)}`);
@@ -577,10 +599,11 @@ async function loadDrawing() {
   if (changed.length) status(`The drawing now draws ${changed.map(lab).join(', ')} differently since ${changed.length > 1 ? 'their' : 'its'} shapes were edited (your edit is kept). Double-click ${changed.length > 1 ? 'one' : 'it'} to keep the edit or revert to the drawing.`);
   showSel();
 }
-async function loadLayers() {
-  LY.tree = null;
+async function loadLayers({ quiet = false } = {}) { // quiet: the same character again; its list stays until the new one is here
+  if (!quiet) LY.tree = null;
   try { const r = await fetch(`${base()}/layers.json`); if (r.ok) LY.tree = await r.json(); else LY.note = r.status === 404 ? 'this character isn\'t in the project\'s settings' : 'the layer list didn\'t load'; } catch (e) { LY.note = 'the layer list didn\'t load'; }
   treeStamp++;
+  await tint();
   if (LY.tree) { const walk = (n) => { if (n.expr && n.expr.def && !picked.has(n.expr.group)) shown[n.expr.group] = n.expr.def; (n.children || []).forEach(walk); }; Object.values(LY.tree.views || {}).forEach(walk); }
   buildGroups(); renderLayers(); draw();
 }
@@ -614,10 +637,22 @@ function renderLayers() {
     // A part drawn past its own group sits in stand-ins that move as the group does: only the part shows.
     if (n.follows) return [...n.children].reverse().forEach((c) => walk(c, depth));
     box.append(layerRow(n, depth, selFile));
-    if (!LY.collapsed.has(n.name)) [...n.children].reverse().forEach((c) => walk(c, depth + 1)); // later children draw in front
+    if (LY.collapsed.has(n.name)) return;
+    const met = new Set();
+    for (const c of [...n.children].reverse()) { // later children draw in front
+      const g = c.expr && c.expr.group;
+      if (!g) { walk(c, depth + 1); continue; }
+      if (met.has(g)) continue; met.add(g);
+      const looks = n.children.filter((x) => x.expr && x.expr.group === g).reverse();
+      box.append(sourceRow(g, looks, depth + 1, selFile));
+      if (LY.open.has(g)) looks.forEach((x) => walk(x, depth + 2));
+      else looks.filter((x) => exprOn(x.expr)).forEach((x) => x.children.forEach((k) => walk(k, depth + 2)));
+    }
   };
   if (root) walk(root, 0);
   box.scrollTop = keepScroll;
+  $('showAll').hidden = !hidden.size;
+  document.querySelectorAll('.tbar [data-k], #tShapes, #tSplit').forEach((b) => { b.disabled = sel < 0; });
 }
 // Layers icons: drawn in the text colour, so they read in both themes.
 const svgIc = (d) => `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -647,9 +682,16 @@ function layerRow(n, depth, selFile) {
   const lk = document.createElement('span'); lk.className = 'ic' + (allLocked ? ' set' : ''); lk.innerHTML = allLocked ? ICON.lock : ICON.unlock; lk.title = allLocked ? 'Unlock' : 'Lock: no clicking or dragging it on the stage';
   lk.onclick = (ev) => { ev.stopPropagation(); for (const i of ents) allLocked ? locked.delete(layout[i][0]) : locked.add(layout[i][0]); renderLayers(); };
   const nm = document.createElement('span'); nm.className = 'nm';
-  nm.textContent = n.label || n.name;
+  nm.textContent = n.expr ? (n.label || n.name).replace(new RegExp(`^${groupWord(n.expr.group)}: `, 'i'), '').replace(/^./, (x) => x.toUpperCase()) : n.label || n.name;
   nm.title = [`name: ${n.name}`, n.files.length > 1 ? `drawn in ${n.files.length} pieces (${n.files.join(', ')}), with its children drawn between them` : '', n.orig && n.orig !== n.name ? `called ${n.orig} in the drawing` : '', n.studio ? 'made in the studio' : '', n.files.length ? '' : 'no art of its own (only its children)'].filter(Boolean).join('\n');
-  r.append(tw, eye, lk, nm);
+  if (n.expr) {
+    // A look: linked to its expression's place, or on its own.
+    r.classList.add('look');
+    const ln = document.createElement('span'), w = groupWord(n.expr.group).toLowerCase(); ln.className = 'ln' + (n.expr.loose ? ' off' : ''); ln.innerHTML = UI.icon(n.expr.loose ? 'unlink' : 'link', 13);
+    ln.title = n.expr.loose ? `Keeps its own place when the ${w} moves. Click to link it.` : `Moves with the ${w}. Click to detach it.`;
+    ln.onclick = (ev) => { ev.stopPropagation(); setLink(n.expr, !!n.expr.loose); };
+    r.append(tw, ln, nm);
+  } else r.append(tw, nm);
   const ed = n.files.filter((f) => DRW[f]);
   if (ed.length) { const d = document.createElement('span'); d.className = 'ed'; d.textContent = '●'; d.title = ed.some((f) => DRW[f].changed) ? 'Shapes edited; the drawing has changed since' : 'Shapes edited'; r.append(d); }
   if (n.expr) {
@@ -661,6 +703,7 @@ function layerRow(n, depth, selFile) {
     t.onclick = (ev) => { ev.stopPropagation(); if (!on) wear(n.expr.group, n.expr.option); };
     r.append(t);
   }
+  if (!n.expr) r.append(eye, lk);
   r.onmousedown = (ev) => { if (ev.shiftKey) ev.preventDefault(); }; // no text selection on shift-click
   r.onclick = (ev) => {
     const vis = own.filter((i) => visible(layout[i]));
@@ -670,23 +713,7 @@ function layerRow(n, depth, selFile) {
     else status(`${n.label || n.name} has no art of its own; its children do`);
   };
   r.ondblclick = (ev) => { ev.stopPropagation(); if (!n.flat) renameStart(n.name); };
-  // Drag to restack among siblings.
-  r.draggable = !n.flat || true;
-  r.ondragstart = (ev) => { LY.dragging = n; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', n.name); };
-  r.ondragover = (ev) => {
-    if (!LY.dragging || LY.dragging === n) return;
-    ev.preventDefault();
-    const b = r.getBoundingClientRect(), above = ev.clientY < b.top + b.height / 2;
-    r.classList.toggle('drop-above', above); r.classList.toggle('drop-below', !above);
-  };
-  r.ondragleave = () => r.classList.remove('drop-above', 'drop-below');
-  r.ondrop = (ev) => {
-    ev.preventDefault();
-    const above = r.classList.contains('drop-above');
-    r.classList.remove('drop-above', 'drop-below');
-    const a = LY.dragging; LY.dragging = null;
-    if (a && a !== n) restack(a, n, above);
-  };
+  dragRow(r, n);
   return r;
 }
 // ---- expressions: one group (the mouth), several looks, picked right in Layers ----
@@ -696,25 +723,26 @@ const lookWord = (g, o) => { const t = LY.tree; return (t && t.names && (t.names
 // On the stage only: to look at one, or edit it.
 function showLook(x) { shown[x.group] = x.option; picked.add(x.group); }
 // A change to the expressions, saved: this page takes it, and the studio builds it for every tab.
-async function exprCmd(args) {
+async function exprCmd(args, plain = false) { // plain: another parts command, not an expressions one
   UNSEEN = null;
   if (dirty) await save();
   if (dirty) return null; // the save failed, and said so
-  const r = await fetch(U('/studio/edit-cmd'), { method: 'POST', body: JSON.stringify({ tool: 'parts', character: LY.tree.character, args: ['expressions', ...args], json: args[0] === 'new' }) });
+  const r = await fetch(U('/studio/edit-cmd'), { method: 'POST', body: JSON.stringify({ tool: 'parts', character: LY.tree.character, args: plain ? args : ['expressions', ...args], json: args[0] === 'new' }) });
   const text = await r.text(); let j = null; try { j = JSON.parse(text); } catch (e) { /* an error, in words */ }
   if (!r.ok) { status((j && j.error) || text || 'That didn\u2019t work.'); return null; }
-  const was = { ...shown };
+  const was = { ...shown }, mine = sel >= 0 ? layout[sel][0] : null;
   await open(ch);
   if (was.view) { shown.view = was.view; shown.copy = was.copy; picked.add('view'); }
   buildGroups();
+  if (mine) { const i = layout.findIndex((e) => e[0] === mine); if (i >= 0 && visible(layout[i])) { pick(i, false); draw(); renderLayers(); } }
   if (parent !== window) parent.postMessage({ rigkit: 'parts-saved', character: ch }, '*');
   return j ? j.out : true;
 }
 const lookNode = (g, o) => { let hit = null; const walk = (n) => { if (n.expr && n.expr.group === g && (n.expr.options || [n.expr.option]).includes(o) && n.files.length) hit = hit || n; n.children.forEach(walk); }; if (LY.tree && LY.tree.views[curView()]) walk(LY.tree.views[curView()]); return hit; };
-function selectLook(g, o) {
+function selectLook(g, o, all = false) {
   shown[g] = o; picked.add(g);
   const n = lookNode(g, o), i = n ? entriesOf(n.files)[0] : null;
-  if (i != null) pick(i, false);
+  if (i != null) pick(i, false, all ? g : null);
   draw(); renderLayers();
 }
 async function wear(g, o) {
@@ -739,12 +767,26 @@ function parentOf(target) {
   walk(LY.tree.views[curView()], LY.tree.views[curView()]);
   return found;
 }
-// Move a's entries in front of (above) or behind b's, in the layout order.
+// Move a in front of (above) or behind b: in the layout, and in the list right away.
+// An expression moves as one, with every look. Past another limb it still hangs
+// from, and moves with, its own.
+const looksAt = (g) => { let out = []; const walk = (n) => { const l = n.children.filter((c) => c.expr && c.expr.group === g); if (l.length && !out.length) out = l; n.children.forEach(walk); }; if (LY.tree && LY.tree.views[curView()]) walk(LY.tree.views[curView()]); return out; };
+const nodesOf = (x) => (x.source ? looksAt(x.source) : [x]);
 function restack(a, b, above) {
-  if (!a.flat && parentOf(a) !== parentOf(b)) return status(`${a.label || a.name} and ${b.label || b.name} have different parents: drag among siblings (moving a part to another parent isn't supported here)`);
-  const af = subtreeFiles(a), bf = subtreeFiles(b);
+  const word = (x) => x.label || x.name, holds = (x, y) => x === y || x.children.some((c) => holds(c, y));
+  const as = nodesOf(a); let bs = nodesOf(b);
+  // Another limb's layers move with that limb, so nothing of ours fits between them: it goes past the whole limb.
+  if (LY.tree && LY.tree.views[curView()] && as.length && bs.length && !holds(bs[0], as[0])) {
+    let n = LY.tree.views[curView()], up = null;
+    while (n && holds(n, as[0]) && holds(n, bs[0])) { up = n; n = n.children.find((c) => holds(c, as[0]) && holds(c, bs[0])); }
+    const limb = up && up.children.find((c) => holds(c, bs[0]));
+    if (limb && limb !== bs[0] && !limb.follows && !(bs.length > 1 && up.children.includes(bs[0]))) { b = limb; bs = [limb]; }
+  }
+  if (as.some((x) => bs.some((y) => holds(x, y)))) return status(`${word(a)} can\u2019t go inside itself.`);
+  if (LY.tree && (as[0] === LY.tree.views[curView()] || bs[0] === LY.tree.views[curView()])) return status('The whole body holds every layer: it has no front or back.');
+  const af = as.flatMap(subtreeFiles), bf = bs.flatMap(subtreeFiles).filter((f) => !af.includes(f));
   const moving = layout.filter((e) => af.includes(file(e)));
-  if (!moving.length) return status(`${a.label || a.name} has nothing to restack`);
+  if (!moving.length) return status(`${word(a)} has nothing to restack`);
   snapshot();
   const selName = sel >= 0 ? layout[sel][0] : null;
   const rest = layout.filter((e) => !af.includes(file(e)));
@@ -753,8 +795,109 @@ function restack(a, b, above) {
   rest.splice(at, 0, ...moving);
   layout = rest;
   sel = selName ? layout.findIndex((e) => e[0] === selName) : -1;
-  changed();
-  status(`${a.label || a.name} is now ${above ? 'in front of' : 'behind'} ${b.label || b.name}. Save layout keeps it.`);
+  let past1 = null;
+  if (LY.tree && !a.flat) {
+    const from = parentOf(as[0]), to = parentOf(bs[0]), names = as.map((x) => x.name), refs = bs.map((x) => x.name);
+    LY.tree = JSON.parse(JSON.stringify(LY.tree)); // the list before stays with Undo
+    let took = []; const root = LY.tree.views[curView()];
+    const take = (n) => { took.push(...n.children.filter((c) => names.includes(c.name))); n.children = n.children.filter((c) => !names.includes(c.name)); n.children.forEach(take); };
+    take(root);
+    const put = (n) => { const i = n.children.map((c, k) => (refs.includes(c.name) ? k : -1)).filter((k) => k >= 0); if (!i.length) return n.children.some(put); const own = from === to || !from ? took : [{ name: `${from.name}-for-${names[0]}`, files: [], follows: from.name, children: took }]; n.children.splice(above ? i[i.length - 1] + 1 : i[0], 0, ...own); return true; };
+    put(root);
+    if (from !== to && from) past1 = word(from);
+  }
+  LY.stamped = false; treeChanged(); changed(); renderLayers();
+  status(`${word(a)} is now ${above ? 'in front of' : 'behind'} ${word(b)}${past1 ? `, and still moves with ${past1}` : ''}. Save layout keeps it.`);
+}
+// What's hidden under what is worked out again after the list changes.
+function treeChanged() { UNDER = { key: null, files: new Set(), off: new Set(), ex: new Map() }; }
+// The list in the layout's order (after an undo past a save).
+function sortTree() {
+  if (!LY.tree) return;
+  LY.tree = JSON.parse(JSON.stringify(LY.tree)); const at = new Map(layout.map((e, i) => [file(e), i]));
+  const rank = (n) => { const own = n.files.map((f) => at.get(f)).filter((i) => i != null); return own.length ? Math.max(...own) : Math.max(-1, ...n.children.map(rank)); };
+  const walk = (n) => { n.children.sort((a, b) => rank(a) - rank(b)); n.children.forEach(walk); };
+  Object.values(LY.tree.views).forEach(walk); treeChanged();
+}
+// One step forward or back: past the next layer beside it, else past the part that holds it.
+function nudgeOrder(forward) {
+  const me = nodeIn(file(layout[sel])); if (!me) return;
+  const it = me.expr ? { source: me.expr.group, label: groupWord(me.expr.group) } : me;
+  const mine = nodesOf(it);
+  const up = parentOf(mine[0]); if (!up) return status('The whole body holds every layer: it has no front or back.');
+  const list = []; const flat = (n) => n.children.forEach((c) => (c.follows ? flat(c) : list.push(c))); flat(up);
+  const i = forward ? Math.max(...mine.map((x) => list.indexOf(x))) + 1 : Math.min(...mine.map((x) => list.indexOf(x))) - 1;
+  const next = list[i];
+  if (next) return restack(it, next.expr ? { source: next.expr.group, label: groupWord(next.expr.group) } : next, forward);
+  if (up === LY.tree.views[curView()]) return status(`${it.label || it.name} is already ${forward ? 'in front of' : 'behind'} everything.`);
+  return restack(it, up, forward);
+}
+function nodeIn(f) { let hit = null; const walk = (n) => { if (n.files.includes(f)) hit = hit || n; n.children.forEach(walk); }; if (LY.tree && LY.tree.views[curView()]) walk(LY.tree.views[curView()]); return hit; }
+// ---- an expression as one thing: its source row, and the looks that follow it --------------
+const Cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const looksIn = (g) => { const seen = new Set(), out = []; for (const n of looksAt(g)) for (const o of n.expr.options || [n.expr.option]) if (!seen.has(o)) { seen.add(o); out.push({ option: o, node: n }); } return out; };
+function sourceRow(g, looks, depth, selFile) {
+  const r = document.createElement('div'), word = groupWord(g), now = looks.find((x) => exprOn(x.expr)) || looks[0], o = shown[g] || now.expr.def, src = { source: g, label: word };
+  r.className = 'ly src' + (whole === g && selFile ? ' on' : ''); r.setAttribute('role', 'treeitem'); r.setAttribute('aria-expanded', LY.open.has(g)); r.dataset.source = g;
+  r.style.paddingLeft = depth * 12 + 'px';
+  const tw = document.createElement('span'); tw.className = 'tw'; tw.textContent = LY.open.has(g) ? '▾' : '▸'; tw.title = `${looksIn(g).length} looks`;
+  tw.onclick = (ev) => { ev.stopPropagation(); LY.open.has(g) ? LY.open.delete(g) : LY.open.add(g); renderLayers(); };
+  const fi = document.createElement('span'); fi.className = 'fi'; fi.innerHTML = UI.icon('face', 15); fi.title = 'An expression: one place, several looks';
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = word;
+  const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'lk'; lk.textContent = `${Cap(lookWord(g, o))} ▾`; lk.title = `The look shown here. Pick another to see or edit it.`;
+  lk.onclick = (ev) => {
+    ev.stopPropagation(); const b = lk.getBoundingClientRect();
+    UI.menu(b.left, b.bottom + 4, [...looksIn(g).map((x) => ({ label: `${x.option === o ? '✓ ' : ''}${Cap(lookWord(g, x.option))}${x.option === now.expr.def ? ' (usual)' : ''}`, run: () => selectLook(g, x.option, true) })), '-', ...(o !== now.expr.def ? [{ label: `Make ${Cap(lookWord(g, o))} the usual one`, run: () => wear(g, o) }] : []), { label: 'New look…', run: () => newLook(now.expr) }]);
+  };
+  r.append(tw, fi, nm, lk);
+  r.onclick = () => selectLook(g, o, true);
+  dragRow(r, src);
+  return r;
+}
+// The looks that go along with e, the one shown: all of its expression's in this view but the detached.
+function followers(e) {
+  if (!whole || !LY.tree) return [];
+  const mine = nodeIn(file(e)); if (!mine || !mine.expr || mine.expr.group !== whole) return [];
+  const files = looksAt(whole).filter((n) => !n.expr.loose).flatMap((n) => n.files);
+  return entriesOf(files).map((i) => layout[i]).filter((x) => x !== e && !more.has(x[0]) && !locked.has(x[0]));
+}
+// e went from `was` to where it is now: its followers make the same move, about its own pivot.
+function carry(e, was) {
+  const wide = (x) => imgs[file(x)].naturalWidth / 2, rad = (d) => ((d || 0) * Math.PI) / 180;
+  const [ax, ay] = scl(was), [bx, by] = scl(e), p0 = [was[1] + wide(was), was[2]], p1 = [e[1] + wide(e), e[2]], r0 = rad(was[4]), r1 = rad(e[4]);
+  for (const f of followers(e)) {
+    // Undo the old scale and turn, then do the new ones (the stage scales after it turns).
+    const x = (f[1] + wide(f) - p0[0]) / ax, y = (f[2] - p0[1]) / ay, d = r1 - r0, [fx, fy] = scl(f);
+    const u = x * Math.cos(d) - y * Math.sin(d), v = x * Math.sin(d) + y * Math.cos(d);
+    f[1] = p1[0] + u * bx - wide(f); f[2] = p1[1] + v * by;
+    if (ax !== bx || ay !== by) f[3] = [+((fx * bx) / ax).toFixed(4), +((fy * by) / ay).toFixed(4)];
+    if (d) f[4] = +((f[4] || 0) + (e[4] || 0) - (was[4] || 0)).toFixed(1);
+    f[1] = +f[1].toFixed(2); f[2] = +f[2].toFixed(2);
+  }
+}
+async function setLink(x, on) {
+  const g = x.group, o = x.option;
+  if (!(await exprCmd([on ? 'link' : 'detach', g, o]))) return;
+  LY.open.add(g); selectLook(g, o);
+  status(on ? `${Cap(lookWord(g, o))} moves with the ${groupWord(g).toLowerCase()} again.` : `${Cap(lookWord(g, o))} keeps its own place now when the ${groupWord(g).toLowerCase()} moves.`);
+}
+// A row that can be dragged, and dropped on.
+function dragRow(r, n) {
+  r.draggable = true;
+  r.ondragstart = (ev) => { LY.dragging = n; r.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', n.label || n.name); };
+  r.ondragend = () => { LY.dragging = null; r.classList.remove('dragging'); document.querySelectorAll('.drop-above, .drop-below').forEach((x) => x.classList.remove('drop-above', 'drop-below')); };
+  r.ondragover = (ev) => {
+    const a = LY.dragging; if (!a || a === n || (a.source && a.source === n.source)) return;
+    ev.preventDefault();
+    const b = r.getBoundingClientRect(), above = ev.clientY < b.top + b.height / 2;
+    r.classList.toggle('drop-above', above); r.classList.toggle('drop-below', !above);
+  };
+  r.ondragleave = () => r.classList.remove('drop-above', 'drop-below');
+  r.ondrop = (ev) => {
+    ev.preventDefault(); const above = r.classList.contains('drop-above'), a = LY.dragging; LY.dragging = null;
+    r.classList.remove('drop-above', 'drop-below');
+    if (a && a !== n) restack(a.expr ? { source: a.expr.group, label: groupWord(a.expr.group) } : a, n.expr ? { source: n.expr.group, label: groupWord(n.expr.group) } : n, above);
+  };
 }
 function revealSel() {
   if (sel < 0 || !LY.tree) return renderLayers();
@@ -764,6 +907,7 @@ function revealSel() {
   const walk = (n, trail) => { if (n.files.includes(f)) { path.push(...trail); return true; } return n.children.some((c) => walk(c, [...trail, n.name])); };
   walk(LY.tree.views[curView()], []);
   for (const p of path) LY.collapsed.delete(p);
+  const me = nodeIn(f); if (me && me.expr && whole !== me.expr.group) LY.open.add(me.expr.group);
   renderLayers();
   const row = $('layers').querySelector('.ly.on'); if (row) row.scrollIntoView({ block: 'nearest' });
 }
@@ -836,8 +980,28 @@ const VH = new Map();
 const vkey = (f) => `${ch}/${f}`;
 let SE = null; // the open shape editor
 
+// The stage shows the colours the built character has: the ones changed since the
+// drawing, and the far side's. Drawn ones are kept under it, for shape editing.
+let tinted = {};
+const fartherOf = (c, far) => (far.colors || {})[c] || '#' + [1, 3, 5].map((k, i) => Math.round(parseInt(c.slice(k, k + 2), 16) * (1 - far.shade) + [26, 8, 6][i] * far.shade).toString(16).padStart(2, '0')).join('');
+function tintKey(f) { const t = LY.tree; if (!t || !t.far) return ''; const isFar = t.far.files.includes(f); return isFar || Object.keys(t.colours).length ? JSON.stringify([t.colours, isFar && t.far.shade, isFar && t.far.colors]) : ''; }
+async function shownImage(f) {
+  const url = `${base()}/${f}.svg?t=${Date.now()}`, key = tintKey(f); tinted[f] = key;
+  if (!key) return load(url);
+  const { colours, far } = LY.tree, isFar = far.files.includes(f);
+  const txt = (await (await fetch(url)).text()).replace(/#[0-9a-f]{6}\b/gi, (c) => { const n = colours[c.toLowerCase()] || c.toLowerCase(); return isFar && /^#/.test(n) ? fartherOf(n, far) : n; });
+  const u = URL.createObjectURL(new Blob([txt], { type: 'image/svg+xml' }));
+  try { return await load(u); } finally { URL.revokeObjectURL(u); }
+}
+async function tint() { await Promise.all(Object.keys(imgs).filter((f) => (tinted[f] || '') !== tintKey(f)).map((f) => loadImage(f).catch(() => {}))); }
+// A limb on the far side is drawn darker, with all that hangs from it.
+async function setFar(n, on) {
+  status(on ? 'Shading the far side…' : 'Taking the far shade off…');
+  if (!(await exprCmd(['far', n.name, ...(on ? [] : ['--clear'])], true))) return;
+  status(`${n.label || n.name} is ${on ? 'on the far side now: a darker shade, in every tab' : 'the near colour again'}.`);
+}
 async function loadImage(f) {
-  const i = await load(`${base()}/${f}.svg?t=${Date.now()}`);
+  const i = await shownImage(f);
   imgs[f] = i;
   const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
   const x = c.getContext('2d'); x.drawImage(i, 0, 0);
@@ -1084,7 +1248,7 @@ function saveButton() {
 }
 setInterval(saveButton, 200);
 // The studio says when the saved layout is in the character.
-addEventListener('message', (ev) => { if (ev.source === parent && ev.data && ev.data.rigkit === 'parts-applied') { SAVING = ''; saveButton(); ev.data.ok ? savedSay('Saved, in every tab.') : status('Saved, but applying it failed: ' + (ev.data.error || 'see the Build tab')); } });
+addEventListener('message', (ev) => { if (ev.source === parent && ev.data && ev.data.rigkit === 'parts-applied') { SAVING = ''; saveButton(); if (ev.data.ok && !dirty) loadLayers({ quiet: true }); ev.data.ok ? savedSay('Saved, in every tab.') : status('Saved, but applying it failed: ' + (ev.data.error || 'see the Build tab')); } });
 $('refop').oninput = draw; $('refTop').onchange = draw;
 $('char').onchange = async () => { if (!dirty || (await UI.confirm('Discard the unsaved changes?', 'The changes to these parts aren\'t saved.', { ok: 'Discard', danger: true }))) open($('char').value); else $('char').value = ch; };
 addEventListener('resize', () => { fit(); draw(); });
@@ -1110,6 +1274,7 @@ addEventListener('hashchange', async () => {
 });
 $('sourceLink').onclick = (ev) => { if (ch) $('sourceLink').href = U('/source#') + ch; };
 if (window.top !== window) document.body.classList.add('embedded');
+UI.resizable($('left'), { key: 'pLeft', edge: 'right' }); UI.resizable($('right'), { key: 'pRight', edge: 'left', min: 210 });
 
 // Colour variants live in the studio (it builds and previews them).
 (() => { const b = document.getElementById('handsBtn'); if (parent === window) { b.hidden = true; return; } b.onclick = () => parent.postMessage({ rigkit: 'hands' }, '*'); })();

@@ -110,8 +110,8 @@ function read(charDir) {
 }
 const hasRules = (pe) => !!(pe.drawRules && Object.keys(pe.drawRules).length);
 const hasParents = (pe) => !!(pe.parents && Object.keys(pe.parents).length);
-const extras = (pe) => ({ ...(hasRules(pe) ? { drawRules: pe.drawRules } : {}), ...(hasParents(pe) ? { parents: pe.parents } : {}) }); // not the editor's layout to change
-const none = (pe) => !Object.keys(pe.parts).length && !pe.order && !hasRules(pe) && !hasParents(pe);
+const extras = (pe) => ({ ...(hasRules(pe) ? { drawRules: pe.drawRules } : {}), ...(hasParents(pe) ? { parents: pe.parents } : {}), ...(pe.loose && pe.loose.length ? { loose: pe.loose } : {}) }); // not the editor's layout to change
+const none = (pe) => !Object.keys(pe.parts).length && !pe.order && !hasRules(pe) && !hasParents(pe) && !(pe.loose && pe.loose.length);
 // The hand edits, order and rules; the document's other sections (names,
 // labels, pivots, paint: partdoc.js) stay as saved.
 function write(charDir, pe) {

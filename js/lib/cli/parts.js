@@ -5,11 +5,11 @@ const fs = require('fs');
 const OPS = require('../ops');
 const N = require('../names');
 const PE = require('../partedits');
-const { colorSlots, paintParts, labelParts, expressionParts, variantPart } = require('./parts-look');
+const { farSide, coloursOf, colorSlots, paintParts, labelParts, expressionParts, variantPart } = require('./parts-look');
 const { layoutParts, pathPart, keyPart, picturePart } = require('./parts-shapes');
 const { parseArgs, checkFlags, knownFlags, project, charOf, fileName, out, findPart, num, rel } = require('./common');
 
-const LOOK = { colorSlots, paintParts, labelParts, expressionParts, variantPart };
+const LOOK = { farSide, coloursOf, colorSlots, paintParts, labelParts, expressionParts, variantPart };
 const SHAPES = { layoutParts, pathPart, keyPart, picturePart };
 function partsCmd(argv) {
   const { pos, opt } = parseArgs(argv);
@@ -67,6 +67,8 @@ function partsCmd(argv) {
   }
   if (sub === 'parent') return parentCmd(cfg, ch, charDir, pos, opt, say);
   if (sub === 'slots' || sub === 'slot') return colorSlots({ ch, opt, pos, say, sub });
+  if (sub === 'far') return farSide({ ch, opt, pos, say });
+  if (sub === 'colours' || sub === 'colors') return coloursOf({ ch, opt });
   if (sub === 'paint' || sub === 'palette' || sub === 'paints') return paintParts({ ch, opt, pos, say, sub });
   // Parts linked to the drawing code (redraw.js): draw again; keep a part the drawing renamed.
   if (sub === 'redraw') {
@@ -145,7 +147,7 @@ function partsCmd(argv) {
     return say(`${op === 'move' ? 'moved' : op === 'scale' ? 'scaled' : 'rotated'} path${idx.length > 1 ? 's' : ''} ${idx.join(', ')} of ${file}; saved to ${rel(f)}`);
   }
   if (sub === 'expressions') return expressionParts({ cfg, ch, opt, pos, say });
-  throw new Error(`parts: unknown command "${sub}" (list, hands, redraw, relink, labels, label, paint, palette, paints, paths, path, key, keys, variant, variants, edited, revert, keep, rename, split, parent, move, scale, rotate, mirror, order, shapes, expressions)`);
+  throw new Error(`parts: unknown command "${sub}" (list, hands, redraw, relink, labels, label, paint, palette, paints, colours, far, slot, slots, paths, path, key, keys, variant, variants, edited, revert, keep, rename, split, parent, move, scale, rotate, mirror, order, shapes, expressions)`);
 }
 
 // parent <part> <new parent> | parent <part> --clear: the part (and its

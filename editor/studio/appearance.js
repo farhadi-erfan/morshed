@@ -346,7 +346,6 @@ function commit(pcs) {
 }
 async function undo() { const h = hist(); if (!h.past.length) return say('Nothing to undo.'); h.future.push(snapshot()); const s = JSON.parse(h.past.pop()); A.sel.clear(); await saveEdits(s, { record: false }); say('Undone.'); }
 async function redo() { const h = hist(); if (!h.future.length) return say('Nothing to redo.'); h.past.push(snapshot()); const s = JSON.parse(h.future.pop()); A.sel.clear(); await saveEdits(s, { record: false }); say('Redone.'); }
-$('aUndo').onclick = undo; $('aRedo').onclick = redo;
 
 // Forms in the side panel.
 $('aRevertState').onclick = async () => {

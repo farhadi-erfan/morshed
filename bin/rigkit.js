@@ -270,6 +270,7 @@ commands prints JSON, for scripts and agents. --config <file> for another config
                                  keep the edit on today's drawing
       expressions [list] | add <group> <option> <part>... [--default]
                   | set-default <group> <option>
+                  | detach|link <group> <option>   a look keeps its own place, or moves with its expression
   rigkit rig <char> show | pivot <part> <x> <y> | reset <part>
   rigkit rig <char> view list | add <name> --from <view> [--input facing [--mirror]] [--tracks reuse|copy] | rm <name>
                              the joints (rig units), as the Rig tab edits them

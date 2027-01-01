@@ -220,5 +220,52 @@
     for (const f of files) { if (ownDrop && (await ownDrop(f, e))) continue; await imp(f); }
   });
 
-  window.UI = { esc, fmt, scrub, typeIn, wireHot, hot, toast, win, confirm, form, menu, shortcuts, onCharacterDrop };
+  // ---- panels: drag an edge to resize, double-click it (or Reset panels) for the usual size ----
+  // resizable(el, {key, edge: 'right' | 'left' | 'top', min, max}): kept in this browser, per key.
+  const PANELS = [], PKEY = 'rigkit-panels';
+  const sizes = () => { try { return JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) { return {}; } };
+  const fitted = () => window.dispatchEvent(new Event('resize'));
+  function resizable(el, { key, edge = 'right', min = 170, max = 620 }) {
+    const across = edge !== 'top', h = document.createElement('div');
+    h.className = `rz rz-${edge}`; h.tabIndex = 0; h.title = 'Drag to resize; double-click for the usual size';
+    h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', across ? 'vertical' : 'horizontal'); h.setAttribute('aria-label', `Resize ${el.getAttribute('aria-label') || 'the panel'}`);
+    edge === 'right' ? el.after(h) : el.before(h);
+    const now = () => { const b = el.getBoundingClientRect(); return across ? b.width : b.height; };
+    const cap = (v) => { const box = el.parentElement.getBoundingClientRect(), room = (across ? box.width : box.height) * 0.6; return Math.round(Math.max(min, Math.min(max, room || max, v))); };
+    const put = (v) => { if (across) { el.style.width = v ? `${v}px` : ''; el.style.flex = v ? 'none' : ''; } else { el.style.height = v ? `${v}px` : ''; el.style.maxHeight = v ? 'none' : ''; el.style.flex = v ? 'none' : ''; } };
+    const keep = (v) => { const s = sizes(); if (v) s[key] = v; else delete s[key]; try { localStorage.setItem(PKEY, JSON.stringify(s)); } catch (e) { /* this visit only */ } };
+    const to = (v) => { const c = cap(v); put(c); keep(c); fitted(); };
+    const reset = () => { put(0); keep(0); fitted(); };
+    const sign = edge === 'right' ? 1 : -1;
+    h.onpointerdown = (ev) => {
+      ev.preventDefault(); h.setPointerCapture(ev.pointerId); h.classList.add('on');
+      const a = across ? ev.clientX : ev.clientY, was = now(); let v = was;
+      h.onpointermove = (e) => { v = cap(was + sign * ((across ? e.clientX : e.clientY) - a)); put(v); fitted(); };
+      h.onpointerup = h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; h.classList.remove('on'); if (v !== was) keep(v); };
+    };
+    h.ondblclick = reset;
+    h.onkeydown = (e) => { const d = { ArrowRight: across ? 1 : 0, ArrowLeft: across ? -1 : 0, ArrowDown: across ? 0 : 1, ArrowUp: across ? 0 : -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); to(now() + sign * d * (e.shiftKey ? 50 : 10)); } else if (e.key === 'Enter') { e.preventDefault(); reset(); } };
+    const load = () => put(sizes()[key] || 0);
+    load(); PANELS.push({ load });
+    return h;
+  }
+  // Every panel of every tab back to its usual size (the pages inside follow).
+  function resetPanels() { try { localStorage.removeItem(PKEY); } catch (e) { /* none kept */ } PANELS.forEach((p) => p.load()); fitted(); }
+  if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === PKEY || e.key === null) { PANELS.forEach((p) => p.load()); fitted(); } });
+
+  // ---- icons: line drawings in the text's colour ----
+  const ICONS = {
+    undo: '<path d="M6 3.5 2.5 7 6 10.5"/><path d="M2.5 7H10a3.5 3.5 0 0 1 0 7H7"/>', redo: '<path d="M10 3.5 13.5 7 10 10.5"/><path d="M13.5 7H6a3.5 3.5 0 0 0 0 7h3"/>',
+    mirror: '<path d="M8 2v12" stroke-dasharray="1.6 1.8"/><path d="M6 4.5v7L1.8 11.5z"/><path d="M10 4.5v7l4.2 0z"/>', straighten: '<path d="M3.2 6.2A5.3 5.3 0 1 1 2.7 9"/><path d="M2.6 3v3.4H6"/><path d="M8 5.5V8"/>',
+    back: '<rect x="6" y="6" width="8" height="8" rx="1.4" fill="currentColor" stroke="none" opacity=".35"/><rect x="6" y="6" width="8" height="8" rx="1.4"/><path d="M3.5 2v7M1.3 6.8 3.5 9l2.2-2.2"/>', front: '<rect x="2" y="6" width="8" height="8" rx="1.4" fill="currentColor" stroke="none" opacity=".35"/><rect x="2" y="6" width="8" height="8" rx="1.4"/><path d="M12.5 9V2M10.3 4.2 12.5 2l2.2 2.2"/>',
+    shapes: '<path d="M3 13C3 7 7 3 13 3"/><rect x="1.5" y="11.5" width="3" height="3"/><rect x="11.5" y="1.5" width="3" height="3"/>', split: '<circle cx="4" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><path d="M5 10.5 11 2M11 10.5 5 2"/>',
+    colours: '<path d="M8 1.800a6.2 6.2 0 1 0 0 12.400c1.3 0 1.6-.9 1.2-1.7-.5-1 .2-2 1.3-2h1.500c1.3 0 2.2-.9 2.2-2.300C14.2 4.4 11.4 1.8 8 1.800z"/><circle cx="5" cy="7" r=".7"/><circle cx="8" cy="4.7" r=".7"/><circle cx="11" cy="7" r=".7"/>',
+    hand: '<path d="M4.5 8.500V4.500a1 1 0 0 1 2 0V7.500M6.5 7V3a1 1 0 0 1 2 0v4M8.5 7V3.700a1 1 0 0 1 2 0V8M10.5 8V5.500a1 1 0 0 1 2 0V10c0 2.5-1.5 4-4 4-2 0-3-1-4-2.500L2.7 9.300a1 1 0 0 1 1.7-1z"/>',
+    face: '<circle cx="8" cy="8" r="6"/><path d="M5.5 9.700c1.4 1.7 3.6 1.7 5 0"/><path d="M6 6.200v.3M10 6.200v.3"/>', link: '<path d="M6.8 9.2 9.2 6.8"/><path d="M7.3 4.7 8.8 3.200a2.8 2.8 0 0 1 4 4l-1.5 1.500M8.7 11.300l-1.5 1.500a2.8 2.8 0 0 1-4-4l1.5-1.5"/>', unlink: '<path d="M7.3 4.7 8.8 3.200a2.8 2.8 0 0 1 4 4l-1.5 1.500M8.7 11.300l-1.5 1.500a2.8 2.8 0 0 1-4-4l1.5-1.5"/><path d="M3 3l10 10"/>',
+    panels: '<rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.5"/><path d="M5.5 2.800v10.400M10.8 2.800v10.4"/>', eye: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+  };
+  const icon = (n, size = 16) => `<svg viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+  if (typeof document !== 'undefined' && document.querySelectorAll) { const fill = () => document.querySelectorAll('[data-icon]').forEach((b) => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon)); }); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill(); }
+
+  window.UI = { resizable, resetPanels, icon, esc, fmt, scrub, typeIn, wireHot, hot, toast, win, confirm, form, menu, shortcuts, onCharacterDrop };
 })();

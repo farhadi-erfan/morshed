@@ -67,7 +67,8 @@ try {
   const one = proto ? Object.assign(Object.create(proto.prototype), { art, svg: fake }) : null;
   if (one) {
     one.setColors({ fur: 'ginger' });
-    assert.deepStrictEqual(props, { '--rk-c-fur-0': '#d98b3a', '--rk-c-fur-1': '#a85a1f' });
+    const P2 = require('../js/lib/paint'); // its far limbs are drawn darker: the look's far side follows
+    assert.deepStrictEqual(props, { '--rk-c-fur-0': '#d98b3a', '--rk-c-fur-0-far': P2.farther('#d98b3a'), '--rk-c-fur-1': '#a85a1f', '--rk-c-fur-1-far': P2.farther('#a85a1f') });
     one.setColors({ fur: null });
     assert.deepStrictEqual(props, {}, 'null puts it back');
     assert.throws(() => one.setColors({ fur: 'purple' }), /no option "purple"/);

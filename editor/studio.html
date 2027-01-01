@@ -21,6 +21,7 @@
   <select id="char" aria-label="Character"></select>
   <span id="hWork" role="status" hidden><i></i><b></b></span>
   <button class="b" id="hStatus" title="Build: puts the studio's edits in the app's art" hidden>Build</button>
+  <span id="hUndos" role="group" aria-label="Undo and redo"><button class="b ib quiet" id="hUndo" data-icon="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo"></button><button class="b ib quiet" id="hRedo" data-icon="redo" title="Redo (Shift+Ctrl/⌘ Z)" aria-label="Redo"></button></span>
   <button class="b" id="hExport" title="Save this character as one file to share or keep: its drawing, rig, parts, animations and behavior, with or without its history (gallery, references, assistant chats)">Export</button>
   <button class="b" id="hImport" title="Add a character from a file saved with Export, or put shared animations on the character open now">Import</button>
   <button class="b" id="hHistory" hidden title="Every edit to this project, newest first: by you, your agent or a command. Undo one, or take the whole project back to how it was just after one.">History</button>
@@ -33,7 +34,8 @@
   <span id="status" role="status"></span>
   <span class="asst-group"><button class="b asst-btn" id="asstBtn" aria-expanded="false" aria-controls="asst" title="The assistant, for every step: generate, parts, animation, behavior (A)"><span class="spark">✦</span> Assistant <span id="asstWho" class="who"></span></button><button class="b" id="agentPause" hidden aria-label="Pause the agent">⏸</button></span>
   <button class="b" id="agentBack" hidden title="The studio stayed where you are. Go to where the assistant is working, and follow it again">↪ Back to the assistant</button>
-  <span class="theme-pick" title="The studio's colours (System follows your computer's light or dark setting), and the background the artwork is shown on. Saved in this browser."><label>Theme <select data-theme-pick="theme" aria-label="Theme"></select></label><label>Stage <select data-theme-pick="stage" aria-label="Stage background"></select></label></span>
+  <button class="b ib quiet" id="hPanels" data-icon="panels" title="Reset panels: every panel back to its usual size. Drag a panel's edge to resize it." aria-label="Reset panels"></button>
+  <span class="theme-pick" title="The studio's colours (System follows your computer's light or dark setting), and the background the artwork is shown on. Saved in this browser."><label><span>Theme</span> <select data-theme-pick="theme" aria-label="Theme"></select></label><label><span>Stage</span> <select data-theme-pick="stage" aria-label="Stage background"></select></label></span>
 </header>
 <main>
   <section class="tab" id="tab-project"><div id="pjPage" style="max-width:780px;margin:0 auto;padding:16px 20px;overflow:auto;height:100%;box-sizing:border-box"></div></section>
@@ -85,7 +87,6 @@
           <span style="flex:1"></span>
           <button class="b tool" id="aAutokey" aria-pressed="false" title="Auto-key: a change to a property that isn't animated keys it at the playhead (like Animate's and Blender's auto-key). Off: the change holds in this state.">● Auto-key</button>
           <button class="b" id="aTiming" aria-pressed="false" title="The state as a timing table: part, channel, start, duration, values, easing (editable)">Timing table</button>
-          <button class="b" id="aUndo" title="Undo (Ctrl/⌘ Z)">↶ Undo</button><button class="b" id="aRedo" title="Redo (Shift+Ctrl/⌘ Z)">↷ Redo</button>
           <label class="tick">zoom <input type="range" id="aZoom" min="2" max="30" value="8" aria-label="Timeline zoom"></label>
         </div>
         <div id="tlGrid"></div>
@@ -126,8 +127,6 @@
     </aside>
     <div class="acol">
       <div class="tbar" role="toolbar" aria-label="Behavior tools">
-        <button class="b" id="bUndo" title="Undo (Ctrl/⌘ Z)">Undo</button><button class="b" id="bRedo" title="Redo (Shift+Ctrl/⌘ Z)">Redo</button>
-        <span class="sep"></span>
         <button class="b" id="bAddNode" title="A new node (or double-click the graph)">+ Node</button>
         <button class="b" id="bConnect" title="Connect the selected node to another: press, then click the target (C)">Connect →</button>
         <button class="b" id="bDelete" title="Delete the selected node or edge (Delete)">Delete</button>

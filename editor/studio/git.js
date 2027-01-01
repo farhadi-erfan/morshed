@@ -129,3 +129,21 @@ addEventListener('DOMContentLoaded', () => {
   effortShow();
   b.onclick = () => { const all = ['low', 'medium', 'high'], n = all[(all.indexOf(effortOf(AREA)) + 1) % 3]; try { localStorage.setItem('rk-effort-' + AREA, n); } catch (e) { /* private mode */ } effortShow(); };
 });
+
+// ---- the header's undo and redo work on the open tab; panels resize ------------------
+const UNDOS = {
+  parts: { can: () => { const w = $('partsFrame').contentWindow; return w.eval('SE ? [0, 0] : [past.length, future.length]'); }, go: (redo) => $('partsFrame').contentWindow.eval(`undo(${redo})`) },
+  animate: { can: () => (D && cur ? [hist().past.length, hist().future.length] : [0, 0]), go: (redo) => (redo ? redo_() : undo()) },
+  behavior: { can: () => [BV.past.length, BV.future.length], go: (redo) => bUndo(redo) },
+};
+function redo_() { return redo(); }
+function undoButtons() {
+  const t = UNDOS[tab]; $('hUndos').hidden = !t; if (!t) return;
+  let c = [0, 0]; try { c = t.can(); } catch (e) { /* still loading */ }
+  $('hUndo').disabled = !c[0]; $('hRedo').disabled = !c[1];
+}
+$('hUndo').onclick = () => { UNDOS[tab].go(false); undoButtons(); };
+$('hRedo').onclick = () => { UNDOS[tab].go(true); undoButtons(); };
+setInterval(undoButtons, 250);
+for (const [id, edge] of [['jLeft', 'right'], ['jSide', 'left'], ['aStates', 'right'], ['aSide', 'left'], ['aLib', 'left'], ['bLeft', 'right'], ['bSide', 'left'], ['tl', 'top'], ['asst', 'left']]) UI.resizable($(id), { key: id, edge, min: id === 'tl' ? 120 : 170 });
+$('hPanels').onclick = () => { UI.resetPanels(); try { $('partsFrame').contentWindow.UI.resetPanels(); } catch (e) { /* not open */ } toast('Panels are back to their usual sizes.'); };

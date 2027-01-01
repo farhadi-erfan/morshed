@@ -45,7 +45,7 @@ function save(charDir, doc) {
   }
   for (const s of SECTIONS) if (!has(doc[s])) delete doc[s];
   const f = fileOf(charDir);
-  const keep = has(doc.parts) || doc.order || has(doc.drawRules) || has(doc.parents) || SECTIONS.some((s) => has(doc[s]));
+  const keep = has(doc.parts) || doc.order || has(doc.drawRules) || has(doc.parents) || (doc.loose || []).length || SECTIONS.some((s) => has(doc[s]));
   if (!keep) { fs.rmSync(f, { force: true }); return null; }
   const out = { 'rigkit-parts': 1, parts: doc.parts || {} };
   for (const [k, v] of Object.entries(doc)) if (k !== 'rigkit-parts' && k !== 'parts') out[k] = v;

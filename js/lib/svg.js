@@ -298,7 +298,7 @@ function poseFrame(rig, setup, ch, state, frame) {
 function build(rig, setup, ch, frame, scene = null) {
   const R = resolve(rig, setup, ch.options);
   const prefix = `rk-${rig.name}`;
-  const slots = require('./paint').slotsOf(ch);
+  const slots = require('./paint').slotsOf(ch), farSide = require('./paint').farOf(ch);
   const blendParts = new Set();
   for (const def of Object.values(R.inputs)) if (def.blend) for (const p of def.blend.poses) for (const k of Object.keys(p)) if (R.parts[k]) blendParts.add(k);
   const { body, defs } = markup(rig, prefix, blendParts);
@@ -343,10 +343,10 @@ function build(rig, setup, ch, frame, scene = null) {
     scene, // the hash of the scene it was built from (rigkit check)
     inputs,
     ...(Object.keys(dynamic).length ? { dynamic } : {}),
-    colors: Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, { colors: v.colors, options: v.options }])),
+    colors: Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, { colors: v.colors, options: v.options, ...((f) => (f ? { far: f, shade: farSide ? farSide.shade : require('./paint').SHADE } : {}))(require('./paint').farLooks(v, farSide)) }])),
     rive: { artboard: ch.artboard, stateMachine: setup.stateMachine, viewModel: setup.viewModel || setup.stateMachine, frame, scene },
   };
-  const P = require('./paint'), extra = P.slotCss(prefix, slots);
+  const P = require('./paint'), extra = P.slotCss(prefix, slots, farSide);
   return { svg, css: css(rig, R, prefix, blendParts, meta.blendMs) + (extra ? '\n' + extra : ''), meta };
 }
 

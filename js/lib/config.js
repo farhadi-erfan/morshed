@@ -144,7 +144,7 @@ function setupFor(cfg, ch, { edits = true } = {}) {
   return { ...out, states };
 }
 
-function readRig(ch, { edits = true, paint = true, warn: tell = null } = {}) {
+function readRig(ch, { edits = true, paint = true, far = true, warn: tell = null } = {}) {
   if (!fs.existsSync(ch.rig)) throw new Error(`${ch.rig} not found: run the character's draw script first`);
   const rig = JSON.parse(fs.readFileSync(ch.rig, 'utf8'));
   if (rig.rigkit !== 1) throw new Error(`${ch.rig} is not a rigkit rig (expected "rigkit": 1)`);
@@ -160,7 +160,7 @@ function readRig(ch, { edits = true, paint = true, warn: tell = null } = {}) {
   const V = require('./views');
   const named = V.applyRig(renamed, V.read(E, ch), warn);
   // Colours and outline widths (edits/paint.json), by the final names.
-  const painted = paint ? require('./paint').apply(named, E.read(ch, 'paint'), warn) : named;
+  const painted = paint ? require('./paint').apply(named, far ? E.read(ch, 'paint') : { ...E.read(ch, 'paint'), far: undefined }, warn) : named;
   return { ...E.applyPivots(painted, E.read(ch, 'pivots')), name: ch.name };
 }
 
