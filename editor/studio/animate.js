@@ -99,25 +99,13 @@ const viewOfState = (s) => (D.states.find((x) => x.name === s) || {}).view || D.
 const lookView = () => (viewsPick() && !D.preview && A.look && A.look.state === A.state && D.views.includes(A.look.view) ? A.look.view : stateView());
 const movesIn = (s) => (D.states.find((x) => x.name === s) || {}).moves || [];
 const isStill = (s, v) => { const m = movesIn(s); return m.length > 0 && !m.includes(v); }; // it moves, but not in this view
-const seeView = (v) => { A.look = { state: A.state, view: v }; if (J) J.view = v; A.sel.clear(); applyAll(); }; // Rig opens on it too
-// The view buttons over a stage (Animate, Rig): a menu when there are many.
-// still: faded, nothing moves there; words: what a button says when pointed at.
-function viewButtons(box, now, pick, { still = () => false, words = viewLabel } = {}) {
-  box.innerHTML = '';
-  if (box.hidden) return;
-  if (D.views.length > 4) {
-    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Look at a view');
-    sel.innerHTML = D.views.map((v) => `<option value="${esc(v)}">${esc(viewLabel(v))}${still(v) ? ' (no movement yet)' : ''}</option>`).join('');
-    sel.value = now; sel.onchange = () => pick(sel.value); box.append(sel);
-    return;
-  }
-  for (const v of D.views) {
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.view = v; b.textContent = viewLabel(v);
-    b.classList.toggle('still', still(v)); b.setAttribute('aria-pressed', String(v === now));
-    b.title = `Look at ${words(v)}`; b.setAttribute('aria-label', words(v)); b.onclick = () => pick(v);
-    box.append(b);
-  }
-}
+const seeView = (v) => { A.look = { state: A.state, view: v }; sawView(v); A.sel.clear(); applyAll(); };
+// The view you last looked at, in any tab: Rig and Parts open on it. Animate shows
+// the one an animation plays on until you pick another.
+let SEEN_VIEW = null;
+const sawView = (v) => { SEEN_VIEW = { who: cur && cur.dir, view: v }; if (J) J.view = v; };
+const seenView = () => (SEEN_VIEW && cur && SEEN_VIEW.who === cur.dir ? SEEN_VIEW.view : null);
+const viewButtons = (box, now, pick, opts = {}) => UI.viewButtons(box, D.views, now, pick, { words: viewLabel, label: viewLabel, ...opts });
 function viewPicker() {
   const box = $('aView'), now = lookView(), plays = stateView();
   box.hidden = !viewsPick() || !!D.preview;
@@ -145,7 +133,7 @@ function noMove(now, plays) {
   box.innerHTML = `<span><b>${esc(name)}</b> has no ${esc(low(now))} movement yet.${now === plays ? ` It plays here, so it stands still in your app or game.` : ''}</span>`;
   const add = (label, title, run, first) => { const b = document.createElement('button'); b.type = 'button'; b.className = `b sm${first ? ' primary' : ''}`; b.textContent = label; b.title = title; b.onclick = run; box.append(b); };
   if (now === plays) add(`Play it on ${viewLabel(from)}`, `Your app or game shows its ${low(from)} view instead`, () => playOn(from), true);
-  add(`Start from ${viewLabel(from)}`, `Copy its ${low(from)} movement onto the matching parts here, then adjust it. Undo takes it back.`, () => startView(from, now), now !== plays);
+  add(`Animate from the ${low(from)} version`, `Copy its ${low(from)} movement onto the matching parts here, then adjust it. Undo takes it back.`, () => startView(from, now), now !== plays);
 }
 async function startView(from, to) {
   const state = A.state;

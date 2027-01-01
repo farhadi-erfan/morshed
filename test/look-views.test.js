@@ -70,6 +70,16 @@ if (!pw) { console.log('look-views: ok (page skipped: run `morshed render --setu
     await page.click('#jView [data-view=front]'); assert.deepStrictEqual(await rig(), ['front', 'front']);
     assert.ok(await page.evaluate(() => partsInView().every((n) => D.viewOf[n.name] === 'front')), 'the joints follow');
     await page.click('#jMore'); await page.click('text=Copy a view…'); await page.waitForSelector('text=until then it shows'); await page.keyboard.press('Escape');
+    // Parts has them too, and opens on the last view looked at, in either tab.
+    await page.click('#jView [data-view=side]'); await page.evaluate(() => show('parts'));
+    const fr = page.frameLocator('#partsFrame');
+    await fr.locator('#views [data-view=side][aria-pressed=true]').waitFor();
+    const inParts = () => page.evaluate(() => $('partsFrame').contentWindow.eval('curView()'));
+    assert.strictEqual(await inParts(), 'side');
+    await fr.locator('#views [data-view=front]').click(); assert.strictEqual(await inParts(), 'front');
+    await page.waitForFunction(() => seenView() === 'front');
+    await page.evaluate(() => show('rig')); await page.waitForSelector('#jView [data-view=front][aria-pressed=true]');
+    await page.click('#jView [data-view=side]'); await page.evaluate(() => show('parts')); await fr.locator('#views [data-view=side][aria-pressed=true]').waitFor();
     await page.evaluate(() => show('animate')); await page.waitForFunction(() => A.p && lookView() === 'side');
     await page.evaluate(() => undo()); await page.waitForFunction(() => movesIn('hello').length === 1);
     // Playing on a still view asks first.

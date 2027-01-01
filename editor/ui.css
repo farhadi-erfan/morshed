@@ -224,3 +224,11 @@ button.b svg { flex: none; }
 .rz-top::after { top: 4px; height: 2px; left: 12px; right: 12px; }
 .rz:hover::after, .rz.on::after, .rz:focus-visible::after { opacity: 1; }
 [hidden] + .rz-right, .rz-left:has(+ [hidden]) { display: none; }
+/* A switch, and what sits over a stage: its name, its views, its menu */
+.sthead .seg button.still { opacity: .55; font-style: italic; }
+.sthead { position: absolute; left: 12px; top: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--stage-ink); }
+.sthead .seg[hidden], .sthead .hint[hidden], .sthead button[hidden] { display: none; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.seg button { border: 0; border-radius: 6px; padding: 3px 10px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed=true], .seg button[aria-selected=true] { background: var(--field); color: var(--ink); font-weight: 650; box-shadow: 0 1px 2px var(--shadow), inset 0 0 0 1px var(--sel-line); }

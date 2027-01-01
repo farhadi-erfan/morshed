@@ -118,7 +118,7 @@ async function show(name) {
   if (name === 'generate') return say('');
   if (name === 'project') { projectTab(); return say(''); }
   if (name === 'assets') { say(''); return assetsTab(); }
-  if (name === 'parts') { partsTab(); return say(''); }
+  if (name === 'parts') { partsTab(); if (seenView()) partsView(seenView()); return say(''); }
   if (name === 'behavior') return behaviorTab();
   // Scenarios are the project's, not one character's: the page loads once, and catches up when the tab comes back.
   if (name === 'scenarios') { const f = $('scFrame'); if (!f.src || f.src === 'about:blank') f.src = U('/scenarios'); else { try { f.contentWindow.refresh(); } catch (e) { /* still loading */ } } return say(''); }
