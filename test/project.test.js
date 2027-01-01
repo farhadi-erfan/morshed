@@ -14,7 +14,7 @@ const ROOT = path.join(__dirname, '..');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-project-'));
 const A = path.join(tmp, 'a');
-fs.cpSync(ROOT, A, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, A, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(A, '.env'), { force: true });
 fs.rmSync(path.join(A, 'morshed.project.json'), { force: true });
 fs.mkdirSync(path.join(A, '.git')); // a git project: .env must end up ignored

@@ -11,7 +11,7 @@ const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-agentwait-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed)([/\\]|$)/.test(f) });
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 (async () => {

@@ -116,6 +116,8 @@ Each hand is a part with its own wrist joint (`handL`, `handR`; `sHandF`, `sHand
 
 Whether its back or its palm shows follows the forearm: the back when the arm hangs, the palm when it's raised; from the side, the near hand's back and the far hand's palm. That's a rule of the project (`morshed rules`), off for a character that always shows the back. `"fist-palm"` or `"back"` holds one side. Every shape is a part you can redraw and recolour (`foreR_fist_back`, ...). They're drawn in the arm's own colours and line.
 
+In Parts, each hand is one row in Layers: pick the shape it shows there, and open it to see every drawing. Moving it moves them all.
+
 Hands made before 0.38 (a back and a palm, no wrist) keep working; take them out and draw them again for the rest.
 
 ### Colours in the game

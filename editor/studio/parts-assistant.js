@@ -205,7 +205,7 @@ function grpGo(g, dir) {
 function groupRows(l, W) {
   const g = l.group, ks = grpKeys(g), F = stateOf().frames, open = A.open.has(l.name);
   const ed = !!((D.edits.poses[A.state] || {}).switches || {})[g.name];
-  const name = g.variant ? `${labelOf(g.name)} shape` : exprLabel(g.name);
+  const name = g.variant ? `${labelOf(g.name)} shape` : g.sides ? `${exprLabel(g.name)} shape` : exprLabel(g.name);
   // Which shape plays where: a band per stretch, its name repeated along it, so it reads at any zoom or scroll.
   const spans = ks ? ks.map((k, i) => [k.t, i + 1 < ks.length ? ks[i + 1].t : 1, k.v]).filter(([a, b2]) => b2 > a) : [[0, 1, grpAt(g, 0)]];
   const bands = spans.map(([a, b2, v], i) => {

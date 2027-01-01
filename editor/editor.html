@@ -137,7 +137,7 @@ const hidden = new Set(); // parts hidden for a look behind them (H); not saved
 const picked = new Set(); // groups whose look was picked in Layers (and the view) (else each shows its default)
 const locked = new Set(); // parts that can't be clicked or dragged on the stage (the Layers lock); not saved
 // e[6]: the view of an option from another group (the side view's mouths).
-const visible = (e) => (!group(e) || shown[group(e)] === option(e)) && (!e[6] || !('view' in shown) || shown.view === e[6]) && !hidden.has(e[0]) && !underHidden(file(e)) && !exprOff(file(e));
+const visible = (e) => !!imgs[file(e)] && (!group(e) || shown[group(e)] === option(e)) && (!e[6] || !('view' in shown) || shown.view === e[6]) && !hidden.has(e[0]) && !underHidden(file(e)) && !exprOff(file(e));
 // Parts that hang on an expression option that isn't shown go with it (the
 // pupils with the eyes), as in the built art, where children are drawn inside
 // their parent. From the layers tree; without one, nothing extra is hidden.
@@ -330,7 +330,7 @@ function showSel() {
   const dr = DRW[f];
   const shapes = dr ? (dr.made ? 'made in the studio' : dr.changed ? 'edited by hand · the drawing changed since' : 'edited by hand (the drawing doesn\u2019t change it)') : 'as drawn';
   const opt = option(e) || group(e) ? (group(e) === 'view' ? `${option(e)} view` : `${group(e) || 'option'}: ${option(e)}`) : '';
-  box.innerHTML = `<div class="phead"><span class="lname" title="${esc(src ? groupWord(whole) : label)}">${src ? UI.icon('face') + ' ' + esc(groupWord(whole)) : esc(label)}</span>${badge}</div>
+  box.innerHTML = `<div class="phead"><span class="lname" title="${esc(src ? groupWord(whole) : label)}">${src ? UI.icon(n.expr.hand ? 'hand' : 'face') + ' ' + esc(groupWord(whole)) : esc(label)}</span>${badge}</div>
     ${src ? `<div class="pkind">Every look moves with it, but the ones you detached.</div>` : ''}
     <div class="pid" title="The part's name: animations and edits use it">${esc(src ? lab(f) : f)}${n && n.files.length > 1 ? ` · piece ${n.files.indexOf(f) + 1} of ${n.files.length}` : ''}</div>
     ${selAll().length > 1 ? `<div class="pid" title="Shift-click adds or removes parts; Esc keeps only this one. Dragging, arrows, Mirror, No rotation and Hide act on all of them.">+ ${selAll().length - 1} more selected: ${esc(selAll().slice(1).map((i) => lab(file(layout[i]))).join(', '))}</div>` : ''}
@@ -614,6 +614,15 @@ function renderLayers() {
   const walk = (n, depth) => {
     // A part drawn past its own group sits in stand-ins that move as the group does: only the part shows.
     if (n.follows) return [...n.children].reverse().forEach((c) => walk(c, depth));
+    // A hand is one row: the part that turns at the wrist, with the shape it shows; its shapes open under it.
+    const hand = handOf(n);
+    if (hand) {
+      const looks = n.children.filter((x) => x.expr && x.expr.group === hand).reverse();
+      box.append(sourceRow(hand, looks, depth, selFile, n));
+      [...n.children].reverse().filter((x) => !looks.includes(x)).forEach((x) => walk(x, depth + 1));
+      if (LY.open.has(hand)) looks.forEach((x) => walk(x, depth + 1));
+      return;
+    }
     box.append(layerRow(n, depth, selFile));
     if (LY.collapsed.has(n.name)) return;
     const met = new Set();
@@ -814,30 +823,34 @@ function nodeIn(f) { let hit = null; const walk = (n) => { if (n.files.includes(
 // ---- an expression as one thing: its source row, and the looks that follow it --------------
 const Cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const looksIn = (g) => { const seen = new Set(), out = []; for (const n of looksAt(g)) for (const o of n.expr.options || [n.expr.option]) if (!seen.has(o)) { seen.add(o); out.push({ option: o, node: n }); } return out; };
-function sourceRow(g, looks, depth, selFile) {
-  const r = document.createElement('div'), word = groupWord(g), now = looks.find((x) => exprOn(x.expr)) || looks[0], o = shown[g] || now.expr.def, src = { source: g, label: word };
-  r.className = 'ly src' + (whole === g && selFile ? ' on' : ''); r.setAttribute('role', 'treeitem'); r.setAttribute('aria-expanded', LY.open.has(g)); r.dataset.source = g;
+// The hand expression a part carries (its wrist, hands.js), if it does.
+const handOf = (n) => { const c = !n.expr && n.children.find((x) => x.expr && x.expr.hand); return c ? c.expr.group : null; };
+function sourceRow(g, looks, depth, selFile, part = null) { // part: the hand's own part, which this row stands for too
+  const r = document.createElement('div'), word = part ? part.label || part.name : groupWord(g), now = looks.find((x) => exprOn(x.expr)) || looks[0], o = shown[g] || now.expr.def, src = { source: g, label: word };
+  r.className = 'ly src' + ((whole === g && selFile) || (part && part.files.includes(selFile)) ? ' on' : ''); r.setAttribute('role', 'treeitem'); r.setAttribute('aria-expanded', LY.open.has(g)); r.dataset.source = g;
   r.style.paddingLeft = depth * 12 + 'px';
   const tw = document.createElement('span'); tw.className = 'tw'; tw.textContent = LY.open.has(g) ? '▾' : '▸'; tw.title = `${looksIn(g).length} looks`;
   tw.onclick = (ev) => { ev.stopPropagation(); LY.open.has(g) ? LY.open.delete(g) : LY.open.add(g); renderLayers(); };
-  const fi = document.createElement('span'); fi.className = 'fi'; fi.innerHTML = UI.icon('face', 15); fi.title = 'An expression: one place, several looks';
+  const fi = document.createElement('span'); fi.className = 'fi'; fi.innerHTML = UI.icon(part ? 'hand' : 'face', 15); fi.title = part ? 'A hand: it turns at the wrist and has several shapes' : 'An expression: one place, several looks';
   const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = word;
-  const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'lk'; lk.textContent = `${Cap(lookWord(g, o))} ▾`; lk.title = `The look shown here. Pick another to see or edit it.`;
+  const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'lk'; lk.textContent = `${Cap(lookWord(g, o)).replace(part ? /, back$/ : /$^/, '')} ▾`; lk.title = `The look shown here. Pick another to see or edit it.`;
   lk.onclick = (ev) => {
     ev.stopPropagation(); const b = lk.getBoundingClientRect();
     UI.menu(b.left, b.bottom + 4, [...looksIn(g).map((x) => ({ label: `${x.option === o ? '✓ ' : ''}${Cap(lookWord(g, x.option))}${x.option === now.expr.def ? ' (usual)' : ''}`, run: () => selectLook(g, x.option, true) })), '-', ...(o !== now.expr.def ? [{ label: `Make ${Cap(lookWord(g, o))} the usual one`, run: () => wear(g, o) }] : []), { label: 'New look…', run: () => newLook(now.expr) }]);
   };
   r.append(tw, fi, nm, lk);
   r.onclick = () => selectLook(g, o, true);
-  dragRow(r, src);
+  if (part) { r.dataset.name = part.name; r.ondblclick = (ev) => { ev.stopPropagation(); renameStart(part.name); }; }
+  dragRow(r, part || src);
   return r;
 }
 // The looks that go along with e, the one shown: all of its expression's in this view but the detached.
 function followers(e) {
   if (!whole || !LY.tree) return [];
   const mine = nodeIn(file(e)); if (!mine || !mine.expr || mine.expr.group !== whole) return [];
-  const files = looksAt(whole).filter((n) => !n.expr.loose).flatMap((n) => n.files);
-  return entriesOf(files).map((i) => layout[i]).filter((x) => x !== e && !more.has(x[0]) && !locked.has(x[0]));
+  const all = looksAt(whole), files = all.filter((n) => !n.expr.loose).flatMap((n) => n.files);
+  if (all[0].expr.hand) { let up = null; const walk = (n) => { if (n.children.includes(all[0])) up = n; else n.children.forEach(walk); }; walk(LY.tree.views[curView()]); if (up) files.push(...up.files); } // the wrist goes along
+  return entriesOf(files).map((i) => layout[i]).filter((x) => x !== e && imgs[file(x)] && !more.has(x[0]) && !locked.has(x[0]));
 }
 // e went from `was` to where it is now: its followers make the same move, about its own pivot.
 function carry(e, was) {

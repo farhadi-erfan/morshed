@@ -14,7 +14,7 @@ const R = require('../js/lib/render');
 if (!R.find('playwright-core', ROOT)) { console.log('render: skipped (run `morshed render --setup` to test it)'); process.exit(0); }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-render-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-baseline)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-baseline)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
 const rk = (...a) => execFileSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const rkStatus = (...a) => { try { rk(...a); return 0; } catch (e) { return e.status; } };
