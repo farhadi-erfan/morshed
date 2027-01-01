@@ -53,6 +53,13 @@ if (!pw) { console.log('stay live: skipped (run `rigkit render --setup` to test 
     await has(3);
     await page.evaluate(() => { window.unsavedHere = () => ''; });
     await page.waitForFunction(() => !window.OLD, null, { timeout: 8000 });
+    // A window left open doesn't keep the page on the old studio; something typed in it does.
+    const up = () => page.waitForFunction(() => !window.OLD && typeof startAgain === 'function' && typeof cur !== 'undefined' && cur && document.readyState === 'complete', null, { timeout: 15000 });
+    const open = () => page.evaluate(() => { window.OLD = true; UI.win({ title: 'Look', body: Object.assign(document.createElement('input'), { id: 'typed' }), buttons: [{ label: 'Close', value: true }] }); });
+    await up(); await open(); await page.evaluate(() => { setTimeout(startAgain); }); await up();
+    await open(); await page.fill('#typed', 'half a word'); await page.evaluate(() => startAgain()); await page.waitForTimeout(2500);
+    assert.strictEqual(await page.evaluate(() => window.OLD), true, 'reloaded over typed words');
+    await page.evaluate(() => document.querySelector('dialog[open] .wx').click()); await up();
     console.log('stay live: ok');
   } finally { await browser.close(); ed.p.kill(); await new Promise((ok) => setTimeout(ok, 300)); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   process.exit(0);

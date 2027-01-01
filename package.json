@@ -1,6 +1,6 @@
 {
   "name": "rigkit",
-  "version": "0.32.0",
+  "version": "0.32.1",
   "description": "Vector characters drawn in code, rigged and animated as SVG from one pose table (Rive: an optional fallback export)",
   "repository": {
     "type": "git",
