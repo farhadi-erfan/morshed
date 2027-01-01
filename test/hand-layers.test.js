@@ -51,6 +51,16 @@ if (!pw) { console.log('hand layers: skipped (run `morshed render --setup` to te
     await go('parts', 'pip', 'expressions', 'set-default', 'handL', 'fist-palm');
     const g = JSON.parse(await go('parts', 'pip', 'expressions', 'list', '--json')); assert.strictEqual((g.handL || g.groups.handL).default, 'fist');
 
+    // The Hands window draws them again without fingers, and opens on what they are.
+    await page.evaluate(() => { handsDialog(); });
+    await page.waitForSelector('dialog[open] [data-k="style"]');
+    assert.strictEqual(await page.inputValue('dialog[open] [data-k="style"]'), 'fingers');
+    await page.selectOption('dialog[open] [data-k="style"]', 'fingerless');
+    await page.click('dialog[open] button.primary');
+    await page.waitForFunction(() => /drawn again/.test(document.body.innerText), null, { timeout: 20000 });
+    await page.evaluate(() => show('animate'));
+    await page.waitForFunction(() => D && (D.switches || []).some((x) => x.made && x.made.style === 'fingerless' && x.sides.join() === 'open,fist,hold'), null, { timeout: 20000 });
+
     // Generate: a click beside the picture closes it; on it, or a drag, doesn't.
     await page.evaluate(() => show('generate'));
     let gen; for (let i = 0; i < 60 && !gen; i++) { gen = page.frames().find((f) => /source/.test(f.url())); if (!gen) await page.waitForTimeout(200); }

@@ -14,12 +14,21 @@ async function handsDialog() {
       toast(said);
     } catch (e) { toast(e.message.replace(/^morshed:\s*/, '')); }
   };
-  if (has) {
+  const now = has && (D.switches.find((g) => g.made) || {}).made;
+  const v = await UI.form({
+    title: 'Hands', ok: has ? 'Apply' : 'Draw them',
+    intro: has ? 'Changing them draws the hands again in the arm\u2019s colours and line. Animations keep their hand shapes and wrist turns; changes you made to the hands\u2019 own drawings don\u2019t carry over. A version is saved first.'
+      : 'Each arm gets a hand that turns at the wrist, in the arm\u2019s own colours and line. Pick its shape in Animate: open, a fist or holding, and pointing if it has fingers. Whether its back or its palm shows follows the arm (Project, Rules). You can redraw, move and recolour them like any part.',
+    fields: [{ k: 'style', label: 'Hands', value: now ? now.style : 'fingers', options: [['fingers', 'With fingers'], ['fingerless', 'Fingerless'], ...(has ? [['none', 'No hands']] : [])] },
+      { k: 'size', label: 'Size', value: String(now ? now.size : 1), options: [...new Map([['0.7', 'Small'], ['1', 'Usual'], ['1.3', 'Large'], ['1.7', 'Very large'], ...(now && !['0.7', '1', '1.3', '1.7'].includes(String(now.size)) ? [[String(now.size), `As it is (${Math.round(now.size * 100)}%)`]] : [])])] }],
+  });
+  if (!v) return;
+  if (v.style === 'none') {
     if (await UI.confirm('Take the hands out?', `${who}'s arms go back to how they were drawn. Animations that picked a hand shape or turned a wrist lose that. A version is saved first.`, { ok: 'Take them out', danger: true })) await act(['hands', 'remove'], 'The hands are out.');
     return;
   }
-  const v = await UI.form({ title: 'Hands', intro: 'Each arm gets a hand that turns at the wrist, in the arm\u2019s own colours and line. It can be open, a fist, pointing or holding: pick one in Animate. Whether its back or its palm shows follows the arm (Project, Rules). You can redraw, move and recolour them like any part.', ok: 'Draw them', fields: [{ k: 'size', label: 'Size', value: '1', options: [['0.7', 'Small'], ['1', 'Usual'], ['1.3', 'Large'], ['1.7', 'Very large']] }] });
-  if (v) await act(['hands', '--size', v.size], 'Hands drawn. Pick a shape in Animate, or turn the wrist.');
+  if (has && v.style === now.style && +v.size === +now.size) return;
+  await act(['hands', '--style', v.style, '--size', v.size], has ? 'The hands are drawn again.' : 'Hands drawn. Pick a shape in Animate, or turn the wrist.');
 }
 const editCmd = async (body) => { const r = await fetch(U('/studio/edit-cmd'), { method: 'POST', body: JSON.stringify(body) }); const j = await r.json().catch(() => ({ error: r.statusText })); if (!r.ok || j.error) throw new Error(j.error || r.statusText); return j.out; };
 const escH = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
