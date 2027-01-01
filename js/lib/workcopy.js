@@ -170,6 +170,16 @@ function sync(file, { by = 'morshed' } = {}) {
         mark(p, work, rel, -1, ''); // laid out again below
       }
     }
+    // A copy without the project's settings, or without a single character file while the
+    // settings still list them, isn't one someone edited: the folder was removed, moved or cut
+    // short. Nothing in it counts as deleted; what's missing is laid out again.
+    const CONFIGS = require('./oldname').CONFIGS, cfg = CONFIGS.find((c) => was.has(c) && here.has(c));
+    const drawn = [...was].filter(([rel, w]) => rel.startsWith('characters/') && w.rev >= 0);
+    const noSettings = CONFIGS.some((c) => entries.has(c)) && !CONFIGS.some((c) => here.has(c));
+    const noCharacters = cfg && drawn.length && !drawn.some(([rel]) => here.has(rel)) && B.hashOf(fs.readFileSync(path.join(work, cfg))) === was.get(cfg).hash;
+    if (noSettings || noCharacters) {
+      for (const [rel, w] of was) if (!here.has(rel) && w.rev >= 0) { was.delete(rel); mark(p, work, rel, null); out.restored = (out.restored || 0) + 1; }
+    }
     for (const [rel, w] of was) {
       if (here.has(rel) || w.rev < 0) continue;
       try { const r = p.del(rel, { by, base: w.rev }); if (r.changed) out.removed.push(rel); mark(p, work, rel, null); } catch (e) { if (e.code !== 'conflict') throw e; out.clashes.push({ path: rel, message: e.message }); mark(p, work, rel, -1, ''); }
