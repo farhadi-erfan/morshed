@@ -55,6 +55,14 @@ function problem(riv, scene) {
   return null;
 }
 
+// A character added but never drawn: no rig, no parts, nothing built from it.
+// (One that lost its rig after it was drawn is a problem, not this.)
+function undrawn(cfg, ch) {
+  const dir = path.dirname(ch.rig);
+  return !fs.existsSync(ch.rig) && !fs.existsSync(path.join(dir, 'parts')) && !fs.existsSync(path.join(dir, 'edits'))
+    && !fs.existsSync(require('./oldname').art(cfg, ch.name)) && !(ch.art && fs.existsSync(ch.art));
+}
+
 // Every character's outputs against its current scene: [{name, riv, problem,
 // rive}], for `morshed check`. The art module (<name>.morshed.js, the animated
 // SVG) is always checked. The .riv is checked where the Rive export is on
@@ -62,7 +70,9 @@ function problem(riv, scene) {
 // as a note (problem: null, note: ...), not a failure.
 function check(cfg, rive = (ch) => (ch.rive != null ? !!ch.rive : !!cfg.rive)) {
   const out = [];
+  const all = cfg.characters.length && cfg.characters.every((ch) => undrawn(cfg, ch));
   for (const ch of cfg.characters) {
+    if (!all && undrawn(cfg, ch)) { out.push({ name: ch.name, riv: ch.rig, problem: null, note: 'not drawn yet, so it\'s left out of the build', undrawn: true }); continue; }
     let scene;
     try {
       scene = sceneHash(readRig(ch), setupFor(cfg, ch), ch);
@@ -101,4 +111,4 @@ function check(cfg, rive = (ch) => (ch.rive != null ? !!ch.rive : !!cfg.rive)) {
   return out;
 }
 
-module.exports = { VERSION, sha, sceneHash, write, read, problem, check, stampOf };
+module.exports = { VERSION, sha, sceneHash, write, read, problem, check, undrawn, stampOf };

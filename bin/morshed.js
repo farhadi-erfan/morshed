@@ -396,9 +396,16 @@ function riveFor(cfg, ch) {
 
 function build() {
   const cfg = load(opt('--config'));
-  const only = opt('--only');
-  const chars = cfg.characters.filter((c) => !only || c.name === only);
-  if (!chars.length) throw new Error(only ? `no character "${only}" in the config` : 'the config lists no characters');
+  const named = [...(opt('--only') ? [opt('--only')] : []), ...positional()];
+  for (const n of named) if (!cfg.characters.some((c) => c.name === n)) throw new Error(`no character "${n}" in the config`);
+  let chars = cfg.characters.filter((c) => !named.length || named.includes(c.name));
+  if (!chars.length) throw new Error('the config lists no characters');
+  // One that was never drawn doesn't hold up the others (named, or the only one: it's an error below).
+  const waiting = named.length ? [] : chars.filter((c) => stamp.undrawn(cfg, c));
+  if (waiting.length && waiting.length < chars.length) {
+    chars = chars.filter((c) => !waiting.includes(c));
+    for (const c of waiting) console.log(`${c.name}: not drawn yet, left out (run its drawing first)`);
+  }
   // The SVG art is the output; Rive is an export you turn on.
   if (flag('--svg-only') || flag('--no-rive')) console.error(`morshed: ${flag('--svg-only') ? '--svg-only' : '--no-rive'} is the default now (Rive is an opt-in export: --rive); you can leave it out.`);
   if (flag('--publish')) console.error('morshed: --publish now means --rive (export and publish the .riv).');

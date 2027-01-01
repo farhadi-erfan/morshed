@@ -346,7 +346,7 @@ It also has the `mouth` switch and four inputs: `lookX` and `lookY` (0 to 100, 5
 
 ### What gets built
 
-`morshed build [--rive] [--only name] [--config file]` writes, per character:
+`morshed build [name…] [--rive] [--config file]` writes, per character (one that was never drawn is left out, and said so):
 
 - **`<out>/<name>.morshed.js`**: the animated SVG and the metadata the runtime needs. This is the main output. It registers `morshed.art.<name> = {svg, css, meta}` and is also loadable with `require()`.
   - The SVG nests one `<g class="p-<part>">` per part.

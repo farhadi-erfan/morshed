@@ -69,6 +69,37 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   }
   assert.strictEqual(q.get('characters/pip/behavior.json'), null);
 
+  // 2b. The working folder is gone, or its characters are: laid out again, and the project keeps everything.
+  {
+    const all = () => q.list().map((e) => `${e.path} ${e.hash}`).sort(), before = all();
+    for (const gone of [work, path.join(work, 'characters')]) {
+      fs.rmSync(gone, { recursive: true });
+      if (gone === work) rk(proj, 'build', 'pip'); else WC.sync(file, { by: 'test' });
+      assert.deepStrictEqual(all(), before, `${path.basename(gone)} removed: nothing is lost`);
+      assert.ok(fs.existsSync(path.join(work, 'characters/pip/draw.py')), 'laid out again');
+      r = WC.sync(file, { by: 'test' });
+      assert.deepStrictEqual([r.saved, r.removed, r.written, r.clashes], [[], [], [], []]);
+    }
+  }
+
+  // 2c. A character that was never drawn doesn't hold up the others.
+  {
+    const two = path.join(tmp, 'two'); fs.mkdirSync(two); withKit(two);
+    rk(two, 'init', 'pip'); rk(two, 'init', 'bud');
+    execFileSync('python3', [path.join(two, 'characters/pip/draw.py')], { cwd: path.join(two, 'characters/pip'), stdio: 'ignore' });
+    for (const f of ['bud.rig.json', 'parts']) fs.rmSync(path.join(two, 'characters/bud', f), { recursive: true, force: true });
+    const c = path.join(two, 'morshed.config.js'); // both listed
+    if (!/bud\.rig/.test(fs.readFileSync(c, 'utf8'))) fs.writeFileSync(c, fs.readFileSync(c, 'utf8').replace(/characters: \[/, "characters: [\n    { rig: 'characters/bud/bud.rig.json' },"));
+    const fails = (...a) => { try { rk(two, ...a); } catch (e) { return String(e.stderr); } return null; };
+    assert.match(rk(two, 'build'), /bud: not drawn yet[^]*pip: /);
+    assert.match(rk(two, 'check'), /note {2}bud: .*not drawn yet[^]*every output matches/);
+    assert.match(fails('build', 'bud'), /not found/, 'named, it says so');
+    assert.match(fails('build', 'nobody'), /no character "nobody"/);
+    assert.ok(!/bud/.test(rk(two, 'build', 'pip')), 'a name builds only that one');
+    fs.mkdirSync(path.join(two, 'characters/bud/parts'), { recursive: true });
+    assert.match(fails('build'), /not found/, 'one that lost its rig after it was drawn is still a problem');
+  }
+
   // 3. A clash: the same setting changed in the file and in the copy. The file wins; yours is kept as .mine.
   const P = 'characters/pip/edits/poses.json';
   const cur = q.get(P);
