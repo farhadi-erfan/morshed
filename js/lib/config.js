@@ -92,6 +92,7 @@ function load(file) {
       rig: rigPath,
       artboard: c.artboard || name[0].toUpperCase() + name.slice(1),
       options: c.options || {},
+      get rules() { return require('./rules').ofChar(dir, name); }, // the project's rules, as they are now
       riv: c.riv ? path.resolve(dir, c.riv) : null,
       art: c.art ? path.resolve(dir, c.art) : null, // where morshed build also copies <name>.morshed.js
     };
@@ -119,6 +120,7 @@ function setupFor(cfg, ch, { edits = true } = {}) {
   // The project's variables (morshed.project.json "inputs"): {name: null} drops one the config or its preset defines.
   let pin = null;
   try { const pj = require('./project').read(require('./oldname').config(cfg.root || '.')); pin = pj && pj.inputs; } catch (e) { /* no project settings, or unreadable: the config's inputs */ }
+  if (ch.rules && !ch.rules.hands) s.stillHands = true; // hands.js: a two-sided hand keeps its usual side
   const named = E.applyInputs(N.translateSetup(s, N.read(path.dirname(ch.rig))), pin);
   // The project's view kinds (morshed.project.json "views.drawn"): which view stands in for a missing one.
   try { const pj = require('./project').read(require('./oldname').config(cfg.root || '.')); if (pj && pj.views && pj.views.drawn) named.viewKinds = Object.fromEntries(require('./project').viewsOfSettings(pj).map((v) => [v.name, v.kind])); } catch (e) { /* names say the kinds */ }
@@ -162,7 +164,7 @@ function readRig(ch, { edits = true, paint = true, far = true, warn: tell = null
   const V = require('./views');
   const named = V.applyRig(renamed, V.read(E, ch), warn);
   // Colours and outline widths (edits/paint.json), by the final names.
-  const painted = paint ? require('./paint').apply(named, far ? E.read(ch, 'paint') : { ...E.read(ch, 'paint'), far: undefined }, warn) : named;
+  const painted = paint ? require('./paint').apply(named, far ? E.read(ch, 'paint') : { ...E.read(ch, 'paint'), far: undefined }, warn, ch.rules) : named;
   return { ...E.applyPivots(painted, E.read(ch, 'pivots')), name: ch.name };
 }
 

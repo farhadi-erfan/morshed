@@ -155,7 +155,49 @@ async function projectTab() {
   const save = document.createElement('button'); save.className = 'b primary'; save.type = 'button'; save.textContent = 'Save settings';
   save.onclick = async () => { save.disabled = true; try { await saveProject(collect()); } finally { save.disabled = false; } };
   bar.append(save); box.append(bar);
-  box.append(chEl, variablesSection(j));
+  box.append(rulesSection(), chEl, variablesSection(j));
+}
+// The project's rules: what Morshed works out by itself, and what editing a character set.
+// One list: a rule for everyone with its exceptions under it, then each character's own.
+function rulesSection() {
+  const sec = document.createElement('section'); sec.id = 'pjRules';
+  let rules = null, busy = false;
+  const sw = (r, label) => `<label class="rsw"><input type="checkbox" data-rule="${escH(r.id)}"${r.on ? ' checked' : ''} aria-label="${escH(label)}"><span>${r.on ? 'On' : 'Off'}</span></label>`;
+  const row = (r) => {
+    const own = rules.filter((x) => x.of === r.id), free = (r.fits || []).filter((n) => !r.except.includes(n));
+    return `<div class="rrow"><div class="rw"><b>${escH(r.words)}</b><span class="hint">${escH(r.note || '')}</span>
+      ${own.map((x) => `<div class="rex"><span>Except ${escH(charLabel(x.character))}</span>${sw(x, `${r.words}, for ${charLabel(x.character)}`)}<button class="lx" type="button" data-rmrule="${escH(x.id)}" aria-label="Remove the exception for ${escH(charLabel(x.character))}" title="${escH(charLabel(x.character))} follows the project again">\u00d7</button></div>`).join('')}</div>
+      ${free.length ? `<button class="b sm" type="button" data-except="${escH(r.id)}" title="A different choice for one character">Except\u2026</button>` : ''}${sw(r, r.words)}</div>`;
+  };
+  const draw = () => {
+    const mine = rules.filter((r) => r.character && !r.of), who = [...new Set(mine.map((r) => r.character))];
+    sec.innerHTML = `<h2>Rules</h2><p class="hint">What Morshed works out by itself. Each rule is for every character, and one character can have an exception.</p>
+      <div class="rlist">${rules.filter((r) => !r.character).map(row).join('')}</div>
+      ${who.length ? `<h3>Set on one character</h3><p class="hint">These came from edits, and stay until you remove them.</p>${who.map((n) => `<div class="rlist"><div class="rwho">${escH(charLabel(n))}</div>${mine.filter((r) => r.character === n).map((r) => `<div class="rrow"><div class="rw"><b>${escH(r.words)}</b><span class="hint">${escH(r.note || '')}</span></div><button class="b sm" type="button" data-rmrule="${escH(r.id)}">Remove</button></div>`).join('')}</div>`).join('')}` : ''}`;
+  };
+  // A change is saved and built at once, so every tab has it.
+  const act = async (body) => {
+    if (busy) return; busy = true; sec.setAttribute('aria-busy', 'true');
+    try {
+      const j = await (await fetch(U('/studio/rules'), { method: 'POST', body: JSON.stringify(body) })).json(); if (j.error) throw new Error(j.error);
+      rules = j.rules; draw();
+      const one = /@(.+)$/.exec(body.id);
+      await run('build', one ? { character: one[1] } : {}, async () => { D = null; }); if (cur) await reloadChar();
+      try { const f = $('partsFrame').contentWindow; if (!f.eval('dirty')) f.location.reload(); } catch (e) { /* not open */ }
+    } catch (e) { toast(e.message); if (rules) draw(); }
+    busy = false; sec.removeAttribute('aria-busy');
+  };
+  sec.addEventListener('change', (e) => { if (e.target.dataset.rule) act({ id: e.target.dataset.rule, on: e.target.checked }); });
+  sec.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.rmrule) return act({ id: t.dataset.rmrule, remove: true });
+    const r = t.dataset.except && rules.find((x) => x.id === t.dataset.except); if (!r) return;
+    const b = t.getBoundingClientRect();
+    UI.menu(b.left, b.bottom + 4, r.fits.filter((n) => !r.except.includes(n)).map((n) => ({ label: `${r.on ? 'Off' : 'On'} for ${charLabel(n)}`, run: () => act({ id: `${r.id}@${n}`, on: !r.on }) })));
+  });
+  sec.innerHTML = '<h2>Rules</h2><p class="hint">Loading\u2026</p>';
+  fetch(U('/studio/rules')).then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error); rules = j.rules; draw(); }).catch((e) => { sec.innerHTML = `<h2>Rules</h2><p class="hint">The rules didn't load: ${escH(e.message)}</p>`; });
+  return sec;
 }
 // The project's variables: the inputs its config (and preset) define, what each
 // moves, and whether this project drops it (morshed.project.json "inputs": {name: null}).

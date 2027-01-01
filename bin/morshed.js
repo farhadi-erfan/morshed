@@ -730,7 +730,7 @@ if (cmd && !['migrate', 'barare', 'init', 'skill', 'help', '--help', '-h', 'home
 
 // Top-level commands: a flag this file never mentions is a mistake, not something
 // to ignore (the editing commands check their own flags in cli.js).
-if (['build', 'check', 'gait', 'capture', 'project', 'export', 'import', 'init', 'skill', 'source', 'demo', 'editor', 'mcp', 'home', 'app', 'projects', 'history', 'files', 'agent'].includes(cmd)) {
+if (['build', 'check', 'gait', 'capture', 'project', 'rules', 'export', 'import', 'init', 'skill', 'source', 'demo', 'editor', 'mcp', 'home', 'app', 'projects', 'history', 'files', 'agent'].includes(cmd)) {
   const src = fs.readFileSync(__filename, 'utf8');
   const known = new Set([...src.matchAll(/--([a-z][\w-]*)/g)].map((m) => m[1]).concat([...src.matchAll(/\bo(?:\.([a-z][\w$]*)|\[\s*'([^']+)'\s*\])/g)].map((m) => m[1] || m[2])));
   const given = args.slice(1).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')[0]);
@@ -789,6 +789,13 @@ try {
   else if (cmd === 'mocap') {
     // The motion library (clips that ship with morshed, CMU's catalog, BVH folders).
     try { require('../js/lib/cli').mocapCmd(args.slice(1)); } catch (e) { console.error('morshed:', e.message); process.exit(1); }
+  }
+  else if (cmd === 'rules') {
+    // The project's rules in one list, and turning them on or off (js/lib/rules.js).
+    try {
+      const cfgFile = path.resolve(opt('--config') || require('../js/lib/oldname').config('.'));
+      console.log(require('../js/lib/rules').run(require('../js/lib/config').load(cfgFile), cfgFile, positional(), { json: flag('--json') }));
+    } catch (e) { console.error('morshed:', e.message); process.exit(1); }
   }
   else if (cmd === 'project') {
     // The project's settings (morshed.project.json), shared with the studio's ⓘ dialog and MCP.

@@ -180,7 +180,7 @@ function resolve(rig, setup, opts = {}) {
     const looks = {}; // each expression over the state, as keys
     for (const [sw, def] of Object.entries(switches)) {
       // A group that turns with a limb (hands.js) picks its own side, unless the state picks one.
-      const turned = def.turn && st[sw] === undefined && !viewByInput ? turnOf(def, pose, view) : null;
+      const turned = def.turn && !setup.stillHands && st[sw] === undefined && !viewByInput ? turnOf(def, pose, view) : null;
       const keys = switchKeys(turned || st[sw], def.default);
       looks[sw] = keys.length === 1 ? keys[0].v : keys;
       for (const k of keys) if (!def.options[k.v]) throw new Error(`state "${name}": ${sw} has no option "${k.v}"`);

@@ -91,6 +91,7 @@ function validate(p) {
   if (p.make != null && !(typeof p.make === 'string' && p.make.length <= 500)) throw new Error('make: the command that makes the rigs from the drawings (at most 500 characters)');
   viewsSpec(p.views, 'views');
   require('./naming').validateLabels(p.labels);
+  require('./rules').validate(p.rules, 'rules');
   if (p.inputs != null) {
     if (typeof p.inputs !== 'object' || Array.isArray(p.inputs)) throw new Error('inputs: {name: null} drops a variable the config defines');
     for (const [n, d] of Object.entries(p.inputs)) {
@@ -105,6 +106,7 @@ function validate(p) {
   }
   for (const [name, c] of Object.entries(p.characters || {})) {
     viewsSpec(c.views, `characters.${name}.views`);
+    require('./rules').validate(c.rules, `characters.${name}.rules`);
     if (c.scale != null && !(Number.isFinite(c.scale) && c.scale > 0)) throw new Error(`characters.${name}.scale: how big it is in the game, a number above 0 (1: as drawn)`);
     if (c.eyes != null) {
       if (!Array.isArray(c.eyes)) throw new Error(`characters.${name}.eyes: a list`);
