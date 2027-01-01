@@ -63,6 +63,14 @@ if (!pw) { console.log('look-views: ok (page skipped: run `morshed render --setu
     await page.waitForFunction(() => movesIn('hello').length === 2);
     assert.strictEqual((await tag()).trim(), 'Front, Side'); assert.deepStrictEqual(await shown(), ['side']);
     assert.ok(await page.isHidden('#aNoMove')); assert.strictEqual(await page.evaluate(() => viewOfState('hello')), 'front');
+    // Rig opens on the view you were looking at, with the same buttons.
+    const rig = () => page.evaluate(() => [J.view, ...D.views.filter((v) => +getComputedStyle(J.p.svg.querySelector('.p-' + v)).opacity === 1)]);
+    await page.evaluate(() => show('rig')); await page.waitForSelector('#jView [data-view=side][aria-pressed=true]');
+    assert.deepStrictEqual(await rig(), ['side', 'side']);
+    await page.click('#jView [data-view=front]'); assert.deepStrictEqual(await rig(), ['front', 'front']);
+    assert.ok(await page.evaluate(() => partsInView().every((n) => D.viewOf[n.name] === 'front')), 'the joints follow');
+    await page.click('#jMore'); await page.click('text=Copy a view…'); await page.waitForSelector('text=until then it shows'); await page.keyboard.press('Escape');
+    await page.evaluate(() => show('animate')); await page.waitForFunction(() => A.p && lookView() === 'side');
     await page.evaluate(() => undo()); await page.waitForFunction(() => movesIn('hello').length === 1);
     // Playing on a still view asks first.
     await page.click('#aMore'); await page.click('text=Plays on Side'); await page.waitForSelector('text=stand still');

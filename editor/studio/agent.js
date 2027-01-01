@@ -220,6 +220,7 @@ async function agentShow(c) {
   if (c.tab === 'generate' && c.making) return tell(`Making ${c.making > 1 ? `${c.making} pictures` : 'a picture'} of ${charLabel(who.name)}: ${c.making > 1 ? 'they show' : 'it shows'} here when ready.`);
   if (c.tab === 'generate') { if (c.by !== 'mcp' || c.run) await genShow(c.run); else try { $('genFrame').contentWindow.postMessage({ morshed: 'refresh', show: null }, location.origin); } catch (e) { /* not loaded */ } }
   if (c.tab === 'animate' && c.view && D && A.p && D.views.includes(c.view)) seeView(c.view);
+  if (c.tab === 'rig' && c.view) rigView(c.view);
   if (c.tab === 'parts' && (c.view || c.part)) {
     const f = $('partsFrame');
     for (const ms of [400, 1500, 3500]) setTimeout(() => { try {

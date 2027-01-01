@@ -53,12 +53,10 @@
 
   <section class="tab" id="tab-rig"><div class="work">
       <aside id="jLeft" class="panel" aria-label="Joints">
-        <h2>View</h2>
-        <select id="jView" aria-label="View"></select><button class="b" type="button" id="jCopyView" title="Add a view copied from one this character has (a diagonal, say), to draw on its own later">Copy a view…</button><button class="b" type="button" id="jRmView" hidden title="Remove this copied view">Remove this copy</button>
         <h2 title="Each part turns about its joint (its pivot, After Effects' Anchor Point). Click a joint here or its handle on the stage; drag the handle to move it. Edited joints have a dot.">Joints <button class="b help" id="jHelp" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button></h2>
         <div class="layers" id="jList" role="listbox" aria-label="Joints"></div>
       </aside>
-      <div class="stage" title="Drag a joint's handle to move the pivot its part turns about"><div class="holder" id="jHold"></div></div>
+      <div class="stage" title="Drag a joint's handle to move the pivot its part turns about"><div id="jHead" class="sthead"><span id="jView" class="seg" role="group" aria-label="Look at a view" hidden></span><button class="b ic" id="jMore" title="Copy a view, or remove a copy" aria-label="More for this view">⋯</button></div><div class="holder" id="jHold"></div></div>
       <aside id="jSide" class="panel" aria-label="Properties">
         <h2>Properties</h2>
         <div id="jSel" class="props"></div>
@@ -78,7 +76,7 @@
       <div hidden><button id="aCopy"></button><button id="aShare"></button><button id="aRevertState"></button></div>
     </aside>
     <div class="acol">
-      <div class="stage" id="aStage"><div id="aHead"><b id="aName"></b><span id="aView" class="seg" role="group" aria-label="Look at a view" hidden></span><span class="hint" id="aStandIn" hidden></span><button class="b ic" id="aMore" title="More for this animation (or right-click it)" aria-label="More for this animation">⋯</button></div><div id="aNoMove" role="status" hidden></div><div id="aHold"></div><div id="aBanner" hidden></div></div>
+      <div class="stage" id="aStage"><div id="aHead" class="sthead"><b id="aName"></b><span id="aView" class="seg" role="group" aria-label="Look at a view" hidden></span><span class="hint" id="aStandIn" hidden></span><button class="b ic" id="aMore" title="More for this animation (or right-click it)" aria-label="More for this animation">⋯</button></div><div id="aNoMove" role="status" hidden></div><div id="aHold"></div><div id="aBanner" hidden></div></div>
       <div id="tl" tabindex="0" aria-label="Timeline">
         <div class="tlbar">
           <button class="b" id="aPlay" aria-label="Play or pause">⏸</button>
