@@ -15,6 +15,9 @@
 //                 "options": { "brown": ["#4a3020", "#2f1d12"], "red": ["#b8432f", "#7a2a1d"] } }
 //     }
 //     "far": { "parts": ["armL", "legL"],          limbs on the far side, with all that hangs from them
+//              "views": { "front": true },         the rule for each view, where it isn't the usual one:
+//                                                  a view from the side or at an angle has a far side and
+//                                                  is shaded; one that faces us (or its back) isn't
 //              "shade": 0.28,                      how much darker they're drawn (0 to 0.8)
 //              "colors": { "#d9170f": "#a4130c" } }   a far colour picked by hand, for one near colour
 //   }
@@ -102,10 +105,15 @@ function validate(data) {
     const f = data.far, parts = [...new Set((f.parts || []).map(String))], shade = f.shade === undefined ? SHADE : +f.shade;
     if (!(shade >= 0 && shade <= 0.8)) throw new Error('far: the shade is 0 to 0.8');
     const colors = Object.fromEntries(Object.entries(f.colors || {}).map(([a, b]) => [color(a), color(b)]).filter(([a, b]) => a !== 'none' && b !== 'none'));
-    if (parts.length || Object.keys(colors).length || shade !== SHADE) out.far = { parts, shade, ...(Object.keys(colors).length ? { colors } : {}) };
+    const views = Object.fromEntries(Object.entries(f.views || {}).map(([v, on]) => [v, !!on]));
+    if (parts.length || Object.keys(colors).length || Object.keys(views).length || shade !== SHADE) out.far = { parts, shade, ...(Object.keys(views).length ? { views } : {}), ...(Object.keys(colors).length ? { colors } : {}) };
   }
   return out;
 }
+// Whether a view shades its far side: its own rule, else whether it has one. Seen
+// from the front, the back or straight above, neither side is farther.
+const FACING = new Set(['front', 'back', 'down', 'up']);
+const shadesView = (far, v) => (far && far.views && far.views[v] !== undefined ? !!far.views[v] : !FACING.has(require('./viewkinds').kindOf(v)));
 // A character's colour slots (edits/paint.json), {} when none.
 function slotsOf(ch) {
   try {
@@ -194,15 +202,15 @@ function apply(rig, paint, warn = () => {}) {
   // The far side last: the colours it has by now, darker, on each far part and all that hangs from it.
   if (paint.far && paint.far.parts.length) {
     const want = new Set(paint.far.parts), seen = new Set();
-    const walk = (n, inFar) => {
-      if (n.kind !== 'part') { if (inFar && !n.maskName && n.paint) for (const k of ['fill', 'stroke']) { const c = norm(n.paint[k]); if (c && HEX.test(c)) { n.paint = { ...n.paint, [k]: shadeIn(paint.far, c) }; } } return; }
+    const walk = (n, inFar, on) => {
+      if (n.kind !== 'part') { if (inFar && on && !n.maskName && n.paint) for (const k of ['fill', 'stroke']) { const c = norm(n.paint[k]); if (c && HEX.test(c)) { n.paint = { ...n.paint, [k]: shadeIn(paint.far, c) }; } } return; }
       if (want.has(n.name)) seen.add(n.name);
-      n.children.forEach((c) => walk(c, inFar || want.has(n.name) || want.has(n.follows)));
+      n.children.forEach((c) => walk(c, inFar || want.has(n.name) || want.has(n.follows), on));
     };
-    Object.values(out.views).forEach((r) => walk(r, false));
+    Object.entries(out.views).forEach(([v, r]) => walk(r, false, shadesView(paint.far, v)));
     for (const p of want) if (!seen.has(p)) warn(`edits/paint.json: far: "${p}" isn't a part of this rig any more; skipped`);
   }
   return out;
 }
 
-module.exports = { SHADE, farther, farOf, farLooks, slotsOf, slotCss, color, validate, apply, list, none };
+module.exports = { shadesView, SHADE, farther, farOf, farLooks, slotsOf, slotCss, color, validate, apply, list, none };

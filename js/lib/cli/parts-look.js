@@ -47,16 +47,24 @@ function colorSlots({ ch, opt, pos, say, sub }) {
 function farSide({ ch, opt, pos, say }) {
   const P = require('../paint'), saved = E.read(ch, 'paint');
   const far = { parts: [], shade: P.SHADE, colors: {}, ...(saved.far || {}) }, names = pos.slice(2);
-  if (!names.length && opt.shade === undefined && !opt.color) return out(far, opt.json, () => (far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker` : `no part of ${ch.name} is marked far (morshed parts ${ch.name} far <part>...)`));
+  const rig = readRig(ch), home = require('./anim-views').homes(rig), shaded = (v) => P.shadesView(far, v);
+  const rule = () => Object.keys(rig.views).map((v) => `${v}: ${shaded(v) ? 'shaded' : 'not shaded'}`).join(', ');
+  if (!names.length && opt.shade === undefined && !opt.color && !opt.view) return out({ ...far, views: Object.fromEntries(Object.keys(rig.views).map((v) => [v, shaded(v)])) }, opt.json, () => (far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker (${rule()})` : `no part of ${ch.name} is marked far (morshed parts ${ch.name} far <part>...)`));
   if (names.length) {
-    const known = new Set(Object.keys(require('../states').partsOf(readRig(ch))));
-    for (const n of names) if (!known.has(n)) throw new Error(`${ch.name} has no part "${n}"`);
+    const known = require('../states').partsOf(rig);
+    for (const n of names) if (!known[n]) throw new Error(`${ch.name} has no part "${n}"`);
     far.parts = opt.clear ? far.parts.filter((n) => !names.includes(n)) : [...new Set([...far.parts, ...names])];
+  }
+  // --view: this view is shaded (--off, or --clear: it isn't), whatever is usual for it.
+  if (opt.view) {
+    if (!rig.views[opt.view]) throw new Error(`${ch.name} has no view "${opt.view}" (${Object.keys(rig.views).join(', ')})`);
+    const on = !opt.off && !opt.clear; far.views = { ...far.views }; delete far.views[opt.view];
+    if (shaded(opt.view) !== on) far.views[opt.view] = on;
   }
   if (opt.shade !== undefined) far.shade = +opt.shade;
   if (opt.color) { const [a, b] = String(opt.color).split('='); far.colors = { ...far.colors }; if (b) far.colors[P.color(a)] = P.color(b); else delete far.colors[P.color(a)]; }
   E.write(ch, 'paint', { ...saved, far });
-  return say(far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker. morshed build puts it in the app.` : `no part of ${ch.name} is far now`);
+  return say(far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker (${rule()}). morshed build puts it in the app.${names.filter((n) => !opt.clear && !shaded(home[n])).map((n) => `\nnote: ${n} is in ${home[n]}, where neither side is farther, so it keeps its colour there (--view ${home[n]} shades it anyway)`).join('')}` : `no part of ${ch.name} is far now`);
 }
 // Appearance: what's in the Colours window, in one answer.
 const coloursOf = ({ ch, opt }) => out(require('../shades').look(ch), opt.json, (d) => d.areas.map((a) => `${a.label}: ${a.colors.join(', ')}`).join('\n'));

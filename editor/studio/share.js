@@ -113,14 +113,18 @@ async function colorsDialog(name) {
     }
   }
   const show = (slot, pick) => pups.forEach((p) => { try { p.setColors({ [slot]: pick }); } catch (e) { /* not built yet */ } });
+  // One rule for each view: a view at an angle has a far side; one facing us doesn't, unless you say so.
   const farSection = () => {
-    const rows = C.pairs.map((p) => {
-      const on = C.far.parts.includes(p.a) ? 'a' : C.far.parts.includes(p.b) ? 'b' : '', drawn = p.kind === 'depth' && Object.keys(C.twins).length && !on;
-      const b = (v, t) => `<button type="button" data-far="${escH(p.a)}|${escH(p.b)}|${v}" aria-pressed="${on === v}">${t}</button>`;
-      return `<div class="crow"><span class="cl">${escH(p.label)}s <span class="hint">${escH(p.view)}</span></span>${drawn ? '<span class="hint">the far one is drawn darker already</span>' : `<span class="seg" role="group" aria-label="${escH(p.label)}s, ${escH(p.view)}: which is far">${b('', 'Same')}${p.kind === 'sides' ? b('a', 'Left is far') + b('b', 'Right is far') : b('b', 'Far is darker')}</span>`}</div>`;
+    const by = {}; for (const p of C.pairs) (by[p.view] = by[p.view] || []).push(p);
+    const rows = Object.entries(by).map(([v, ps]) => {
+      const all = (k) => C.far.views[v] && ps.some((p) => C.far.parts.includes(p[k])), on = all('a') ? 'a' : all('b') ? 'b' : '';
+      const depth = ps[0].kind === 'depth', drawn = depth && Object.keys(C.twins).length && !on;
+      const b = (k, t) => `<button type="button" data-far="${escH(v)}|${k}" aria-pressed="${on === k}">${t}</button>`;
+      return `<div class="crow"><span class="cl">${escH(Cap(v))}</span>${drawn ? '<span class="hint">the far side is drawn darker already</span>' : `<span class="seg" role="group" aria-label="${escH(Cap(v))}: the far side">${b('', 'No shade')}${depth ? b('b', 'Far side darker') : b('a', 'Left is far') + b('b', 'Right is far')}</span>`}</div>`;
     });
-    return !rows.length ? '' : `<section><h3>Near and far</h3><p class="hint">Give the arm and leg on the far side their own shade, so you can tell them apart when they cross.</p>${rows.join('')}
-      <label class="crow"${C.far.parts.length ? '' : ' hidden'}><span class="cl">How much darker</span><input type="range" id="cvShade" min="0" max="60" step="2" value="${Math.round(C.far.shade * 100)}"><output>${Math.round(C.far.shade * 100)}%</output></label></section>`;
+    const any = C.far.parts.length && Object.values(C.far.views).some(Boolean);
+    return !rows.length ? '' : `<section><h3>Near and far</h3><p class="hint">For each view: whether the arm and leg on the far side get a darker shade. Facing us, neither side is farther, so there's no shade unless you pick one.</p>${rows.join('')}
+      <label class="crow"${any ? '' : ' hidden'}><span class="cl">How much darker</span><input type="range" id="cvShade" min="0" max="60" step="2" value="${Math.round(C.far.shade * 100)}"><output>${Math.round(C.far.shade * 100)}%</output></label></section>`;
   };
   const areaRow = (a) => {
     const k = slotOf(a), sl = k && C.slots[k], far = farNow(a.main), opts = sl ? Object.entries(sl.options).filter(([o]) => o !== 'drawn') : [];
@@ -163,7 +167,10 @@ async function colorsDialog(name) {
   el.addEventListener('keydown', (e) => { if (e.target.id === 'cvLook' && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); el.querySelector('#cvAdd').click(); } });
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.far !== undefined) { const [a, b, v] = t.dataset.far.split('|'), cmds = [['far', a, b, '--clear']]; if (v) cmds.push(['far', v === 'a' ? a : b]); return act(...cmds); }
+    if (t.dataset.far !== undefined) {
+      const [v, k] = t.dataset.far.split('|'), ps = C.pairs.filter((p) => p.view === v);
+      return act(['far', ...ps.flatMap((p) => [p.a, p.b]), '--clear', '--view', v], ...(k ? [['far', ...ps.map((p) => p[k]), '--view', v]] : []));
+    }
     if (t.dataset.open) { open = open === t.dataset.open ? null : t.dataset.open; paint(); const i = el.querySelector('#cvLook'); if (i) i.focus(); return; }
     if (t.dataset.look) { const [k, o] = t.dataset.look.split('|'); return show(k, o === 'drawn' ? null : o); }
     if (t.dataset.rm) { if (await UI.confirm(`Remove ${Cap(t.dataset.rm)}'s looks?`, 'The drawing stays as it is.', { ok: 'Remove' })) act(['slot', t.dataset.rm, '--clear']); return; }

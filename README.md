@@ -100,7 +100,7 @@ morshed anim cat copy wave --to mouse,scout      # the wave's keys on every part
 morshed anim cat copy wave --to all --as hello --scale 0.8 --replace
 morshed parts villager slot hair --colors "#4a3020,#2f1d12"
 morshed parts villager slot hair option red "#b8432f,#7a2a1d"      # --far "#a,#b": the far side's own; else the near ones, darker
-morshed parts villager far armL legL            # these limbs are on the far side: drawn darker in every state (--clear; --shade 0.28; --color "#near=#far")
+morshed parts villager far armL legL            # these limbs are on the far side: drawn darker (--clear; --shade 0.28; --color "#near=#far"). A rule for each view: views at an angle are shaded, ones facing us aren't (--view front shades one anyway, --view side --off stops it)
 morshed parts villager colours                  # its colours by area, its limbs in pairs
 ```
 
