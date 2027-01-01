@@ -1108,14 +1108,14 @@ npx rigkit app --package   # makes the app itself, to put in Applications (a .dm
 - **The same home page in a window,** with the system's Open dialog (a project folder or its `.barare`) and Choose… buttons for folders.
 - **Menus:** File › New Project, Open…, Open Recent, Your Projects and New Window; Edit, View and Window as usual; Check for Updates.
 - **Each project opens with its own rigkit** when one is installed there, so the app, the project's command line and its agents agree on one version.
-  - If the project's rigkit is newer than the app's, the project still opens with its own, and the app offers to update.
+  - If the project's rigkit is newer than the app's, the project still opens with its own, and the app offers to update (**Not now** is remembered for that version).
   - A project file saved by a newer rigkit than the app's doesn't open until the app is updated.
 - **Updating:** when the app runs from a git checkout of rigkit, Check for Updates pulls and reinstalls it, then opens the app again. Otherwise it says what to install.
 - **One app at a time:** opening a project while the app runs (from the command line, or a project file dragged onto its Dock icon) opens it in the running app.
 - **The packaged app** (`rigkit app --package`) carries its own rigkit, opens `.barare` files double-clicked in Finder, and finds your tools (ffmpeg, Python, your agent) through your shell's PATH.
   - It isn't signed with an Apple developer account (that's paid). On the Mac that made it, it opens as usual; on another one, macOS asks first: System Settings › Privacy & Security › Open Anyway.
   - Windows and Linux builds are set up but untested; make each on its own system.
-  - To update it, package it again from a newer rigkit.
+  - **Check for Updates** (or **Update the app**) downloads the newest rigkit from GitHub, checks that it starts, and opens the app again where you were. It's kept with your settings (`~/.config/rigkit/app-rigkit`), not inside the app, so macOS doesn't ask about folders again. The rigkit the app came with is the fallback. Only a change to the app's own shell needs a new package.
 
 ### Sharing animations: `.ezati`
 
