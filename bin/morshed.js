@@ -308,6 +308,7 @@ commands prints JSON, for scripts and agents. --config <file> for another config
                                  easing, overshoot and spring; --apply keys it
       new-state <name> [--from <state>] [--frames N] [--loop | --no-loop] [--view v]
       view <state> [<view>]                      the view it plays on in the app or game, and the views it moves in
+      pick <state> <expression> <option> [--at 0.5]  a mouth, a hand's shape: held, or from a moment on (--clear)
       start-view <state> <view> [--from v]       first keys for a view it has no movement in, from one it has (--keys only prints them)
       inputs [list] | add <name> --blend 0,100 --a '{pose}' --b '{pose}'
              | add <name> --toggle equal,true --on '{pose}' | remove <name>
