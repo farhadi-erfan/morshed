@@ -85,6 +85,8 @@
 
   const EASED = ['translate', 'rotate', 'scale', 'opacity', 'transform']; // what a part's animation sets
 
+  // A near colour on the far side, darkened as the build does (js/lib/paint.js).
+  const farther = (c, t) => (/^#[0-9a-f]{6}$/i.test(c) ? '#' + [1, 3, 5].map((k, i) => Math.round(parseInt(c.slice(k, k + 2), 16) * (1 - t) + [26, 8, 6][i] * t).toString(16).padStart(2, '0')).join('') : c);
   class SvgPuppet {
     constructor(el, art, opts = {}) {
       this.el = el;
@@ -146,7 +148,12 @@
         if (!sl) throw new Error(`${this.art.meta.name} has no colour slot "${name}" (${Object.keys(slots).join(', ') || 'none'})`);
         const list = pick == null ? [] : Array.isArray(pick) ? pick : sl.options[pick] || (/^#/.test(pick) ? [pick] : null);
         if (!list) throw new Error(`${name} has no option "${pick}" (${Object.keys(sl.options).join(', ')})`);
-        sl.colors.forEach((c, i) => { if (list[i]) this.svg.style.setProperty(`--rk-c-${name}-${i}`, list[i]); else this.svg.style.removeProperty(`--rk-c-${name}-${i}`); });
+        const set = (k, v) => { if (v) this.svg.style.setProperty(k, v); else this.svg.style.removeProperty(k); };
+        const far = sl.far && typeof pick === 'string' ? sl.far[pick] : null; // the look's far side; colours given by hand are darkened
+        sl.colors.forEach((c, i) => {
+          set(`--rk-c-${name}-${i}`, list[i]);
+          if (sl.far) set(`--rk-c-${name}-${i}-far`, far ? far[i] : list[i] ? farther(list[i], sl.shade) : null);
+        });
       }
       return this;
     }

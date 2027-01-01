@@ -110,8 +110,8 @@ function read(charDir) {
 }
 const hasRules = (pe) => !!(pe.drawRules && Object.keys(pe.drawRules).length);
 const hasParents = (pe) => !!(pe.parents && Object.keys(pe.parents).length);
-const extras = (pe) => ({ ...(hasRules(pe) ? { drawRules: pe.drawRules } : {}), ...(hasParents(pe) ? { parents: pe.parents } : {}) }); // not the editor's layout to change
-const none = (pe) => !Object.keys(pe.parts).length && !pe.order && !hasRules(pe) && !hasParents(pe);
+const extras = (pe) => ({ ...(hasRules(pe) ? { drawRules: pe.drawRules } : {}), ...(hasParents(pe) ? { parents: pe.parents } : {}), ...(pe.loose && pe.loose.length ? { loose: pe.loose } : {}) }); // not the editor's layout to change
+const none = (pe) => !Object.keys(pe.parts).length && !pe.order && !hasRules(pe) && !hasParents(pe) && !(pe.loose && pe.loose.length);
 // The hand edits, order and rules; the document's other sections (names,
 // labels, pivots, paint: partdoc.js) stay as saved.
 function write(charDir, pe) {
@@ -221,7 +221,9 @@ function merge(fresh, pe) {
     const view = edit.view || (after && after[5] === 'view' ? after[0].split('|')[0] : null);
     const entry = [edit.option ? `${edit.option}|${file}` : view ? `${view}|${file}` : file, lay[0], lay[1], lay[2], lay[3], edit.group || (view ? 'view' : '')];
     if (edit.option && view) entry[6] = view; // an option drawn in one view (the editor shows it only there)
-    if (after) out.splice(out.indexOf(after) + 1, 0, entry); else out.push(entry);
+    // With nothing to go after, by the part it hangs from: a far hand behind the body, not on top of it all.
+    const by = after || at.get(edit.add.parent);
+    if (by) out.splice(out.indexOf(by) + 1, 0, entry); else out.push(entry);
     at.set(file, entry);
   }
   if (pe.order) {

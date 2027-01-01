@@ -72,65 +72,112 @@ $('aCopy').onclick = async () => {
   } catch (e) { toast(`Couldn't copy: ${e.message}`); }
 };
 
-// Colour variants: slots (named groups of drawn colours) and their looks, with
-// a live preview of each look on the built character.
+// Colours: the character's colours by area, other looks for them, and how the far
+// side (the arm and leg away from us) differs, over its views as built.
+const COL = {
+  hsl(c) { const [r, g, b] = [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 2; return [(!d ? 0 : hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; },
+  hex([h, s, l]) { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; },
+  // A shade drawn with `from` (its grain, its outline), when `from` becomes `to`: as far from it as before.
+  follow(c, from, to) {
+    if (c === from) return to;
+    const [h, s, l] = COL.hsl(c), [H, S, L] = COL.hsl(from), [h2, s2, l2] = COL.hsl(to);
+    const l3 = l <= L ? l2 * (L ? l / L : 1) : 1 - (1 - l2) * ((1 - l) / (1 - L || 1));
+    return COL.hex([(h2 + (S < 0.08 ? 0 : h - H) + 360) % 360, Math.max(0, Math.min(1, S < 0.08 ? s2 : s2 * Math.min(1.4, s / S))), Math.max(0, Math.min(1, l3))]);
+  },
+  farther(c, t) { return '#' + [1, 3, 5].map((k, i) => Math.round(parseInt(c.slice(k, k + 2), 16) * (1 - t) + [26, 8, 6][i] * t).toString(16).padStart(2, '0')).join(''); },
+};
 async function colorsDialog(name) {
-  const el = document.createElement('div'); el.className = 'pj';
+  const el = document.createElement('div'); el.className = 'colwin';
   el.innerHTML = '<p class="hint">Loading…</p>';
-  let slots = {}, drawn = [], art = null;
+  let C = null, art = null, pups = [], busy = false, open = null, farSeen = {};
   const load = async () => {
-    slots = await editCmd({ tool: 'parts', character: name, json: true, args: ['slots'] }) || {};
+    C = await editCmd({ tool: 'parts', character: name, json: true, args: ['colours'] });
     try { const r = await fetch(U(`/studio/${encodeURIComponent(name)}`)); if (r.ok) art = (await r.json()).art; } catch (e) { /* no preview */ }
-    drawn = [];
-    try { const svg = (art && art.svg) || ''; for (const m of svg.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{6})"/g)) { const c = m[1].toLowerCase(); if (!drawn.includes(c)) drawn.push(c); } } catch (e) { /* none */ }
     paint();
   };
-  const swatch = (c, extra = '') => `<span title="${c}" style="display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid var(--line);background:${c};vertical-align:middle" ${extra}></span>`;
-  const preview = (slot, opt) => {
-    const box = el.querySelector('#cvPrev'); if (!box || !art) return;
-    // Its own style element (the page may hold this character's older CSS).
-    box.innerHTML = ''; const p = rigkit.puppet(box, { ...art, meta: { ...art.meta, name: `${art.meta.name}#cv${++version}` } });
-    if (slot) try { p.setColors({ [slot]: opt }); } catch (e) { /* not built yet */ }
+  const sw = (c, title = '') => `<i class="cw" style="background:${c}" title="${escH(title || c)}"></i>`;
+  const Cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const slotOf = (a) => Object.keys(C.slots).find((k) => C.slots[k].colors[0] === a.main) || Object.keys(C.slots).find((k) => C.slots[k].colors.includes(a.main));
+  // The far colour a slot's first colour has now.
+  const farNow = (c) => ((C.far.colors || {})[c] || (C.far.parts.length ? COL.farther(c, C.far.shade) : C.twins[c]) || null);
+  const views = () => { const by = {}; for (const [s, v] of Object.entries((art && art.meta.views) || {})) if (!by[v] || /^(idle|stand|walk)$/.test(s) && !/^(idle|stand)$/.test(by[v])) by[v] = s; return C.views.filter((v) => by[v]).map((v) => [v, by[v]]); };
+  function pictures() {
+    const box = el.querySelector('#cvPrev'); if (!box) return;
+    pups.forEach((p) => { try { p.destroy(); } catch (e) { /* gone */ } }); pups = []; box.innerHTML = '';
+    if (!art) { box.innerHTML = '<p class="hint">Build this character to see it here.</p>'; return; }
+    for (const [v, s] of views()) {
+      const d = document.createElement('figure'); d.innerHTML = `<div class="cvArt"></div><figcaption>${escH(Cap(v))}</figcaption>`; box.append(d);
+      const p = rigkit.puppet(d.firstChild, { ...art, meta: { ...art.meta, name: `${art.meta.name}#cv${++version}` } }); pups.push(p);
+      try { p.setState(s); } catch (e) { /* as it stands */ }
+      for (const n of C.outside) d.querySelectorAll(`.p-${CSS.escape(n)}`).forEach((g) => { g.style.display = 'none'; });
+    }
+  }
+  const show = (slot, pick) => pups.forEach((p) => { try { p.setColors({ [slot]: pick }); } catch (e) { /* not built yet */ } });
+  const farSection = () => {
+    const rows = C.pairs.map((p) => {
+      const on = C.far.parts.includes(p.a) ? 'a' : C.far.parts.includes(p.b) ? 'b' : '', drawn = p.kind === 'depth' && Object.keys(C.twins).length && !on;
+      const b = (v, t) => `<button type="button" data-far="${escH(p.a)}|${escH(p.b)}|${v}" aria-pressed="${on === v}">${t}</button>`;
+      return `<div class="crow"><span class="cl">${escH(p.label)}s <span class="hint">${escH(p.view)}</span></span>${drawn ? '<span class="hint">the far one is drawn darker already</span>' : `<span class="seg" role="group" aria-label="${escH(p.label)}s, ${escH(p.view)}: which is far">${b('', 'Same')}${p.kind === 'sides' ? b('a', 'Left is far') + b('b', 'Right is far') : b('b', 'Far is darker')}</span>`}</div>`;
+    });
+    return !rows.length ? '' : `<section><h3>Near and far</h3><p class="hint">Give the arm and leg on the far side their own shade, so you can tell them apart when they cross.</p>${rows.join('')}
+      <label class="crow"${C.far.parts.length ? '' : ' hidden'}><span class="cl">How much darker</span><input type="range" id="cvShade" min="0" max="60" step="2" value="${Math.round(C.far.shade * 100)}"><output>${Math.round(C.far.shade * 100)}%</output></label></section>`;
+  };
+  const areaRow = (a) => {
+    const k = slotOf(a), sl = k && C.slots[k], far = farNow(a.main), opts = sl ? Object.entries(sl.options).filter(([o]) => o !== 'drawn') : [];
+    const main = sl ? Math.max(0, sl.colors.indexOf(a.main)) : 0;
+    return `<div class="carea${open === a.main ? ' open' : ''}"><div class="crow">${sw(a.main, 'near')}${far ? sw(far, 'far') : ''}<span class="cl">${escH(k ? Cap(k) : a.label)}${k && a.label ? ` <span class="hint">${escH(a.label)}</span>` : ''}</span>
+        ${far && C.far.parts.length ? `<label class="b sm" title="Pick the far side's colour by hand">Far colour <input type="color" data-farc="${a.main}" value="${far}"></label>` : ''}<button class="b sm" type="button" data-open="${a.main}" aria-expanded="${open === a.main}">New look</button></div>
+      ${opts.length ? `<div class="looks"><button class="b sm" type="button" data-look="${escH(k)}|drawn">${sw(a.main)} As drawn</button>${opts.map(([o, l]) => `<span class="lk"><button class="b sm" type="button" data-look="${escH(k)}|${escH(o)}">${sw(l[main] || a.main)} ${escH(Cap(o))}</button><button class="lx" type="button" data-rmo="${escH(k)}|${escH(o)}" aria-label="Remove ${escH(o)}" title="Remove this look">×</button></span>`).join('')}</div>` : ''}
+      ${open === a.main ? `<div class="cnew"><input id="cvLook" placeholder="blue" aria-label="The look's name"><label title="Its shades follow it">Near <input type="color" id="cvNear" value="${a.main}"></label><label title="The far side; it follows the near colour until you pick one">Far <input type="color" id="cvFar" value="${far || COL.farther(a.main, C.far.shade)}"></label><button class="b sm primary" type="button" id="cvAdd">Add</button></div>` : ''}</div>`;
   };
   const paint = () => {
-    const names = Object.keys(slots);
-    el.innerHTML = `
-      <p>Name some of ${escH(name)}'s colours as a slot (hair, robe, skin…) and add other looks. The drawing doesn't change; in the game, <code>setColors({hair: 'red'})</code> or <code>randomColors()</code> picks one per copy.</p>
-      <div style="display:grid;grid-template-columns:1fr 200px;gap:12px;align-items:start">
-        <div>${names.length ? names.map((s) => `<fieldset><legend>${escH(s)} <button class="b danger" type="button" data-rm="${escH(s)}" title="Remove this slot">×</button></legend>
-            <div class="hint">covers ${slots[s].colors.map((c) => swatch(c)).join(' ')}</div>
-            ${Object.entries(slots[s].options).map(([o, l]) => `<div class="row" style="margin:4px 0"><button class="b" type="button" data-prev="${escH(s)}" data-opt="${escH(o)}">${escH(o)}</button> ${l.map((c) => swatch(c)).join(' ')} ${o === 'drawn' ? '' : `<button class="b" type="button" data-rmo="${escH(s)}" data-opt="${escH(o)}" title="Remove this look">×</button>`}</div>`).join('')}
-            <div class="row"><input data-on="${escH(s)}" placeholder="new look: red" style="width:110px">${slots[s].colors.map((c, i) => `<input type="color" data-c="${escH(s)}" data-i="${i}" value="${c}">`).join('')}<button class="b" type="button" data-add="${escH(s)}">Add look</button></div>
-          </fieldset>`).join('') : '<p class="hint">No slots yet.</p>'}
-          <fieldset><legend>New slot</legend>
-            <div class="hint">Click the colours it covers (a main colour and its shade):</div>
-            <div id="cvPick" style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0">${drawn.map((c) => `<label style="cursor:pointer">${swatch(c)}<input type="checkbox" value="${c}" style="display:none"></label>`).join('') || '<span class="hint">Build this character first to pick its colours.</span>'}</div>
-            <div class="row"><input id="cvName" placeholder="hair" style="width:110px"><button class="b" type="button" id="cvNew">Make the slot</button></div>
-          </fieldset>
-        </div>
-        <div><div id="cvPrev" style="border:1px solid var(--line);border-radius:6px;background:var(--stage);padding:6px;min-height:120px"></div><p class="hint">Click a look to preview it.</p></div>
-      </div>`;
-    el.querySelectorAll('#cvPick label').forEach((l) => { l.onclick = (e) => { e.preventDefault(); const i = l.querySelector('input'); i.checked = !i.checked; l.firstElementChild.style.outline = i.checked ? '2px solid var(--accent)' : ''; }; });
-    preview();
+    const top = el.scrollTop, mine = new Set(C.areas.map(slotOf).filter(Boolean)), rest = Object.keys(C.slots).filter((k) => !mine.has(k));
+    el.innerHTML = `<div class="cgrid"><div>${farSection()}
+        <section><h3>Looks</h3><p class="hint">Other colours for the same drawing: each copy of ${escH(name)} can wear a different one. Pick one colour and its shades follow.</p>
+        ${C.areas.filter((a) => a.colors.length).map(areaRow).join('') || '<p class="hint">Build this character first to see its colours.</p>'}
+        ${rest.map((k) => `<div class="carea"><div class="crow">${C.slots[k].colors.slice(0, 3).map((c) => sw(c)).join('')}<span class="cl">${escH(Cap(k))}</span>${Object.keys(C.slots[k].options).map((o) => `<button class="b sm" type="button" data-look="${escH(k)}|${escH(o)}">${escH(Cap(o))}</button>`).join('')}<button class="lx" type="button" data-rm="${escH(k)}" aria-label="Remove ${escH(k)}" title="Remove these looks">×</button></div></div>`).join('')}</section></div>
+      <div class="cside"><div id="cvPrev"></div><p class="hint" role="status" id="cvSay">${busy ? 'Updating…' : 'Click a look to see it.'}</p></div></div>`;
+    el.scrollTop = top; farSeen = {};
+    pictures();
   };
-  const act = async (args) => { try { await editCmd({ tool: 'parts', character: name, args }); await run('build', { character: name }, async () => { D = null; }); if (cur && cur.name === name) await reloadChar(); await load(); } catch (e) { toast(e.message); } };
+  // One or more changes, saved, then built once.
+  const act = async (...cmds) => {
+    if (busy) return; busy = true; const s = el.querySelector('#cvSay'); if (s) s.textContent = 'Updating…'; el.classList.add('busy');
+    try { for (const args of cmds) await editCmd({ tool: 'parts', character: name, args }); await run('build', { character: name }, async () => { D = null; }); if (cur && cur.name === name) await reloadChar(); } catch (e) { toast(e.message); }
+    busy = false; el.classList.remove('busy'); await load();
+    try { const f = $('partsFrame').contentWindow; if (!f.eval('dirty')) f.location.reload(); } catch (e) { /* not open */ }
+  };
+  const keyFor = (a) => { const w = (a.label.split(',')[0].replace(/[^A-Za-z0-9 ]/g, '').trim() || 'colour').toLowerCase().replace(/ +/g, '-'); let k = /^[a-z]/.test(w) ? w : `c-${w}`, i = 2; while (C.slots[k]) k = `${w}-${i++}`; return k; };
+  el.addEventListener('input', (e) => {
+    const t = e.target, a = C.areas.find((x) => x.main === open);
+    if (t.id === 'cvShade') t.nextElementSibling.textContent = `${t.value}%`;
+    if (t.id === 'cvFar') farSeen.by = 'hand';
+    if (t.id === 'cvNear' && farSeen.by !== 'hand') el.querySelector('#cvFar').value = COL.farther(t.value, C.far.shade);
+    if ((t.id === 'cvNear' || t.id === 'cvFar') && a) { const k = slotOf(a); if (k) show(k, C.slots[k].colors.map((c) => COL.follow(c, a.main, el.querySelector('#cvNear').value))); }
+  });
+  el.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.id === 'cvShade') act(['far', '--shade', String(t.value / 100)]);
+    if (t.dataset.farc) act(['far', '--color', `${t.dataset.farc}=${t.value}`]);
+  });
+  el.addEventListener('keydown', (e) => { if (e.target.id === 'cvLook' && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); el.querySelector('#cvAdd').click(); } });
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.prev) return preview(t.dataset.prev, t.dataset.opt);
-    if (t.dataset.rm) { if (await UI.confirm(`Remove the ${t.dataset.rm} slot?`, 'Its looks go with it. The drawing stays as it is.', { ok: 'Remove' })) act(['slot', t.dataset.rm, '--clear']); return; }
-    if (t.dataset.rmo) return act(['slot', t.dataset.rmo, 'option', t.dataset.opt, '--clear']);
-    if (t.dataset.add) {
-      const s = t.dataset.add, o = (el.querySelector(`[data-on="${s}"]`).value || '').trim();
-      if (!/^[\w-]+$/.test(o)) return toast('Name the look with letters, digits and -.');
-      return act(['slot', s, 'option', o, [...el.querySelectorAll(`[data-c="${s}"]`)].map((x) => x.value).join(',')]);
-    }
-    if (t.id === 'cvNew') {
-      const n = (el.querySelector('#cvName').value || '').trim(), picked = [...el.querySelectorAll('#cvPick input:checked')].map((x) => x.value);
-      if (!/^[a-z][\w-]*$/i.test(n)) return toast('Name the slot (hair, robe…).');
-      if (!picked.length) return toast('Click the colours it covers.');
-      return act(['slot', n, '--colors', picked.join(',')]);
+    if (t.dataset.far !== undefined) { const [a, b, v] = t.dataset.far.split('|'), cmds = [['far', a, b, '--clear']]; if (v) cmds.push(['far', v === 'a' ? a : b]); return act(...cmds); }
+    if (t.dataset.open) { open = open === t.dataset.open ? null : t.dataset.open; paint(); const i = el.querySelector('#cvLook'); if (i) i.focus(); return; }
+    if (t.dataset.look) { const [k, o] = t.dataset.look.split('|'); return show(k, o === 'drawn' ? null : o); }
+    if (t.dataset.rm) { if (await UI.confirm(`Remove ${Cap(t.dataset.rm)}'s looks?`, 'The drawing stays as it is.', { ok: 'Remove' })) act(['slot', t.dataset.rm, '--clear']); return; }
+    if (t.dataset.rmo) { const [k, o] = t.dataset.rmo.split('|'); return act(Object.keys(C.slots[k].options).filter((x) => x !== 'drawn').length > 1 ? ['slot', k, 'option', o, '--clear'] : ['slot', k, '--clear']); }
+    if (t.id === 'cvAdd') {
+      const a = C.areas.find((x) => x.main === open), o = el.querySelector('#cvLook').value.trim().toLowerCase().replace(/ +/g, '-');
+      if (!/^[\w-]{1,30}$/.test(o) || o === 'drawn') return toast('Give the look a short name, like blue.');
+      const near = el.querySelector('#cvNear').value, far = el.querySelector('#cvFar').value, k = slotOf(a) || keyFor(a), covers = slotOf(a) ? C.slots[k].colors : a.colors;
+      const list = covers.map((c) => COL.follow(c, a.main, near)), fars = list.map((c) => COL.follow(c, near, far));
+      open = null;
+      return act(...(slotOf(a) ? [] : [['slot', k, '--colors', covers.join(',')]]), ['slot', k, 'option', o, list.join(','), '--far', fars.join(',')]);
     }
   });
   load().catch((e) => { el.innerHTML = `<p class="warn">${escH(e.message)}</p>`; });
-  await UI.win({ title: `${name}: colour variants`, body: el, wide: true, buttons: [{ label: 'Close', value: true, primary: true, plain: true }] });
+  await UI.win({ title: 'Colours', body: el, wide: true, buttons: [{ label: 'Close', value: true, primary: true, plain: true }] });
+  pups.forEach((p) => { try { p.destroy(); } catch (e) { /* gone */ } });
 }

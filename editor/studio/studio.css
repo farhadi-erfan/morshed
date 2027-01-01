@@ -411,3 +411,32 @@ main { position: relative; }
 .problems div { margin: 2px 0; }
 .cond { display: flex; gap: 3px; margin: 2px 0; }
 .cond input { width: 70px; }
+/* The Colours window: near and far, and looks, beside the character's views */
+.colwin { width: min(760px, 86vw); white-space: normal; }
+.colwin.busy { opacity: .65; pointer-events: none; }
+.colwin .cgrid { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 20px; align-items: start; }
+.colwin h3 { font: 650 13px system-ui, sans-serif; margin: 0 0 2px; }
+.colwin section + section { margin-top: 18px; }
+.colwin section > .hint { margin: 0 0 6px; }
+.colwin .crow { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.colwin .crow[hidden] { display: none; }
+.colwin .crow .cl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colwin .carea { border-top: 1px solid var(--rowline); padding: 3px 0; }
+.colwin .cw { width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--line); display: inline-block; flex: none; vertical-align: -4px; }
+.colwin .cw + .cw { margin-left: -5px; }
+.colwin .looks, .colwin .cnew { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 0 6px 26px; }
+.colwin .cnew input:not([type=color]) { width: 110px; }
+.colwin input[type=color] { width: 26px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; vertical-align: -4px; }
+.colwin .lk { display: inline-flex; align-items: center; }
+.colwin .lx { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 5px; }
+.colwin .lx:hover { color: var(--err); }
+.colwin .seg button { white-space: nowrap; }
+.colwin .cside { position: sticky; top: 0; }
+#cvPrev { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#cvPrev figure { margin: 0; text-align: center; color: var(--muted); font-size: 12px; }
+#cvPrev .cvArt { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--stage-bg); padding: 6px; }
+#cvPrev .cvArt svg { overflow: hidden; max-width: 100%; height: auto; display: block; }
+@media (max-width: 760px) { .colwin .cgrid { grid-template-columns: 1fr; } .colwin .cside { position: static; } }
+#hUndos { display: inline-flex; } #hUndos[hidden] { display: none; }
+main > .rz-left { margin: 0 -4px 0 -8px; }
+@media (max-width: 1440px) { header .theme-pick label span { display: none; } }

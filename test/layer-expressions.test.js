@@ -41,12 +41,13 @@ if (!pw) { console.log('layer expressions: skipped (run `rigkit render --setup` 
     const until = async (f, what) => { for (let i = 0; i < 25; i++) { if (await f()) return; await new Promise((ok) => setTimeout(ok, 200)); } assert.fail(what); };
 
     await page.evaluate(() => show('parts'));
-    await page.waitForFunction(() => { const f = document.getElementById('partsFrame'); return f && f.contentWindow && f.contentWindow.document.querySelector('#layers .ly .tag'); }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { const f = document.getElementById('partsFrame'); return f && f.contentWindow && f.contentWindow.document.querySelector('#layers .ly.src'); }, null, { timeout: 15000 });
     const parts = page.frame({ url: /\/parts|\/edit/ });
     assert.strictEqual(await parts.evaluate(() => [...document.querySelectorAll('#groups select')].length <= 1), true, 'only the view has a menu');
+    await parts.click('#layers .ly.src .tw'); // the mouth opens to its looks
     // Clicking a look's layer shows and picks it, and saves nothing.
-    const row = (o) => parts.evaluateHandle((x) => { const n = lookNode('mouth', x); return [...document.querySelectorAll('#layers .ly')].find((r) => r.querySelector('.nm').textContent.trim() === (n.label || n.name)); }, o);
-    await (await row(other)).click();
+    const row = (o) => parts.evaluateHandle((x) => { const n = lookNode('mouth', x); return [...document.querySelectorAll('#layers .ly')].find((r) => r.classList.contains('look') && r.querySelector('.nm').textContent.trim().toLowerCase() === x.toLowerCase()); }, o);
+    await (await row(other)).evaluate((r) => r.click());
     assert.strictEqual(await parts.evaluate(() => shown.mouth), other);
     assert.strictEqual(await parts.evaluate(() => visible(layout[sel]) && nodeOf(file(layout[sel])).expr.group), 'mouth');
     assert.strictEqual(await def(), mouth.default);
@@ -62,7 +63,7 @@ if (!pw) { console.log('layer expressions: skipped (run `rigkit render --setup` 
     assert.deepStrictEqual(await parts.evaluate(() => [STAGES[0], STAGES.includes('Updating every tab…')]), ['Saving…', true]);
     await page.waitForFunction(() => $('hWork').hidden && !$('hStatus').hidden && SEEN.some((x) => /Build|Updating/.test(x)), null, { timeout: 15000 });
     // Its dot makes it the one the character has: saved, and in the other tabs.
-    await (await (await row(other)).evaluateHandle((r) => r.querySelector('.tag'))).click();
+    await (await row(other)).evaluate((r) => r.querySelector('.tag').click());
     await until(async () => (await def()) === other, `the dot saves the usual mouth (${await parts.evaluate(() => $('status').textContent)})`);
     await page.evaluate(() => show('animate'));
     await page.waitForFunction((o) => tab === 'animate' && D && (D.switches || []).some((g) => g.name === 'mouth' && g.byState.idle === o), other, { timeout: 15000 });

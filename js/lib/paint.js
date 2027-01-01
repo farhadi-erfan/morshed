@@ -14,7 +14,14 @@
 //       "hair": { "colors": ["#4a3020", "#2f1d12"],          the drawn colours it covers
 //                 "options": { "brown": ["#4a3020", "#2f1d12"], "red": ["#b8432f", "#7a2a1d"] } }
 //     }
+//     "far": { "parts": ["armL", "legL"],          limbs on the far side, with all that hangs from them
+//              "shade": 0.28,                      how much darker they're drawn (0 to 0.8)
+//              "colors": { "#d9170f": "#a4130c" } }   a far colour picked by hand, for one near colour
 //   }
+//
+// A slot can also cover the far side's own colours, one per colour it covers
+// ("far": ["#a4130c"]), and a look can say its far colours ("farOptions");
+// the ones it doesn't say are its near colours, darkened by the same shade.
 //
 // Slots don't change the drawing: the build adds a CSS custom property per
 // colour (--rk-c-<slot>-<i>), and the runtime's setColors({hair: 'red'}) or
@@ -39,6 +46,9 @@ function color(c) {
   return '#' + h;
 }
 // For comparing: null for no paint, '#rrggbb' when it is hex, else as given.
+// A near colour on the far side: darkened toward a warm black.
+const SHADE = 0.28, TINT = [0x1a, 0x08, 0x06];
+const farther = (c, t = SHADE) => '#' + [1, 3, 5].map((k, i) => Math.round(parseInt(c.slice(k, k + 2), 16) * (1 - t) + TINT[i] * t).toString(16).padStart(2, '0')).join('');
 const norm = (c) => { if (c == null || c === 'none') return null; try { return color(c); } catch (e) { return String(c).toLowerCase(); } };
 const same = (a, b) => norm(a) === norm(b);
 const sameWidth = (a, b) => Math.abs((+a || 0) - (+b || 0)) < 1e-3;
@@ -83,7 +93,16 @@ function validate(data) {
         options[o] = list;
       }
       out.slots[name] = { colors, options };
+      if (sl.far) { const far = colors.map((c, i) => (sl.far[i] ? color(sl.far[i]) : null)); if (far.some(Boolean)) out.slots[name].far = far; }
+      const fo = Object.fromEntries(Object.entries(sl.farOptions || {}).filter(([o]) => options[o]).map(([o, v]) => [o, colors.map((c, i) => (v && v[i] ? color(v[i]) : null))]).filter(([, v]) => v.some(Boolean)));
+      if (Object.keys(fo).length) out.slots[name].farOptions = fo;
     }
+  }
+  if (data.far) {
+    const f = data.far, parts = [...new Set((f.parts || []).map(String))], shade = f.shade === undefined ? SHADE : +f.shade;
+    if (!(shade >= 0 && shade <= 0.8)) throw new Error('far: the shade is 0 to 0.8');
+    const colors = Object.fromEntries(Object.entries(f.colors || {}).map(([a, b]) => [color(a), color(b)]).filter(([a, b]) => a !== 'none' && b !== 'none'));
+    if (parts.length || Object.keys(colors).length || shade !== SHADE) out.far = { parts, shade, ...(Object.keys(colors).length ? { colors } : {}) };
   }
   return out;
 }
@@ -93,17 +112,28 @@ function slotsOf(ch) {
     return validate(require('./partdoc').get(require('path').dirname(ch.rig), 'paint')).slots || {};
   } catch (e) { return {}; }
 }
+const farOf = (ch) => { try { return validate(require('./partdoc').get(require('path').dirname(ch.rig), 'paint')).far || null; } catch (e) { return null; } };
 // CSS for the slots: each covered colour, wherever it's a fill or an outline,
 // takes its slot's property (falling back to itself).
-function slotCss(prefix, slots) {
+// far: the far side's setting; its colours take the slot's far property.
+function slotCss(prefix, slots, far = null) {
   const out = [];
   for (const [name, sl] of Object.entries(slots)) sl.colors.forEach((c, i) => {
     const v = `var(--rk-c-${name}-${i}, ${c})`;
     out.push(`.${prefix} [fill="${c}" i]{fill:${v}}`, `.${prefix} [stroke="${c}" i]{stroke:${v}}`);
+    for (const f of farColors(sl, i, far)) out.push(`.${prefix} [fill="${f}" i]{fill:var(--rk-c-${name}-${i}-far, ${f})}`, `.${prefix} [stroke="${f}" i]{stroke:var(--rk-c-${name}-${i}-far, ${f})}`);
   });
   return out.join('\n');
 }
-const none = (p) => !p || ((!p.palette || !Object.keys(p.palette).length) && (!p.paths || !Object.keys(p.paths).length));
+// What a slot's colour is on the far side: as drawn there, and as the build shades it.
+const shadeIn = (far, c) => ((far && far.colors) || {})[c] || farther(c, far ? far.shade : SHADE);
+const farColors = (sl, i, far) => [...new Set([(sl.far || [])[i], far && far.parts.length ? shadeIn(far, sl.colors[i]) : null].filter((f) => f && !sl.colors.includes(f)))];
+// Each look's far colours: the ones it names, else its near ones darkened.
+function farLooks(sl, far) {
+  if (!sl.colors.some((c, i) => farColors(sl, i, far).length)) return null;
+  return Object.fromEntries(Object.entries(sl.options).map(([o, l]) => [o, sl.colors.map((c, i) => ((sl.farOptions || {})[o] || [])[i] || (!l[i] || l[i] === c ? null : farther(l[i], far ? far.shade : SHADE)))]));
+}
+const none = (p) => !p || (!(p.far && p.far.parts.length && (p.far.shade || p.far.colors)) && (!p.palette || !Object.keys(p.palette).length) && (!p.paths || !Object.keys(p.paths).length));
 
 // A rig's paintable paths: {runFile: [{i, fill, stroke, width, alpha, part, look?}]}
 // (look: a shape variant's option, partedits.js; part is then the part it varies).
@@ -161,7 +191,18 @@ function apply(rig, paint, warn = () => {}) {
     if (s.paint.stroke && !s.paint.width) s.paint.width = 1; // a new outline needs a width
     if (!s.paint.stroke) s.paint.width = 0;
   }
+  // The far side last: the colours it has by now, darker, on each far part and all that hangs from it.
+  if (paint.far && paint.far.parts.length) {
+    const want = new Set(paint.far.parts), seen = new Set();
+    const walk = (n, inFar) => {
+      if (n.kind !== 'part') { if (inFar && !n.maskName && n.paint) for (const k of ['fill', 'stroke']) { const c = norm(n.paint[k]); if (c && HEX.test(c)) { n.paint = { ...n.paint, [k]: shadeIn(paint.far, c) }; } } return; }
+      if (want.has(n.name)) seen.add(n.name);
+      n.children.forEach((c) => walk(c, inFar || want.has(n.name) || want.has(n.follows)));
+    };
+    Object.values(out.views).forEach((r) => walk(r, false));
+    for (const p of want) if (!seen.has(p)) warn(`edits/paint.json: far: "${p}" isn't a part of this rig any more; skipped`);
+  }
   return out;
 }
 
-module.exports = { slotsOf, slotCss,  color, validate, apply, list, none };
+module.exports = { SHADE, farther, farOf, farLooks, slotsOf, slotCss, color, validate, apply, list, none };

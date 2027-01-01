@@ -97,7 +97,9 @@ When you name a style, a show or an artist, the coordinator looks it up first. A
 rigkit anim cat copy wave --to mouse,scout      # the wave's keys on every part they share (versions saved first)
 rigkit anim cat copy wave --to all --as hello --scale 0.8 --replace
 rigkit parts villager slot hair --colors "#4a3020,#2f1d12"
-rigkit parts villager slot hair option red "#b8432f,#7a2a1d"
+rigkit parts villager slot hair option red "#b8432f,#7a2a1d"      # --far "#a,#b": the far side's own; else the near ones, darker
+rigkit parts villager far armL legL            # these limbs are on the far side: drawn darker in every state (--clear; --shade 0.28; --color "#near=#far")
+rigkit parts villager colours                  # its colours by area, its limbs in pairs
 ```
 
 ### Two-sided hands

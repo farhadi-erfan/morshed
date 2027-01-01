@@ -42,6 +42,20 @@ assert.ok(Math.abs(xs('foreL_back') - elbow) < 60);
 const pf = path.join(tmp, 'characters/pip/edits/poses.json'), poses = JSON.parse(fs.readFileSync(pf, 'utf8'));
 poses.hello.switches = { handL: 'back' }; fs.writeFileSync(pf, JSON.stringify(poses, null, 2) + '\n');
 assert.strictEqual(looks('hello').looks.handL, 'back');
+// In the layers they sit by their own forearm: the far hand stays behind the body.
+{
+  const at = require('../js/lib/ops').layoutOf(path.join(tmp, 'characters/pip')).layout.map((e) => e[0].split('|').pop());
+  for (const f of ['sForeF', 'sForeN', 'foreL', 'foreR']) for (const h of ['back', 'palm']) { const d = at.indexOf(`${f}_${h}`) - at.indexOf(f); assert.ok(d > 0 && d < 3, `${f}_${h} is ${d} after ${f}`); }
+  assert.ok(at.indexOf('sForeF_palm') < at.indexOf('sTorso'));
+}
+// A hand takes the arm's own colour, not a line of its grain or a worn edge.
+{
+  const areas = JSON.parse(rk('parts', 'pip', 'colours', '--json')).areas;
+  for (const f of ['foreL', 'foreR', 'sForeN']) {
+    const has = /fill="(#[0-9a-f]{6})"/i.exec(fs.readFileSync(path.join(tmp, `characters/pip/edits/parts/${f}_back.svg`), 'utf8'))[1].toLowerCase();
+    assert.strictEqual(has, areas.find((a) => a.parts.includes(f)).main, f);
+  }
+}
 // It builds; twice is refused; out again leaves the edits as they were.
 assert.match(rk('build', 'pip'), /pip\.rigkit\.js/);
 assert.match(spawnSync(process.execPath, [RK, 'parts', 'pip', 'hands'], { cwd: tmp, encoding: 'utf8' }).stderr, /already/);

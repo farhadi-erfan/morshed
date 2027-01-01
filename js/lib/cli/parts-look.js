@@ -8,11 +8,13 @@ const { out, rel, num, findPart } = require('./common');
 
 // Appearance (edits/paint.json, paint.js): per-path paint and palette swaps.
 // Colour slots: colours a game changes per copy (NPC variants).
+//   (--far: the same on the far side; without it they're the near ones, darker)
 //   slots | slot <name> --colors "#a,#b" | slot <name> option <opt> "#c,#d" | slot <name> --clear | slot <name> option <opt> --clear
 function colorSlots({ ch, opt, pos, say, sub }) {
   const P = require('../paint');
   const saved = E.read(ch, 'paint'), slots = { ...(saved.slots || {}) };
   if (sub === 'slots' || !pos[2]) return out(slots, opt.json, () => Object.keys(slots).length ? Object.entries(slots).map(([k, v]) => `${k}: ${v.colors.join(', ')}\n${Object.entries(v.options).map(([o, l]) => `  ${o}: ${l.join(', ')}`).join('\n') || '  (no options yet)'}`).join('\n') : `${ch.name} has no colour slots (rigkit parts ${ch.name} slot hair --colors "#4a3020,#2f1d12")`);
+  const farList = (v) => String(v).split(',').map((s) => (s.trim() && s.trim() !== '-' ? P.color(s.trim()) : null));
   const name = pos[2], list = (v) => String(v).split(',').map((s) => P.color(s.trim()));
   let said;
   if (pos[3] === 'option') {
@@ -20,16 +22,18 @@ function colorSlots({ ch, opt, pos, say, sub }) {
     if (!slots[name]) throw new Error(`no slot "${name}" yet: rigkit parts ${ch.name} slot ${name} --colors "#a,#b"`);
     if (!o) throw new Error('slot <name> option <option> "#c,#d" (or --clear)');
     const sl = { ...slots[name], options: { ...slots[name].options } };
-    if (opt.clear) { delete sl.options[o]; said = `${name}: removed ${o}`; } else { if (!pos[5]) throw new Error(`the option's colours, one per colour ${name} covers (${sl.colors.join(', ')})`); sl.options[o] = list(pos[5]); said = `${name}: ${o} = ${sl.options[o].join(', ')}`; }
+    if (opt.clear) { delete sl.options[o]; said = `${name}: removed ${o}`; } else { if (!pos[5]) throw new Error(`the option's colours, one per colour ${name} covers (${sl.colors.join(', ')})`); sl.options[o] = list(pos[5]); if (opt.far) sl.farOptions = { ...(sl.farOptions || {}), [o]: farList(opt.far) }; else if (sl.farOptions) delete sl.farOptions[o]; said = `${name}: ${o} = ${sl.options[o].join(', ')}`; }
     slots[name] = sl;
   } else if (opt.clear) { delete slots[name]; said = `removed the ${name} slot`; }
   else {
     if (!opt.colors) throw new Error('slot <name> --colors "#a,#b": the drawn colours it covers (rigkit parts <char> paints --json lists them)');
     const colors = list(opt.colors);
-    const drawn = new Set(Object.values(P.list(readRig(ch))).flat().flatMap((p) => [p.fill, p.stroke]).filter(Boolean).map((c) => { try { return P.color(c); } catch (e) { return null; } }));
+    const drawn = new Set(Object.values(P.list(readRig(ch, { far: false }))).flat().flatMap((p) => [p.fill, p.stroke]).filter(Boolean).map((c) => { try { return P.color(c); } catch (e) { return null; } }));
     const absent = colors.filter((c) => !drawn.has(c));
     if (absent.length) throw new Error(`${ch.name} has no ${absent.join(', ')} (rigkit parts ${ch.name} paints --json lists its colours)`);
-    slots[name] = { colors, options: { ...(slots[name] ? slots[name].options : {}), ...(slots[name] ? {} : { drawn: colors }) } };
+    const SH = require('../shades'), rig = readRig(ch, { far: false }), tw = SH.twins(rig, require('../labels').all(rig, E.read(ch, 'labels')));
+    const far = opt.far ? farList(opt.far) : colors.map((c) => tw[c] || null); // the far side's own, where the drawing has one
+    slots[name] = { colors, ...(far.some(Boolean) ? { far } : {}), options: { ...(slots[name] ? slots[name].options : {}), ...(slots[name] ? {} : { drawn: colors }) } };
     said = `${name} covers ${colors.join(', ')}`;
   }
   const next = { ...saved, slots };
@@ -37,6 +41,25 @@ function colorSlots({ ch, opt, pos, say, sub }) {
   const f = E.write(ch, 'paint', next);
   return say(`${said}; saved to ${rel(f)}. rigkit build puts it in the app, where setColors({${name}: '<option>'}) or randomColors() picks one per copy.`);
 }
+
+// The far side: which limbs are, and how their colours differ.
+//   far | far <part>... | far <part>... --clear | far --shade 0.28 | far --color "#near=#far" (or "#near=" to drop it)
+function farSide({ ch, opt, pos, say }) {
+  const P = require('../paint'), saved = E.read(ch, 'paint');
+  const far = { parts: [], shade: P.SHADE, colors: {}, ...(saved.far || {}) }, names = pos.slice(2);
+  if (!names.length && opt.shade === undefined && !opt.color) return out(far, opt.json, () => (far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker` : `no part of ${ch.name} is marked far (rigkit parts ${ch.name} far <part>...)`));
+  if (names.length) {
+    const known = new Set(Object.keys(require('../states').partsOf(readRig(ch))));
+    for (const n of names) if (!known.has(n)) throw new Error(`${ch.name} has no part "${n}"`);
+    far.parts = opt.clear ? far.parts.filter((n) => !names.includes(n)) : [...new Set([...far.parts, ...names])];
+  }
+  if (opt.shade !== undefined) far.shade = +opt.shade;
+  if (opt.color) { const [a, b] = String(opt.color).split('='); far.colors = { ...far.colors }; if (b) far.colors[P.color(a)] = P.color(b); else delete far.colors[P.color(a)]; }
+  E.write(ch, 'paint', { ...saved, far });
+  return say(far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker. rigkit build puts it in the app.` : `no part of ${ch.name} is far now`);
+}
+// Appearance: what's in the Colours window, in one answer.
+const coloursOf = ({ ch, opt }) => out(require('../shades').look(ch), opt.json, (d) => d.areas.map((a) => `${a.label}: ${a.colors.join(', ')}`).join('\n'));
 
 function paintParts({ ch, opt, pos, say, sub }) {
   const P = require('../paint');
@@ -156,7 +179,17 @@ function expressionParts({ cfg, ch, opt, pos, say }) {
     E.write(ch, 'expressions', ex);
     return say(`${group} defaults to ${option}`);
   }
-  throw new Error('expressions: list, new, add or set-default');
+  // A look keeps its own place, or goes along when its expression (the mouth) is moved in Parts.
+  if (op === 'detach' || op === 'link') {
+    const [group, option] = pos.slice(3), sw = (setup.switches || {})[group];
+    if (!sw || !sw.options[option]) throw new Error(`no expression ${group}: ${option}`);
+    const PE = require('../partedits'), N = require('../names'), dir = path.dirname(ch.rig), pe = PE.read(dir), un = N.inverse(N.read(dir));
+    const mine = sw.options[option].map((n) => un[n] || n), loose = (pe.loose || []).filter((n) => !mine.includes(n));
+    pe.loose = op === 'detach' ? [...loose, ...mine] : loose;
+    PE.write(dir, pe);
+    return say(op === 'detach' ? `${group}: ${option} keeps its own place when the ${group} moves` : `${group}: ${option} moves with the ${group}`);
+  }
+  throw new Error('expressions: list, new, add, set-default, detach or link');
 }
 
-module.exports = { colorSlots, paintParts, labelParts, expressionParts, variantPart };
+module.exports = { farSide, coloursOf, colorSlots, paintParts, labelParts, expressionParts, variantPart };

@@ -123,8 +123,6 @@ function bUndo(redo) {
   if (BV.sel && BV.sel.edge != null && !BV.doc.edges[BV.sel.edge]) BV.sel = null;
   bRender();
 }
-$('bUndo').onclick = () => bUndo(false);
-$('bRedo').onclick = () => bUndo(true);
 async function bSave() {
   if (BV.prop) return say('Apply or Discard the assistant\'s proposal first.', true);
   const r = await fetch(U('/studio/behavior/save'), { method: 'POST', body: JSON.stringify({ id: BV.id, doc: BV.doc }) });
@@ -336,7 +334,6 @@ function bRender() {
   const ban = $('bBanner');
   ban.hidden = !BV.prop && !BV.connecting;
   ban.textContent = BV.prop ? 'The assistant\'s proposal (changed nodes are tinted): Apply or Discard it in the assistant panel.' : 'Click the node to connect to (Esc cancels).';
-  $('bUndo').disabled = !BV.past.length; $('bRedo').disabled = !BV.future.length;
   const dirty = bDirty();
   $('bSave').textContent = dirty ? 'Save •' : 'Save';
   inspector();

@@ -344,7 +344,7 @@ function layers(cfg, ch, { plain = false } = {}) {
     label: saved[map[n.name] || n.name] || LB.auto(map[n.name] || n.name, v, vnames),
     studio: !!(pe.parts[n.name] && (pe.parts[n.name].split || pe.parts[n.name].add)),
     ...(n.follows ? { follows: n.follows } : {}),
-    ...(optOf[map[n.name] || n.name] ? { expr: optOf[map[n.name] || n.name] } : {}),
+    ...(optOf[map[n.name] || n.name] ? { expr: { ...optOf[map[n.name] || n.name], ...((pe.loose || []).includes(n.name) ? { loose: true } : {}) } } : {}),
     children: n.children.map((c) => tree(c, v)).filter(Boolean),
   };
   const views = {};
@@ -355,7 +355,11 @@ function layers(cfg, ch, { plain = false } = {}) {
   const setupK = setupFor(cfg, ch).viewKinds || {};
   const clones = Object.fromEntries(Object.entries(require('./views').read(require('./edits'), ch)).filter(([n, e]) => e && !withParts.views[n] && withParts.views[e.from]).map(([n, e]) => [n, { from: e.from }]));
   const kinds = Object.fromEntries([...Object.keys(views), ...Object.keys(clones)].map((v) => [v, VK.kindOf(v, setupK)]));
-  return { character: ch.name, views, clones, kinds, renamed: map };
+  // Colours set since the drawing, for the stage: {colours: {near: new}, far: {files, parts, shade, colors}}.
+  const pt = require('./edits').read(ch, 'paint'), farParts = new Set((pt.far || {}).parts || []), farFiles = new Set();
+  const far = (n, on) => { const is = on || farParts.has(n.name) || farParts.has(n.follows); if (is) n.files.forEach((f) => farFiles.add(f)); n.children.forEach((c) => far(c, is)); };
+  Object.values(views).filter(Boolean).forEach((r) => far(r, false));
+  return { character: ch.name, views, clones, kinds, renamed: map, colours: pt.palette || {}, far: { shade: require('./paint').SHADE, ...(pt.far || {}), parts: [...farParts], files: [...farFiles] } };
 }
 
 // A new option of an expression group (another mouth), started from one it has:
