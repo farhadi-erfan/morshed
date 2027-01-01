@@ -63,7 +63,12 @@ aside h2:first-child { margin-top: 0; }
 #aStates h2 { margin: 0; }
 #aStates .phd { display: flex; align-items: center; justify-content: space-between; }
 #aView[hidden] { display: none; }
-#aView button { flex: 1; }
+#aView button.still { opacity: .55; font-style: italic; }
+#states .vw { color: var(--muted); font-size: 11px; white-space: nowrap; margin-left: auto; }
+#states .vw.off { color: var(--warn-ink); font-weight: 650; }
+#states .vw + .sm { margin-left: 8px; }
+#aNoMove { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100% - 190px); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 12.5px; }
+#aNoMove[hidden] { display: none; }
 .aadd { display: grid; gap: 6px; }
 .aadd .b { width: 100%; }
 #aTry { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -72,7 +77,7 @@ aside h2:first-child { margin-top: 0; }
 #aInputs .inp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin: 0; font-size: 12.5px; }
 #aInputs input[type=range] { flex: 1 1 100%; min-width: 0; }
 #aHead { position: absolute; left: 12px; top: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--stage-ink); }
-#aHead label[hidden], #aHead .hint[hidden], #aHead button[hidden] { display: none; }
+#aHead .seg[hidden], #aHead label[hidden], #aHead .hint[hidden], #aHead button[hidden] { display: none; }
 .b.ic { padding: 0; width: 28px; min-height: 28px; display: inline-grid; place-items: center; }
 .tlzoom { display: inline-flex; align-items: center; gap: 4px; }
 .tlzoom input { width: 90px; }

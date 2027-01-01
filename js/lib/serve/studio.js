@@ -97,6 +97,7 @@ async function studio(req, res, p, configFile, root) {
     setup = E.applyInputs(E.applyPoses(setup, proposal.poses), proposal.inputs);
   }
   const { rml, frame } = rive.scene(rig, setup, ch);
+  setup = { ...setup, everyView: true };
   const art = svg.build(rig, setup, ch, frame, null);
   const R = resolve(rig, setup, ch.options);
   const raw = readRig(ch, { edits: false });
@@ -116,7 +117,9 @@ async function studio(req, res, p, configFile, root) {
   }
   // view: the view a state plays on (a stand-in when the one it asks for isn't drawn);
   // asked: the one it asks for; alias: a played part -> the part whose keys it plays.
-  const states = R.states.map((s) => ({ name: s.name, frames: s.entry.frames, loop: s.entry.loop, view: s.view, asked: s.asked, alias: s.alias, parts: s.entry.parts }));
+  // moves: the views it has movement in.
+  const { movesIn } = require('../cli/anim-views');
+  const states = R.states.map((s) => ({ name: s.name, frames: s.entry.frames, loop: s.entry.loop, view: s.view, asked: s.asked, moves: movesIn(viewOf, s), alias: s.alias, parts: s.entry.parts }));
   const VK = require('../viewkinds');
   if (ask) return json(await OPS.askAnim(cfg, ch, ask.message, { history: ask.history || [], state: ask.state, expect: ask.expect })); // one paid call (ops.js)
   const riv = path.join(cfg.out, `${ch.name}.riv`);
