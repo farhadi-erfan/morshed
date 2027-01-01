@@ -1,6 +1,6 @@
-// rigkit's own working state for a project, in one SQLite file:
-// <project>/.rigkit/state.db (per machine, kept out of git with the rest of
-// .rigkit/). The studio, the CLI and any MCP server for the project (stdio or
+// morshed's own working state for a project, in one SQLite file:
+// <project>/.morshed/state.db (per machine, kept out of git with the rest of
+// .morshed/). The studio, the CLI and any MCP server for the project (stdio or
 // HTTP: separate processes) share it; SQLite's locking replaces the lock files
 // and many small JSON files this used to be.
 //
@@ -14,7 +14,7 @@
 //
 // The project's content (drawings, rigs, parts, edits, behavior, scenarios,
 // the config) stays in plain files: git, agents and people edit those directly.
-// Old .rigkit/ files from before this are read in once and removed.
+// Old .morshed/ files from before this are read in once and removed.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -22,11 +22,11 @@ const path = require('path');
 let DatabaseSync = null;
 function sqlite() {
   if (DatabaseSync) return DatabaseSync;
-  // node:sqlite prints an "experimental" warning on load: not news for rigkit's users.
+  // node:sqlite prints an "experimental" warning on load: not news for morshed's users.
   const orig = process.emitWarning;
   process.emitWarning = function (w, ...a) { if (/SQLite/.test(String((w && w.message) || w))) return undefined; return orig.call(this, w, ...a); };
   try { ({ DatabaseSync } = require('node:sqlite')); }
-  catch (e) { throw new Error(`rigkit needs Node 22.13 or newer (this is ${process.version}): it keeps its working state with Node's built-in SQLite`); }
+  catch (e) { throw new Error(`morshed needs Node 22.13 or newer (this is ${process.version}): it keeps its working state with Node's built-in SQLite`); }
   finally { process.emitWarning = orig; }
   return DatabaseSync;
 }
@@ -45,20 +45,20 @@ CREATE TABLE IF NOT EXISTS work_changes (seq INTEGER PRIMARY KEY AUTOINCREMENT, 
 const DBS = new Map(); // project root -> open database
 const KEPT = new Map(); // project root -> its project file, open for what's kept in it
 const DEPTH = new Map(); // open database -> inside a transaction (on)
-// Working state is this computer's: .rigkit/state.db in the project's folder (a
+// Working state is this computer's: .morshed/state.db in the project's folder (a
 // project file's is in its working copy). Opening a project must not change
 // what git sees, so an agent's heartbeat, its tasks and the change log stay here.
-const fileOf = (root) => path.join(path.resolve(root), '.rigkit', 'state.db');
+const fileOf = (root) => path.join(require('./oldname').state(path.resolve(root)), 'state.db');
 // What belongs to the project itself goes along with a project kept as one
 // file: the saved versions and the chat (KEEP_KEYS) are in that file, in
 // tables named work_*, apart from its content. It's written only when a
 // version is saved or a message is sent.
-// A hosted studio keeps these apart too (RIGKIT_STATE_APART, bin/rigkit.js):
+// A hosted studio keeps these apart too (MORSHED_STATE_APART, bin/morshed.js):
 // git commits and replaces its project file, and they'd make a commit by themselves.
 const KEEP_KEYS = new Set(['coordinator']);
 function projectFileOf(root) {
-  if (process.env.RIGKIT_STATE_APART) return null;
-  if (path.basename(root) !== 'work' || path.basename(path.dirname(root)) !== '.rigkit') return null;
+  if (process.env.MORSHED_STATE_APART) return null;
+  if (path.basename(root) !== 'work' || !require('./oldname').isState(path.dirname(root))) return null;
   const d = path.dirname(path.dirname(root));
   try { const l = fs.readdirSync(d).filter((x) => /\.barare$/i.test(x)); return l.length === 1 ? path.join(d, l[0]) : null; } catch (e) { return null; }
 }
@@ -79,7 +79,7 @@ function kept(root, write = false) {
   const have = tablesOf(d);
   if (!write) return have.has('work_kv') && have.has('work_versions') ? d : null;
   if (!have.has('work_kv') || !have.has('work_versions')) d.exec(KEPT_SCHEMA);
-  // An earlier rigkit kept the working state here too: it's in state.db now.
+  // An earlier morshed kept the working state here too: it's in state.db now.
   if (have.has('work_tasks') || have.has('work_changes')) {
     db(root);
     on(d, () => d.exec(`DROP TABLE IF EXISTS work_tasks; DROP TABLE IF EXISTS work_changes; DELETE FROM work_kv WHERE key NOT IN (${[...KEEP_KEYS].map((k) => `'${k}'`).join(', ')})`));
@@ -91,19 +91,19 @@ function db(root) {
   const key = path.resolve(root);
   const f = fileOf(key);
   let d = DBS.get(key);
-  // Someone removed .rigkit/ while it was open: start a fresh file, as another process would.
+  // Someone removed .morshed/ while it was open: start a fresh file, as another process would.
   if (d && !DEPTH.get(d) && !fs.existsSync(f)) { try { d.close(); } catch (e) { /* gone */ } DBS.delete(key); d = null; }
   if (d) return d;
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const DB = sqlite();
   d = new DB(f);
   d.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
-  // Tables from before they were named work_* (a state.db made by an earlier rigkit).
+  // Tables from before they were named work_* (a state.db made by an earlier morshed).
   const have = tablesOf(d);
   for (const t of ['kv', 'tasks', 'changes', 'versions', 'blobs']) if (have.has(t) && !have.has('work_' + t)) d.exec(`ALTER TABLE ${t} RENAME TO work_${t}`);
   d.exec(SCHEMA);
   DBS.set(key, d);
-  // An earlier rigkit kept this inside the project file: copied from there once.
+  // An earlier morshed kept this inside the project file: copied from there once.
   const pf = projectFileOf(key);
   if (pf && fs.existsSync(pf) && d.prepare('PRAGMA user_version').get().user_version < 1) {
     try {
@@ -227,7 +227,7 @@ function blob(root, h) { const d = kept(root), r = d && d.prepare('SELECT data F
 const OLD = ['agent/heartbeat.json', 'agent/presence.json', 'agent/tasks', 'agent.json', 'agent-control.json', 'changes.jsonl', 'coordinator.json', 'versions'];
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
 function migrate(root, d) {
-  const dir = path.join(root, '.rigkit');
+  const dir = require('./oldname').state(root);
   const kvPut = d.prepare('INSERT OR REPLACE INTO work_kv (key, value, at) VALUES (?, ?, ?)');
   for (const [file, key] of [['agent/heartbeat.json', 'agent.heartbeat'], ['agent/presence.json', 'agent.presence'], ['agent.json', 'agent.last'], ['agent-control.json', 'agent.control'], ['coordinator.json', 'coordinator']]) {
     const v = readJson(path.join(dir, file));
@@ -267,9 +267,9 @@ function migrate(root, d) {
     }
   }
 }
-// After the move is committed: the old files go (rigkit's own state, never the user's work).
+// After the move is committed: the old files go (morshed's own state, never the user's work).
 function cleanOld(root) {
-  const dir = path.join(root, '.rigkit');
+  const dir = require('./oldname').state(root);
   for (const rel of OLD) { try { fs.rmSync(path.join(dir, rel), { recursive: true, force: true }); } catch (e) { /* in use: next time */ } }
   try { if (!fs.readdirSync(path.join(dir, 'agent')).length) fs.rmdirSync(path.join(dir, 'agent')); } catch (e) { /* not there */ }
 }

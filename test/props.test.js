@@ -1,7 +1,7 @@
 // The Animate tab's Properties (After Effects' Transform model): the rules in
 // editor/props.js (stopwatch, auto-key, keys at the playhead, linked scale),
-// the CLI that edits the same way (rigkit anim <char> set | stopwatch | reset),
-// layer labels (js/lib/labels.js, rigkit parts <char> label | labels), and the
+// the CLI that edits the same way (morshed anim <char> set | stopwatch | reset),
+// layer labels (js/lib/labels.js, morshed parts <char> label | labels), and the
 // studio's data and page. On a temporary copy of the repo (the example cat).
 //   node test/props.test.js
 'use strict';
@@ -74,10 +74,10 @@ assert.strictEqual(L.auto('downRight_sArmN', 'downRight', ['down', 'up', 'side',
 assert.throws(() => L.validate({ a: '' }), /1 to 40/);
 
 // ---- 3. the CLI, on a copy --------------------------------------------------------
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-props-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-props-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
-const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
+const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
 const editsDir = path.join(tmp, 'examples', 'cat', 'edits');
 const poses = () => JSON.parse(fs.readFileSync(path.join(editsDir, 'poses.json'), 'utf8'));
 try {
@@ -134,7 +134,7 @@ try {
   r = rk('build', 'cat');
   assert.ok(r.ok, r.out);
   const C = require(path.join(tmp, 'js/lib/config'));
-  const cfg = C.load(path.join(tmp, 'rigkit.config.js'));
+  const cfg = C.load(path.join(tmp, 'morshed.config.js'));
   const ch = cfg.characters.find((c) => c.name === 'cat');
   const scene = require(path.join(tmp, 'js/lib/rive')).scene(C.readRig(ch), C.setupFor(cfg, ch), ch);
   assert.ok(scene.rml.length > 1000, 'the Rive scene builds');
@@ -162,7 +162,7 @@ try {
 (async () => {
   const { serve } = require('../js/lib/serve');
   const log = console.log; console.log = () => {};
-  const s = await new Promise((ok) => { const x = serve({ root: ROOT, out: '', port: 0, page: 'editor/studio.html', config: path.join(ROOT, 'rigkit.config.js') }); x.on('listening', () => ok(x)); });
+  const s = await new Promise((ok) => { const x = serve({ root: ROOT, out: '', port: 0, page: 'editor/studio.html', config: path.join(ROOT, 'morshed.config.js') }); x.on('listening', () => ok(x)); });
   try {
     const base = `http://127.0.0.1:${s.address().port}`;
     const d = await (await fetch(`${base}/studio/cat`)).json();
@@ -170,15 +170,15 @@ try {
     assert.strictEqual(d.labels.sArmN.view, 'side');
     assert.ok('labels' in d.edits, 'labels are an edit kind the page saves');
     const page = await require('./page-text').served(base);
-    assert.ok(page.includes('<script src="/rigkit/editor/props.js">'), 'the page loads the shared rules');
-    assert.strictEqual((await fetch(`${base}/rigkit/editor/props.js`)).status, 200);
+    assert.ok(page.includes('<script src="/morshed/editor/props.js">'), 'the page loads the shared rules');
+    assert.strictEqual((await fetch(`${base}/morshed/editor/props.js`)).status, 200);
     for (const id of ['aStates', 'aProps', 'aAutokey', 'toasts', 'hStatus']) assert.ok(page.includes(`id="${id}"`), id);
     // Phase 2: stage handles, After Effects' shortcuts and keyframe assistants.
     for (const f of ['function drawStage', 'function setChans', 'function reveal(', 'function assist(', "KeyU: 'keyed'", "'Easy Ease In'"]) assert.ok(page.includes(f), f);
     assert.ok(!/\+ channel|Click a ◆ on the timeline|Edits save to <code>/.test(page), 'the old channel button and standing instructions are gone');
     // Every edit the panel makes has a command (the UI and the CLI stay level).
-    const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'rigkit.js'), 'help'], { encoding: 'utf8' }).stdout;
-    for (const cmd of ['set <state> <part>', 'stopwatch <state> <part>', 'reset <state> <part>', 'label <part>', 'pivot <part>']) assert.ok(help.includes(cmd), `rigkit help names ${cmd}`);
+    const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'morshed.js'), 'help'], { encoding: 'utf8' }).stdout;
+    for (const cmd of ['set <state> <part>', 'stopwatch <state> <part>', 'reset <state> <part>', 'label <part>', 'pivot <part>']) assert.ok(help.includes(cmd), `morshed help names ${cmd}`);
   } finally { s.close(); console.log = log; }
   console.log('properties: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

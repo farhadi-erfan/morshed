@@ -22,7 +22,7 @@ function liveUpdates() {
       // waiting join into one reload, and of the places to go only the last is gone to.
       let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.hello) {
-        // Connected. Another run of the server (it was restarted, maybe with a newer rigkit): the page starts again too.
+        // Connected. Another run of the server (it was restarted, maybe with a newer morshed): the page starts again too.
         if (boot && boot !== m.hello) { boot = m.hello; missed = 0; return startAgain(); }
         boot = m.hello;
         if (missed) { missed = 0; q = q.then(catchUp).catch(() => {}); }
@@ -62,7 +62,7 @@ function startAgain() {
 // Back from the background: the status, the pictures, and the open tab's character again (unless it has unsaved joints).
 async function catchUp() {
   refreshStatus();
-  if (cur) try { $('genFrame').contentWindow.postMessage({ rigkit: 'refresh', show: null }, location.origin); } catch (e) { /* not loaded */ }
+  if (cur) try { $('genFrame').contentWindow.postMessage({ morshed: 'refresh', show: null }, location.origin); } catch (e) { /* not loaded */ }
   if (!cur) return;
   if (tab === 'rig' && !$('jSave').disabled) return;
   if (tab === 'rig' || tab === 'animate') { D = null; await show(tab); }
@@ -89,7 +89,7 @@ async function onLive(msg) {
     if (msg.built) { working('build'); return onBuilt(msg); }
     if (msg.change) return onChange(msg.change);
     const frame = $('partsFrame').contentWindow;
-    const own = Math.max(OWN, (frame && frame.RIGKIT_OWN) || 0);
+    const own = Math.max(OWN, (frame && frame.MORSHED_OWN) || 0);
     if (Date.now() - own < 2500) return;
     const files = msg.files || [];
     refreshStatus();
@@ -115,17 +115,17 @@ async function onLive(msg) {
 // an agent's (unless it's paused, or you're in the middle of something here).
 async function onChange(c) {
   if (tab === 'assets' && ['character', 'scenario', 'labels', 'drawn'].includes(c.type) && !(Date.now() - OWN < 2500 && c.by === 'studio')) assetsLoad().catch(() => {});
-  let genOwn = 0; try { genOwn = $('genFrame').contentWindow.RIGKIT_OWN || 0; } catch (e) { /* not loaded */ }
+  let genOwn = 0; try { genOwn = $('genFrame').contentWindow.MORSHED_OWN || 0; } catch (e) { /* not loaded */ }
   const ownHere = Date.now() - Math.max(OWN, genOwn) < 4000 && c.by === 'studio'; // this page did it, and shows it already
   const follow = c.by === 'mcp' && !(AGL && AGL.paused) && !stayHere(c.character, c.type === 'show' ? c : null);
   const here = cur && cur.dir === c.dir;
-  // The agent wrote in the coordinator chat (rigkit_agent_say).
+  // The agent wrote in the coordinator chat (morshed_agent_say).
   if (c.type === 'say') {
     if (!XCHAT.some((m) => m.id === c.id)) { XCHAT.push({ role: 'ai', text: c.text, character: c.character, choices: c.choices || [], images: c.images || [], id: c.id, said: true }); xHeader(); }
     if (typeof AREA !== 'undefined' && (AREA !== 'any' || $('asst').hidden)) toast(`Your agent: ${c.text.slice(0, 120)}`);
     return;
   }
-  // The agent moves the studio to what it works on (rigkit_agent_show).
+  // The agent moves the studio to what it works on (morshed_agent_show).
   if (c.type === 'show') {
     if (!(AGL && AGL.paused)) AgentPointer.point(c);
     if (c.by === 'mcp') { if (follow) await agentShow(c); return; }
@@ -170,7 +170,7 @@ async function onChange(c) {
     const showIt = c.type === 'generated' ? c.id : null; // a new run opens big in the gallery
     if (follow && !here) { await pickByName(c.character, c.type === 'reference' ? 'parts' : 'generate'); if (c.type === 'reference') await partsTo(cur.dir); else if (showIt) { await frameReady($('genFrame'), cur.dir); try { $('genFrame').contentWindow.showRun(showIt); } catch (e) { /* not loaded */ } } return; }
     if (!here) return;
-    try { $('genFrame').contentWindow.postMessage({ rigkit: 'refresh', show: showIt }, location.origin); } catch (e) { /* not loaded */ }
+    try { $('genFrame').contentWindow.postMessage({ morshed: 'refresh', show: showIt }, location.origin); } catch (e) { /* not loaded */ }
     if (c.type === 'reference') {
       let dirty = false; try { dirty = $('partsFrame').contentWindow.eval('dirty'); } catch (e) { /* not loaded */ }
       if (follow && tab !== 'parts') await partsTo(cur.dir);

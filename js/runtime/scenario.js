@@ -1,7 +1,7 @@
-// rigkit scenario player: a sequence of several built characters on one stage,
-// played on a clock. Load rigkit.js and each character's art module first.
+// morshed scenario player: a sequence of several built characters on one stage,
+// played on a clock. Load morshed.js and each character's art module first.
 //
-//   const sc = rigkit.scenario(stageEl, spec, { assets: 'scenarios/joke/' });
+//   const sc = morshed.scenario(stageEl, spec, { assets: 'scenarios/joke/' });
 //   sc.play(); sc.pause(); sc.seek(2.5); sc.time; sc.duration; sc.destroy();
 //   sc.onTime = (t) => …           // called on every frame while it plays
 //
@@ -23,7 +23,7 @@
 //     camera: { keys: { x|y|zoom|rot|shake: [[t, v, ease?], …] } },
 //     captions: [{ t, dur, text }], audio: [{ t, file, gain }], markers: [{ t, name }],
 //     nests: [{ id, scenario, t, in?, out?, x?, y?, scale?, z? }],   // other scenarios placed in this one
-//     nested: { name: spec, … } }                                 // their specs (rigkit fills this in)
+//     nested: { name: spec, … } }                                 // their specs (morshed fills this in)
 //
 // A nest plays another scenario from its time `in` to `out` (default: all of
 // it), starting at t, its frame centred on (x, y) (default: the middle) and
@@ -45,7 +45,7 @@
 // on the stage, not everyone who ever crosses it.
 (function (g) {
   'use strict';
-  const rk = (g.rigkit = g.rigkit || {});
+  const rk = (g.morshed = g.rigkit = g.morshed || g.rigkit || {});
 
   const EASE = {
     linear: (u) => u,

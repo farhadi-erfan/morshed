@@ -52,7 +52,7 @@ assert.ok(P[ix('LeftLeg')][2] > 15, 'left thigh forward (+Z) at the start');
 
 // The example cat's side view.
 const root = path.join(__dirname, '..');
-const cfg = C.load(path.join(root, 'rigkit.config.js'));
+const cfg = C.load(path.join(root, 'morshed.config.js'));
 const cat = cfg.characters.find((c) => c.name === 'cat');
 const rig = C.readRig(cat);
 const parts = [];
@@ -84,21 +84,21 @@ const r2 = M.retarget(bvh, parts, { cycle: true, from: 0, map: { sArmN: '', sFor
 assert.ok(!r2.keys.sArmN && r2.map.sForeN === 'RightForeArm');
 
 // The command, without --apply (nothing written).
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-mocap-test-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-mocap-test-'));
 const file = path.join(dir, 'walk.bvh');
 fs.writeFileSync(file, walkBvh());
 const CLI = require('../js/lib/cli');
 let said = '';
 const log = console.log;
 console.log = (s) => { said += s + '\n'; };
-try { CLI.animCmd(['cat', 'from-mocap', file, '--cycle', '--json', '--config', path.join(root, 'rigkit.config.js')]); } finally { console.log = log; }
+try { CLI.animCmd(['cat', 'from-mocap', file, '--cycle', '--json', '--config', path.join(root, 'morshed.config.js')]); } finally { console.log = log; }
 const res = JSON.parse(said);
 assert.strictEqual(res.view, 'side');
 assert.strictEqual(res.map.sLegN, 'LeftUpLeg');
 assert.ok(!res.applied);
-// FBX through Blender (slow; only with RIGKIT_TEST_BLENDER=1 and Blender installed):
+// FBX through Blender (slow; only with MORSHED_TEST_BLENDER=1 and Blender installed):
 // the same walk made into an FBX gives the same angles and travel.
-const blender = process.env.RIGKIT_TEST_BLENDER && M.findBlender();
+const blender = process.env.MORSHED_TEST_BLENDER && M.findBlender();
 if (blender) {
   const fbx = path.join(dir, 'walk.fbx');
   const py = `import bpy\nbpy.ops.wm.read_factory_settings(use_empty=True)\nbpy.ops.import_anim.bvh(filepath=${JSON.stringify(file)}, update_scene_fps=True, update_scene_duration=True)\nbpy.ops.export_scene.fbx(filepath=${JSON.stringify(fbx)}, bake_anim=True, add_leaf_bones=False)`;

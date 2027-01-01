@@ -27,8 +27,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'python'))
 from shapely.geometry import Point, Polygon  # noqa: E402
 from shapely import affinity  # noqa: E402
-from rigkit import Character, Part, Mask  # noqa: E402
-from rigkit.vec import poly_d, sample, capsule, capsule_open  # noqa: E402
+from morshed import Character, Part, Mask  # noqa: E402
+from morshed.vec import poly_d, sample, capsule, capsule_open  # noqa: E402
 
 INK = '#2B2233'
 LINE = 9            # outline width in stage px (stage drawings are ~2x the concept sheet)

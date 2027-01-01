@@ -1,7 +1,7 @@
-// The core joke as rigkit scenarios: reads timeline.js and joke.js (the hand-written
+// The core joke as morshed scenarios: reads timeline.js and joke.js (the hand-written
 // scene) and writes scenarios/joke.json (the everyday objects) and
 // scenarios/joke-beans.json (the Beans), which the studio's Scenarios tab opens
-// and `rigkit scenario export` turns into a page or a video.
+// and `morshed scenario export` turns into a page or a video.
 //
 //   node scene/to-scenario.js
 //
@@ -56,7 +56,7 @@ function scenario(cast, name, title) {
   const cam = {};
   for (const [p, list] of Object.entries(J.tracks.camera || {})) cam[p] = keys(list);
   return {
-    'rigkit-scenario': 1, name, title,
+    'morshed-scenario': 1, name, title,
     width: J.width, height: J.height, fps: 24, duration: r3(J.end), background: J.background,
     backdrop: 'backdrop.svg',
     actors, camera: { keys: cam },

@@ -1,4 +1,4 @@
-// rigkit parts: how parts look (paint, colour slots, labels, expressions, variants).
+// morshed parts: how parts look (paint, colour slots, labels, expressions, variants).
 'use strict';
 const E = require('../edits');
 const { load, readRig, setupFor } = require('../config');
@@ -13,24 +13,24 @@ const { out, rel, num, findPart } = require('./common');
 function colorSlots({ ch, opt, pos, say, sub }) {
   const P = require('../paint');
   const saved = E.read(ch, 'paint'), slots = { ...(saved.slots || {}) };
-  if (sub === 'slots' || !pos[2]) return out(slots, opt.json, () => Object.keys(slots).length ? Object.entries(slots).map(([k, v]) => `${k}: ${v.colors.join(', ')}\n${Object.entries(v.options).map(([o, l]) => `  ${o}: ${l.join(', ')}`).join('\n') || '  (no options yet)'}`).join('\n') : `${ch.name} has no colour slots (rigkit parts ${ch.name} slot hair --colors "#4a3020,#2f1d12")`);
+  if (sub === 'slots' || !pos[2]) return out(slots, opt.json, () => Object.keys(slots).length ? Object.entries(slots).map(([k, v]) => `${k}: ${v.colors.join(', ')}\n${Object.entries(v.options).map(([o, l]) => `  ${o}: ${l.join(', ')}`).join('\n') || '  (no options yet)'}`).join('\n') : `${ch.name} has no colour slots (morshed parts ${ch.name} slot hair --colors "#4a3020,#2f1d12")`);
   const farList = (v) => String(v).split(',').map((s) => (s.trim() && s.trim() !== '-' ? P.color(s.trim()) : null));
   const name = pos[2], list = (v) => String(v).split(',').map((s) => P.color(s.trim()));
   let said;
   if (pos[3] === 'option') {
     const o = pos[4];
-    if (!slots[name]) throw new Error(`no slot "${name}" yet: rigkit parts ${ch.name} slot ${name} --colors "#a,#b"`);
+    if (!slots[name]) throw new Error(`no slot "${name}" yet: morshed parts ${ch.name} slot ${name} --colors "#a,#b"`);
     if (!o) throw new Error('slot <name> option <option> "#c,#d" (or --clear)');
     const sl = { ...slots[name], options: { ...slots[name].options } };
     if (opt.clear) { delete sl.options[o]; said = `${name}: removed ${o}`; } else { if (!pos[5]) throw new Error(`the option's colours, one per colour ${name} covers (${sl.colors.join(', ')})`); sl.options[o] = list(pos[5]); if (opt.far) sl.farOptions = { ...(sl.farOptions || {}), [o]: farList(opt.far) }; else if (sl.farOptions) delete sl.farOptions[o]; said = `${name}: ${o} = ${sl.options[o].join(', ')}`; }
     slots[name] = sl;
   } else if (opt.clear) { delete slots[name]; said = `removed the ${name} slot`; }
   else {
-    if (!opt.colors) throw new Error('slot <name> --colors "#a,#b": the drawn colours it covers (rigkit parts <char> paints --json lists them)');
+    if (!opt.colors) throw new Error('slot <name> --colors "#a,#b": the drawn colours it covers (morshed parts <char> paints --json lists them)');
     const colors = list(opt.colors);
     const drawn = new Set(Object.values(P.list(readRig(ch, { far: false }))).flat().flatMap((p) => [p.fill, p.stroke]).filter(Boolean).map((c) => { try { return P.color(c); } catch (e) { return null; } }));
     const absent = colors.filter((c) => !drawn.has(c));
-    if (absent.length) throw new Error(`${ch.name} has no ${absent.join(', ')} (rigkit parts ${ch.name} paints --json lists its colours)`);
+    if (absent.length) throw new Error(`${ch.name} has no ${absent.join(', ')} (morshed parts ${ch.name} paints --json lists its colours)`);
     const SH = require('../shades'), rig = readRig(ch, { far: false }), tw = SH.twins(rig, require('../labels').all(rig, E.read(ch, 'labels')));
     const far = opt.far ? farList(opt.far) : colors.map((c) => tw[c] || null); // the far side's own, where the drawing has one
     slots[name] = { colors, ...(far.some(Boolean) ? { far } : {}), options: { ...(slots[name] ? slots[name].options : {}), ...(slots[name] ? {} : { drawn: colors }) } };
@@ -39,7 +39,7 @@ function colorSlots({ ch, opt, pos, say, sub }) {
   const next = { ...saved, slots };
   if (!Object.keys(slots).length) delete next.slots;
   const f = E.write(ch, 'paint', next);
-  return say(`${said}; saved to ${rel(f)}. rigkit build puts it in the app, where setColors({${name}: '<option>'}) or randomColors() picks one per copy.`);
+  return say(`${said}; saved to ${rel(f)}. morshed build puts it in the app, where setColors({${name}: '<option>'}) or randomColors() picks one per copy.`);
 }
 
 // The far side: which limbs are, and how their colours differ.
@@ -47,7 +47,7 @@ function colorSlots({ ch, opt, pos, say, sub }) {
 function farSide({ ch, opt, pos, say }) {
   const P = require('../paint'), saved = E.read(ch, 'paint');
   const far = { parts: [], shade: P.SHADE, colors: {}, ...(saved.far || {}) }, names = pos.slice(2);
-  if (!names.length && opt.shade === undefined && !opt.color) return out(far, opt.json, () => (far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker` : `no part of ${ch.name} is marked far (rigkit parts ${ch.name} far <part>...)`));
+  if (!names.length && opt.shade === undefined && !opt.color) return out(far, opt.json, () => (far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker` : `no part of ${ch.name} is marked far (morshed parts ${ch.name} far <part>...)`));
   if (names.length) {
     const known = new Set(Object.keys(require('../states').partsOf(readRig(ch))));
     for (const n of names) if (!known.has(n)) throw new Error(`${ch.name} has no part "${n}"`);
@@ -56,7 +56,7 @@ function farSide({ ch, opt, pos, say }) {
   if (opt.shade !== undefined) far.shade = +opt.shade;
   if (opt.color) { const [a, b] = String(opt.color).split('='); far.colors = { ...far.colors }; if (b) far.colors[P.color(a)] = P.color(b); else delete far.colors[P.color(a)]; }
   E.write(ch, 'paint', { ...saved, far });
-  return say(far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker. rigkit build puts it in the app.` : `no part of ${ch.name} is far now`);
+  return say(far.parts.length ? `far: ${far.parts.join(', ')}, ${Math.round(far.shade * 100)}% darker. morshed build puts it in the app.` : `no part of ${ch.name} is far now`);
 }
 // Appearance: what's in the Colours window, in one answer.
 const coloursOf = ({ ch, opt }) => out(require('../shades').look(ch), opt.json, (d) => d.areas.map((a) => `${a.label}: ${a.colors.join(', ')}`).join('\n'));
@@ -70,7 +70,7 @@ function paintParts({ ch, opt, pos, say, sub }) {
     return out({ palette: saved.palette || {}, paths: saved.paths || {}, now }, opt.json, () => {
       const lines = Object.entries(saved.palette || {}).map(([f, t]) => `palette ${f} -> ${t}`);
       for (const [file, byI] of Object.entries(saved.paths || {})) for (const [i, e] of Object.entries(byI)) lines.push(`${file} path ${i}: ${['fill', 'stroke', 'width'].filter((k) => e[k] !== undefined).map((k) => `${k} ${e[k]}`).join(', ')}`);
-      return lines.length ? lines.join('\n') : `${ch.name} has no paint edits (rigkit parts ${ch.name} paths <part> lists a part's paths)`;
+      return lines.length ? lines.join('\n') : `${ch.name} has no paint edits (morshed parts ${ch.name} paths <part> lists a part's paths)`;
     });
   }
   let said;
@@ -84,7 +84,7 @@ function paintParts({ ch, opt, pos, say, sub }) {
       if (!pos[2] || !pos[3]) throw new Error('palette <from> <to> (e.g. palette "#7c7993" "#c9813f"), or palette <from> --clear');
       const from = P.color(pos[2]), to = P.color(pos[3]);
       const uses = Object.values(drawn).flat().filter((p) => p.fill === from || p.stroke === from).length;
-      if (!uses) throw new Error(`${ch.name} has no ${from} (rigkit parts ${ch.name} paints --json lists the paths)`);
+      if (!uses) throw new Error(`${ch.name} has no ${from} (morshed parts ${ch.name} paints --json lists the paths)`);
       pal[from] = to; said = `${from} -> ${to} on ${uses} path${uses > 1 ? 's' : ''}`;
     }
     saved.palette = pal;
@@ -92,7 +92,7 @@ function paintParts({ ch, opt, pos, say, sub }) {
     const file = pos[2], i = pos[3];
     if (!file || !drawn[file]) throw new Error(`paint <part> <path number> --fill #hex --stroke #hex|none --width N (or --clear): "${file}" isn't a part run here (${Object.keys(drawn).slice(0, 8).join(', ')}, ...)`);
     const p = drawn[file][+i];
-    if (i === undefined || !/^\d+$/.test(i) || !p) throw new Error(`${file} has paths 0 to ${drawn[file].length - 1} (rigkit parts ${ch.name} paths ${file})`);
+    if (i === undefined || !/^\d+$/.test(i) || !p) throw new Error(`${file} has paths 0 to ${drawn[file].length - 1} (morshed parts ${ch.name} paths ${file})`);
     const paths = { ...(saved.paths || {}) };
     const mine = { ...(paths[file] || {}) };
     if (opt.clear) { delete mine[i]; said = `${file} path ${i} is back as drawn`; } else {
@@ -111,7 +111,7 @@ function paintParts({ ch, opt, pos, say, sub }) {
   if (saved.palette && !Object.keys(saved.palette).length) delete saved.palette;
   if (saved.paths && !Object.keys(saved.paths).length) delete saved.paths;
   const f = E.write(ch, 'paint', saved);
-  return say(`${said}; ${f && Object.keys(saved).length ? `saved to ${rel(f)}` : 'no paint edits left'}. rigkit build puts it in the app.`);
+  return say(`${said}; ${f && Object.keys(saved).length ? `saved to ${rel(f)}` : 'no paint edits left'}. morshed build puts it in the app.`);
 }
 
 function labelParts({ ch, opt, pos, say, sub }) {
@@ -121,7 +121,7 @@ function labelParts({ ch, opt, pos, say, sub }) {
   const all = L.all(rig, saved);
   if (sub === 'labels') return out(all, opt.json, () => Object.entries(all).map(([k, v]) => `${k.padEnd(16)} ${v.label}${v.auto ? '' : '  (edited)'}  [${v.view}]`).join('\n'));
   const part = pos[2];
-  if (!part || !all[part]) throw new Error(`${ch.name} has no part "${part}" (rigkit parts ${ch.name} labels)`);
+  if (!part || !all[part]) throw new Error(`${ch.name} has no part "${part}" (morshed parts ${ch.name} labels)`);
   const made = all[part].auto ? all[part].label : all[part].made;
   if (opt.clear) delete saved[part];
   else {
@@ -143,7 +143,7 @@ function variantPart({ cfg, ch, charDir, opt, pos, say }) {
   const state = opt.state && opt.state !== true ? String(opt.state) : null;
   if (name === 'drawn') { if (!state) throw new Error('variant <part> drawn --state <state>'); OPS.pickVariant(cfg, ch, file, 'drawn', state); return say(`${state} shows ${file} as drawn`); }
   const v = OPS.makeVariant(cfg, ch, file, name, { state });
-  return say(`${v.group}: ${v.option}${v.created ? ` made (${rel(require('../partedits').svgOf(charDir, v.name))}, a copy of ${file} to edit)` : ' exists'}${state ? `; ${state} shows it` : ''}. Edit it: rigkit parts ${ch.name} path ${pos[2]} <i> --d "M..." --expression ${v.option}, or in the studio.`);
+  return say(`${v.group}: ${v.option}${v.created ? ` made (${rel(require('../partedits').svgOf(charDir, v.name))}, a copy of ${file} to edit)` : ' exists'}${state ? `; ${state} shows it` : ''}. Edit it: morshed parts ${ch.name} path ${pos[2]} <i> --d "M..." --expression ${v.option}, or in the studio.`);
 }
 
 function expressionParts({ cfg, ch, opt, pos, say }) {

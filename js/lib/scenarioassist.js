@@ -28,7 +28,7 @@ function prompt({ scenario, characters, others, media = [] }, message, history =
   const note = (c) => (c.note ? `; note: ${c.note}` : '');
   const chars = characters.map((c) => `- ${c.name}${c.kind === 'prop' ? ' (a prop)' : ''}${about(c)}: animations ${c.states.join(', ') || '(none yet)'}${Object.keys(c.inputs || {}).length ? `; inputs ${Object.entries(c.inputs).map(([k, v]) => `${k} (${Array.isArray(v.values) ? v.values.join('/') : v.type || 'number'})`).join(', ')}` : ''}${note(c)}`).join('\n');
   const now = JSON.stringify({ ...scenario, nested: undefined });
-  return `You lay out a scenario in rigkit: several characters on one stage, on a timeline, like a video editor's sequence. The user gives you a script (scenes, narration, who does what); you turn it into operations on the scenario.
+  return `You lay out a scenario in morshed: several characters on one stage, on a timeline, like a video editor's sequence. The user gives you a script (scenes, narration, who does what); you turn it into operations on the scenario.
 
 The stage is ${scenario.width}x${scenario.height} px at ${scenario.fps} fps. An actor's (x, y) is where its feet stand; y about ${Math.round(scenario.height * 0.85)} is the floor. x grows to the right.
 

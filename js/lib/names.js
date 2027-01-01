@@ -12,9 +12,9 @@
 // edits/parts.json) are renamed in place instead: their entry and their
 // edits/parts/<name>.svg take the new name.
 //
-// What can't follow: code outside rigkit that names a part (an app's CSS
+// What can't follow: code outside morshed that names a part (an app's CSS
 // `.p-<name>`, Rive bone lookups, a config's own code); rename() warns when
-// rigkit.config.js mentions the old name.
+// morshed.config.js mentions the old name.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -182,19 +182,19 @@ function rename(cfg, ch, from, to) {
     }
     if (touched) { PE.write(charDir, pe); files.push('parts.json'); }
   }
-  files.push(...rewriteEdits(ch, from, to, path.join(cfg.root, 'rigkit.config.js')));
+  files.push(...rewriteEdits(ch, from, to, require('./oldname').config(cfg.root)));
   // What can't follow: the config naming the old name in its own code, a behavior file naming it.
   const warnings = [];
   const old = p.orig;
   try {
-    const cfgText = fs.readFileSync(path.join(cfg.root, 'rigkit.config.js'), 'utf8');
-    if (new RegExp(`['"\`]${old}['"\`]`).test(cfgText)) warnings.push(`rigkit.config.js names "${old}" in its own code; poses, switches and inputs from it follow the rename, anything else (options it reads, its own logic) still uses "${old}"`);
+    const cfgText = fs.readFileSync(require('./oldname').config(cfg.root), 'utf8');
+    if (new RegExp(`['"\`]${old}['"\`]`).test(cfgText)) warnings.push(`morshed.config.js names "${old}" in its own code; poses, switches and inputs from it follow the rename, anything else (options it reads, its own logic) still uses "${old}"`);
   } catch (e) { /* no config text */ }
-  warnings.push(`code outside rigkit that uses the old name (an app's CSS .p-${from}, Rive bone lookups) won't follow`);
+  warnings.push(`code outside morshed that uses the old name (an app's CSS .p-${from}, Rive bone lookups) won't follow`);
   return { from, to, changed: [...new Set(files)], warnings };
 }
 
-// For rigkit check: problems with edits/names.json.
+// For morshed check: problems with edits/names.json.
 function check(ch) {
   const charDir = path.dirname(ch.rig);
   let map;

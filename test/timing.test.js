@@ -131,11 +131,11 @@ assert.throws(() => C.extract('none.mp4', { width: 99999 }), /--width/);
 assert.throws(() => C.extract('none.mp4', { from: 3, to: 2 }), /--to comes after/);
 
 // ---- 4. The CLI on a copy of the repo ---------------------------------------------------
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-timing-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-timing-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
 const rk = (...args) => {
-  const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...args], { cwd: tmp, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' });
   return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') };
 };
 const poses = () => JSON.parse(fs.readFileSync(path.join(tmp, 'examples', 'cat', 'edits', 'poses.json'), 'utf8'));
@@ -166,7 +166,7 @@ try {
 
   // from-clip end to end: the synthetic frames as a lossless video.
   const ff = spawnSync('ffmpeg', ['-version']);
-  if (ff.error && process.env.RIGKIT_REQUIRE_FFMPEG) throw new Error('RIGKIT_REQUIRE_FFMPEG is set but ffmpeg is not on the PATH');
+  if (ff.error && process.env.MORSHED_REQUIRE_FFMPEG) throw new Error('MORSHED_REQUIRE_FFMPEG is set but ffmpeg is not on the PATH');
   if (ff.error) console.log('timing: from-clip end to end skipped (no ffmpeg)');
   else {
     console.log('timing: from-clip end to end (ffmpeg)');

@@ -10,12 +10,12 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'rigkit.js');
+const BIN = path.join(ROOT, 'bin', 'morshed.js');
 const B = require(path.join(ROOT, 'js/lib/barare'));
 const WC = require(path.join(ROOT, 'js/lib/workcopy'));
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-files-test-'));
-const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'rigkit'), 'dir'); };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-files-test-'));
+const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'morshed'), 'dir'); };
 const rk = (cwd, ...a) => execFileSync(process.execPath, [BIN, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const rkFail = (cwd, ...a) => { const r = spawnSync(process.execPath, [BIN, ...a], { cwd, encoding: 'utf8' }); assert.notStrictEqual(r.status, 0, `expected ${a.join(' ')} to fail`); return r.stdout + r.stderr; };
 
@@ -32,9 +32,9 @@ const file = path.join(proj, 'pip.barare');
 rk(old, 'migrate', '--out', file);
 
 // Open lays the character out, stamped.
-assert.match(rk(proj, 'files', 'open', 'pip'), /pip's \d+ files are in \.rigkit\/files\/pip/);
-const F = path.join(proj, '.rigkit', 'files', 'pip');
-assert.ok(fs.existsSync(path.join(F, 'draw.py')) && fs.existsSync(path.join(F, 'pip.rig.json')) && fs.existsSync(path.join(F, '.rigkit-files.json')));
+assert.match(rk(proj, 'files', 'open', 'pip'), /pip's \d+ files are in \.morshed\/files\/pip/);
+const F = path.join(proj, '.morshed', 'files', 'pip');
+assert.ok(fs.existsSync(path.join(F, 'draw.py')) && fs.existsSync(path.join(F, 'pip.rig.json')) && fs.existsSync(path.join(F, '.morshed-files.json')));
 assert.match(rk(proj, 'files', 'status'), /nothing changed/);
 assert.match(rkFail(proj, 'files', 'open', 'nobody'), /no character called nobody/);
 
@@ -65,7 +65,7 @@ rig.box = rig.box || {};
 const note = { ...rig, notes: 'from the files view' };
 fs.writeFileSync(rigF, JSON.stringify(note, null, 2));
 assert.match(rk(proj, 'files', 'status'), /changed\s+pip\.rig\.json/);
-const built = path.join(proj, 'rigkit-build');
+const built = path.join(proj, 'morshed-build');
 const before = fs.existsSync(built) ? fs.readdirSync(built).join() : '';
 assert.match(rk(proj, 'files', 'save'), /saved 1 change into pip\.barare/);
 assert.strictEqual(fs.existsSync(built) ? fs.readdirSync(built).join() : '', before, 'the check built in a throwaway copy');
@@ -102,17 +102,17 @@ assert.strictEqual(JSON.parse(fs.readFileSync(rigF, 'utf8')).notes, 'theirs');
 (async () => {
   rk(proj, 'files', 'close', '--force');
   const work = WC.workOf(file);
-  const c = require(path.join(ROOT, 'js/lib/mcp')).core({ root: work, config: path.join(work, 'rigkit.config.js') });
-  const o = await c.call('rigkit_files', { action: 'open', character: 'pip' });
-  assert.match(o.text, /Folder: .*\.rigkit\/files\/pip/);
+  const c = require(path.join(ROOT, 'js/lib/mcp')).core({ root: work, config: path.join(work, 'morshed.config.js') });
+  const o = await c.call('morshed_files', { action: 'open', character: 'pip' });
+  assert.match(o.text, /Folder: .*\.morshed\/files\/pip/);
   edit(rigF, (d) => { d.notes = 'by the agent'; });
-  assert.match((await c.call('rigkit_files', { action: 'status' })).text, /changed\s+pip\.rig\.json/);
-  const sv = await c.call('rigkit_files', { action: 'save', build: false });
+  assert.match((await c.call('morshed_files', { action: 'status' })).text, /changed\s+pip\.rig\.json/);
+  const sv = await c.call('morshed_files', { action: 'save', build: false });
   assert.ok(!sv.isError, sv.text);
   assert.strictEqual(JSON.parse(inFile('characters/pip/pip.rig.json')).notes, 'by the agent');
   fs.writeFileSync(rigF, '{');
-  assert.ok((await c.call('rigkit_files', { action: 'save' })).isError, 'a refused save is an error');
-  await c.call('rigkit_files', { action: 'close', force: true });
+  assert.ok((await c.call('morshed_files', { action: 'save' })).isError, 'a refused save is an error');
+  await c.call('morshed_files', { action: 'close', force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('files view: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

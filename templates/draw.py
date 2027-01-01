@@ -1,12 +1,12 @@
 # __NAME__: a starter character, a painted wooden puppet. Replace the shapes with
-# your own drawing; keep the part and joint names (rigkit.biped lists them) and
+# your own drawing; keep the part and joint names (morshed.biped lists them) and
 # every ready-made motion works.
 #
-#   python3 draw.py              write __NAME__.rig.json (then: rigkit build, rigkit check)
-#                                (rigkit build writes the animated SVG; --rive also
+#   python3 draw.py              write __NAME__.rig.json (then: morshed build, morshed check)
+#                                (morshed build writes the animated SVG; --rive also
 #                                exports the optional Rive fallback .riv)
 #   python3 draw.py --preview    also preview-<view>.png for each view
-#   python3 draw.py --parts      also parts/ for the editor (rigkit editor)
+#   python3 draw.py --parts      also parts/ for the editor (morshed editor)
 #
 # Coordinates are stage pixels on a 1024 x 1024 canvas, y down, soles on y 1007.
 # The legs hang under the robe and always show below its hem. Put a reference
@@ -15,7 +15,7 @@
 import math, os, random, sys
 
 # The views this character is drawn in, in order (the project's views:
-# rigkit.project.json "views.drawn"): (name, kind), kind one of front,
+# morshed.project.json "views.drawn"): (name, kind), kind one of front,
 # quarter, back (drawn with the front's parts) or side (the side's parts).
 # The first front-like view has the plain part names; another one starts as a
 # copy of the front drawing with its name as a prefix: redraw it from its
@@ -23,10 +23,10 @@ import math, os, random, sys
 VIEWS = __VIEWS__
 STRINGS = False  # True: a puppet's strings, on the hat, hands and feet
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '__KIT_PYTHON__'))  # rigkit, if not pip-installed
-from rigkit import Character, Part  # noqa: E402
-from rigkit.vec import ellipse, fill, line, poly_d, sample, set_style  # noqa: E402
-from rigkit.wood import dab, flat, mix, strokes, wood  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '__KIT_PYTHON__'))  # morshed, if not pip-installed
+from morshed import Character, Part  # noqa: E402
+from morshed.vec import ellipse, fill, line, poly_d, sample, set_style  # noqa: E402
+from morshed.wood import dab, flat, mix, strokes, wood  # noqa: E402
 from shapely.geometry import LineString, Polygon  # noqa: E402
 
 RED, MAROON, HAT = '#D9170F', '#7E1220', '#961624'

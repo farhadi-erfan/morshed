@@ -1,6 +1,6 @@
 // The Project tab: settings, versions and history.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
-// ---- project settings (rigkit.project.json): asked once for a new project, then ⓘ ----
+// ---- project settings (morshed.project.json): asked once for a new project, then ⓘ ----
 async function projectForm({ first = false, focus = null } = {}) {
   const j = await (await fetch(U('/studio/project'))).json();
   const st = j.settings || {}, ai = { mode: 'harness', images: 'auto', provider: 'openai', harness: null, ...(st.ai || {}) };
@@ -68,7 +68,7 @@ async function projectForm({ first = false, focus = null } = {}) {
     const m = mode(), h = hs.list.find((x) => x.id === $$('#pjH').value) || hs.list[0];
     $$('#pjHarness').hidden = m !== 'harness';
     $$('#pjCmd').textContent = h.connect; $$('#pjHNote').textContent = h.note;
-    $$('#pjAsk').textContent = `Be the assistant for my rigkit studio${j.folder ? ` (project ${j.folder})` : ''}. If you don't have the rigkit MCP tools yet, add them with: ${h.connect} and reload your tools. Once connected, tell me so here in one line. Then keep checking rigkit_agent_tasks: claim each task, post a short progress note (rigkit_agent_progress) at least every couple of minutes and whenever you start a new step, and always finish it with rigkit_agent_complete (your answer) or rigkit_agent_fail (the reason) as your last step: the studio waits on that. Answer in the studio, not here, until I tell you to stop.`;
+    $$('#pjAsk').textContent = `Be the assistant for my Morshed studio${j.folder ? ` (project ${j.folder})` : ''}. If you don't have the Morshed MCP tools yet, add them with: ${h.connect} and reload your tools. Once connected, tell me so here in one line. Then keep checking morshed_agent_tasks: claim each task, post a short progress note (morshed_agent_progress) at least every couple of minutes and whenever you start a new step, and always finish it with morshed_agent_complete (your answer) or morshed_agent_fail (the reason) as your last step: the studio waits on that. Answer in the studio, not here, until I tell you to stop.`;
     $$('#pjImg').hidden = m === 'none';
     $$('#pjKey').hidden = $$('#pjImages').value === 'none' && m !== 'keys';
   };
@@ -127,7 +127,7 @@ async function projectForm({ first = false, focus = null } = {}) {
   setTimeout(() => { const f = focus === 'keys' ? $$('#pjKeyIn') || $$('#pjProv') : focus === 'ai' ? $$('#pjImages') : null; if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } }, 50);
   return { el, chEl, collect, j };
 }
-// Save project settings (rigkit.project.json), asking first when the change has consequences.
+// Save project settings (morshed.project.json), asking first when the change has consequences.
 async function saveProject(v) {
   let r = await (await fetch(U('/studio/project'), { method: 'POST', body: JSON.stringify({ settings: v }) })).json();
   if (r.error) { toast(r.error); return null; }
@@ -158,7 +158,7 @@ async function projectTab() {
   box.append(chEl, variablesSection(j));
 }
 // The project's variables: the inputs its config (and preset) define, what each
-// moves, and whether this project drops it (rigkit.project.json "inputs": {name: null}).
+// moves, and whether this project drops it (morshed.project.json "inputs": {name: null}).
 function variablesSection(j) {
   const sec = document.createElement('section');
   const dropped = { ...((j.settings || {}).inputs || {}) };
@@ -194,8 +194,8 @@ function editWords(paths) {
     let m;
     if ((m = /^characters\/([^/]+)\//.exec(f))) add(m[1], fileWord(f) === 'other files' ? 'its files' : fileWord(f));
     else if ((m = /^scenarios\/([^/.]+)/.exec(f))) add(`the scenario ${m[1]}`);
-    else if (/^rigkit\.project\.json$/.test(f)) add('project settings');
-    else if (/^rigkit\.config\.js$/.test(f)) add('the project\u2019s setup');
+    else if (/^morshed\.project\.json$/.test(f)) add('project settings');
+    else if (/^morshed\.config\.js$/.test(f)) add('the project\u2019s setup');
     else add('other project files');
   }
   const parts = [...groups].map(([k, ws]) => (ws.size ? `${k}: ${[...ws].join(', ')}` : k));

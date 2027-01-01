@@ -1,6 +1,6 @@
 // The Git working copy, publishing, the connected agent, and starting the page.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
-// ---- the Git working copy (rigkit editor --repo), verify on GitHub, publish ----
+// ---- the Git working copy (morshed editor --repo), verify on GitHub, publish ----
 let GIT = null, PUB = null, VER = null;
 async function gitWatch() {
   try { const r = await fetch(U('/studio/git')); if (r.ok) GIT = await r.json(); } catch (e) { return; }
@@ -94,14 +94,14 @@ function agentAsleep(a) {
   const starting = w && w.state === 'running';
   const can = wk.can && !starting;
   n.innerHTML = starting ? `<b>${esc(w.label)} is starting</b> and will pick this up in a moment. <div class="row" style="margin-top:6px"><button class="b" type="button" data-k="stop">Stop waiting</button></div>`
-    : `<b>${a.where === 'idle' ? 'Your agent is between turns' : 'Your agent isn\'t running'}</b>, so it hasn't picked this up yet. ${w ? `${esc(w.label)} was started and ended without taking it${w.said ? `: “${esc(w.said.slice(-200))}”` : ''}. ` : ''}${can ? 'Wake it here, or send' : 'Send'} it any message in its own chat (for example “check the studio”): this waits for it, and nothing is sent anywhere else. <div class="row" style="margin-top:6px">${can ? `<button class="b primary" type="button" data-k="wake" title="Starts ${esc(wk.can.label)} on this computer, signed in as you, for the work that waits. It counts toward your own plan, and gets rigkit's tools only.">Wake ${esc(wk.can.label)}</button>` : ''}<button class="b" type="button" data-k="stop">Stop waiting</button>${keys ? `<button class="b" type="button" data-k="keys">Send it to ${esc(keys)} instead (paid)</button>` : ''}</div>${can ? `<div style="margin-top:4px">Waking starts ${esc(wk.can.label)} on this computer with your own account; it counts toward your plan.</div>` : ''}`;
+    : `<b>${a.where === 'idle' ? 'Your agent is between turns' : 'Your agent isn\'t running'}</b>, so it hasn't picked this up yet. ${w ? `${esc(w.label)} was started and ended without taking it${w.said ? `: “${esc(w.said.slice(-200))}”` : ''}. ` : ''}${can ? 'Wake it here, or send' : 'Send'} it any message in its own chat (for example “check the studio”): this waits for it, and nothing is sent anywhere else. <div class="row" style="margin-top:6px">${can ? `<button class="b primary" type="button" data-k="wake" title="Starts ${esc(wk.can.label)} on this computer, signed in as you, for the work that waits. It counts toward your own plan, and gets Morshed's tools only.">Wake ${esc(wk.can.label)}</button>` : ''}<button class="b" type="button" data-k="stop">Stop waiting</button>${keys ? `<button class="b" type="button" data-k="keys">Send it to ${esc(keys)} instead (paid)</button>` : ''}</div>${can ? `<div style="margin-top:4px">Waking starts ${esc(wk.can.label)} on this computer with your own account; it counts toward your plan.</div>` : ''}`;
   const wb = n.querySelector('[data-k=wake]');
   if (wb) wb.onclick = async () => { wb.disabled = true; wb.textContent = 'Starting…'; try { const r = await fetch(U('/studio/agent/wake'), { method: 'POST', body: '{}' }); if (!r.ok) throw new Error(await r.text()); } catch (e) { toast(e.message); } n.dataset.where = ''; agentWatch(); };
   n.querySelector('[data-k=stop]').onclick = async () => { await fetch(U('/studio/agent/stop'), { method: 'POST', body: JSON.stringify({ id: t.id }) }); n.hidden = true; };
   const kb = n.querySelector('[data-k=keys]');
   if (kb) kb.onclick = async () => { KEYS_ONCE = true; await fetch(U('/studio/agent/stop'), { method: 'POST', body: JSON.stringify({ id: t.id }) }); n.hidden = true; };
 }
-// ---- the harness bridge: an agent connected through rigkit mcp takes the AI work ----
+// ---- the harness bridge: an agent connected through morshed mcp takes the AI work ----
 // (the assistants and Generate become tasks for it; with none, the project's keys).
 let AGENT = null;
 async function agentWatch() {

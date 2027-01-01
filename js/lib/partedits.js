@@ -1,9 +1,9 @@
 // Parts-layout edits from the studio (Rig → Parts layout), kept beside the
-// character like its other edits and merged into the rig by `rigkit build`:
+// character like its other edits and merged into the rig by `morshed build`:
 //
 //   <character folder>/edits/parts.json
 //   {
-//     "rigkit-parts": 1,
+//     "morshed-parts": 1,
 //     "parts": {
 //       "earL":   { "base": [x0, y0, w, h], "layout": [left, top, [sx, sy], rotate], "shapes": true },
 //       "earL-1": { "split": "earL", "base": [...], "layout": [...], "shapes": true },
@@ -28,7 +28,7 @@
 //                             (edits/poses.json: "switches": {"tail": "pounce"}).
 //   "drawn": "3f9a0c1b2d4e"   on a part with shapes: a hash of draw.py's SVG of it
 //                             when it was first edited. If draw.py draws it
-//                             differently later, the build, rigkit check and the
+//                             differently later, the build, morshed check and the
 //                             studio say so (the edit still wins); Revert to
 //                             drawing drops the edit, Keep takes the new hash.
 //
@@ -73,7 +73,7 @@ const { shapesOf, parse } = require('./pathdata');
 const dirOf = (charDir) => path.join(charDir, 'edits');
 const fileOf = (charDir) => path.join(dirOf(charDir), 'parts.json');
 const svgOf = (charDir, part) => path.join(dirOf(charDir), 'parts', `${part}.svg`);
-const empty = () => ({ 'rigkit-parts': 1, parts: {} });
+const empty = () => ({ 'morshed-parts': 1, parts: {} });
 // ---- the drawing an edit was made on -----------------------------------------------
 const drawnOf = (charDir, file) => path.join(charDir, 'parts', `${file}.svg`);
 const normSvg = (s) => String(s).replace(/\s+/g, ' ').replace(/ class="[^"]*"/g, '').trim();
@@ -86,7 +86,7 @@ function drawnHash(charDir, file) {
 // Every part whose shapes were edited: {file: {changed, drawn, split}}. changed:
 // true when draw.py's drawing of it differs from the one it was edited on, false
 // when it's the same, null when that can't be told (no parts/ yet, an edit made
-// before rigkit kept the hash, or a part made in the studio, which has no drawing).
+// before morshed kept the hash, or a part made in the studio, which has no drawing).
 function drawing(charDir, pe = read(charDir)) {
   const out = {};
   for (const [file, e] of Object.entries(pe.parts)) {
@@ -180,7 +180,7 @@ function record(fresh, posted, pe, sizeOf) {
   const common = names.filter((n) => natural.includes(n));
   const naturalCommon = natural.filter((n) => names.includes(n));
   const restacked = common.some((n, i) => n !== naturalCommon[i]);
-  return { 'rigkit-parts': 1, parts, ...(restacked ? { order: names } : {}), ...extras(pe) }; // draw rules and parents aren't the editor's layout to change
+  return { 'morshed-parts': 1, parts, ...(restacked ? { order: names } : {}), ...extras(pe) }; // draw rules and parents aren't the editor's layout to change
 }
 
 // The layout the editor should show: what draw.py --parts wrote, with the edits
@@ -280,7 +280,7 @@ const variantName = (file, option) => `${file}_${option}`;
 function apply(rig, charDir, warn = () => {}, pe = read(charDir)) {
   if (none(pe)) return rig;
   if (!rig.views_meta) {
-    warn('parts edits skipped: this rig was drawn by a rigkit older than 0.7: run its draw.py again');
+    warn('parts edits skipped: this rig was drawn by a morshed older than 0.7: run its draw.py again');
     return rig;
   }
   const out = JSON.parse(JSON.stringify(rig));
@@ -325,7 +325,7 @@ function apply(rig, charDir, warn = () => {}, pe = read(charDir)) {
     if (edit.split || edit.add || edit.variant || edit.keyOf) continue;
     const run = runs.get(file);
     if (!run) { warn(`edits/parts.json: "${file}" isn't a part of this rig any more; skipped`); continue; }
-    if (drew[file] && drew[file].changed) warn(`edits/parts/${file}.svg: draw.py draws ${file} differently since its shapes were edited; the edit is kept. rigkit parts <char> revert ${file} goes back to the drawing, keep ${file} keeps the edit and stops this note`);
+    if (drew[file] && drew[file].changed) warn(`edits/parts/${file}.svg: draw.py draws ${file} differently since its shapes were edited; the edit is kept. morshed parts <char> revert ${file} goes back to the drawing, keep ${file} keeps the edit and stops this note`);
     let shapes = (edit.shapes && shapesFor(file, run.view)) || run.node.children.slice(run.from, run.to);
     if (edit.layout && edit.base) {
       const A = moveOf(edit);
@@ -550,7 +550,7 @@ function stackLike(rig, pe, artOf, unnamed, warn) {
     if (done) rig.views[view] = done;
     else {
       const names = [...new Set(out.map((x) => x.node.name))];
-      warn(`edits/parts.json: ${names.join(', ')}: put between layers of another part, which moving art can't follow; drawn in ${names.length > 1 ? 'their' : 'its'} own place${Object.keys(rig.views).length > 1 ? ` (${view})` : ''}. rigkit parts <char> order <part> --after <p> puts it over that whole part`);
+      warn(`edits/parts.json: ${names.join(', ')}: put between layers of another part, which moving art can't follow; drawn in ${names.length > 1 ? 'their' : 'its'} own place${Object.keys(rig.views).length > 1 ? ` (${view})` : ''}. morshed parts <char> order <part> --after <p> puts it over that whole part`);
     }
   }
 }

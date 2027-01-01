@@ -24,7 +24,7 @@ function clock() {
   };
 }
 const doc = {
-  'rigkit-behavior': 1, actors: ['cat'], start: 'idle',
+  'morshed-behavior': 1, actors: ['cat'], start: 'idle',
   nodes: {
     idle: { priority: 0, steps: [] },
     walk: { priority: 1, steps: [{ do: 'state', actor: 'cat', state: 'walk' }, { do: 'wait', ms: 1000 }] },

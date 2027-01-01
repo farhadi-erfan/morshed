@@ -10,7 +10,7 @@ const M = require('../js/lib/mocap');
 const T = require('../js/lib/posetake');
 const ML = require('../js/lib/mocaplib');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-take-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-take-'));
 
 // A take from a BVH clip: each joint where MediaPipe puts its landmark.
 function takeOf(bvhFile, { face = null, every = 4 } = {}) {
@@ -39,7 +39,7 @@ function takeOf(bvhFile, { face = null, every = 4 } = {}) {
     const i = lm.map((w) => [0.5 + w[0] / 4, 0.5 + w[1] / 4]);
     frames.push({ t: n / fps, w: lm, i, f: face ? face(n / fps) : undefined });
   }
-  return { 'rigkit-pose': 1, fps, width: 1000, height: 1000, source: 'test', frames };
+  return { 'morshed-pose': 1, fps, width: 1000, height: 1000, source: 'test', frames };
 }
 
 // The rig: a side-view biped's parts, as the from-mocap command lists them.
@@ -96,7 +96,7 @@ fs.writeFileSync(path.join(tmp, 'nf.pose.json'), JSON.stringify(takeOf(file)));
 const nf = T.faceKeys(M.load(path.join(tmp, 'nf.pose.json'), tmp).take, switches, [0, 1]);
 assert.deepStrictEqual(nf.keys, {});
 assert.match(nf.notes.join(' '), /no face/);
-assert.throws(() => T.skeleton({ 'rigkit-pose': 1, fps: 30, frames: [null, null] }), /nobody/);
+assert.throws(() => T.skeleton({ 'morshed-pose': 1, fps: 30, frames: [null, null] }), /nobody/);
 // Only what the camera saw: legs under a desk, the right hand out of the frame.
 const L = T.LM;
 const hide = (t, ks, how = 'vis') => ({ ...t, frames: t.frames.map((f) => ({ ...f, w: f.w.map((p, k) => (ks.includes(k) && how === 'vis' ? [p[0], p[1], p[2], 0.1] : p)), i: f.i.map((p, k) => (ks.includes(k) && how === 'out' ? [p[0], 1.3] : p)) })) });
@@ -124,9 +124,9 @@ fs.writeFileSync(path.join(tmp, 'face.pose.json'), JSON.stringify(faceOnly));
 const fo = M.load(path.join(tmp, 'face.pose.json'), tmp);
 assert.strictEqual(fo.take.body, false);
 assert.deepStrictEqual(T.faceKeys(fo.take, switches, [0, fo.take.seconds]).keys.mouth.map((k) => k.v), ['smile', 'open']);
-assert.throws(() => T.skeleton({ 'rigkit-pose': 1, fps: 30, frames: [{ t: 0 }, { t: 0.1 }] }), /nobody/);
+assert.throws(() => T.skeleton({ 'morshed-pose': 1, fps: 30, frames: [{ t: 0 }, { t: 0.1 }] }), /nobody/);
 
-// rigkit capture's crop: fractions or pixels, kept inside the picture, even sizes.
+// morshed capture's crop: fractions or pixels, kept inside the picture, even sizes.
 const VT = require('../js/lib/videotrack');
 assert.deepStrictEqual(VT.parseCrop('0.25,0,0.5,1', 1000, 600), [250, 0, 500, 600]);
 assert.deepStrictEqual(VT.parseCrop('100,50,2000,300', 1000, 600), [100, 50, 900, 300]);

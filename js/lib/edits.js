@@ -1,5 +1,5 @@
-// Edits made in the studio (rigkit editor), kept as small data files next to
-// the character's rig and merged on top of it by `rigkit build`, `rigkit check`
+// Edits made in the studio (morshed editor), kept as small data files next to
+// the character's rig and merged on top of it by `morshed build`, `morshed check`
 // and the studio. draw.py (or a rig.json from elsewhere) stays the source of
 // the shapes; nothing here is written back into it.
 //
@@ -154,7 +154,7 @@ function applyPoses(setup, poses) {
             : v.map((k) => ({ t: k.t, v: k.v, ease: k.ease || 'inout' })).sort((a, b) => a.t - b.t)]));
           parts[part] = { ...(parts[part] || {}), ...norm };
         }
-        // ground: rig units travelled per cycle (from-mocap saves it), for rigkit gait.
+        // ground: rig units travelled per cycle (from-mocap saves it), for morshed gait.
         P[name] = { ...was, frames: e.frames || was.frames, loop: e.loop != null ? e.loop : was.loop, ...(e.ground != null ? { ground: e.ground } : {}), parts };
       }
       return P;

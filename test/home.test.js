@@ -1,4 +1,4 @@
-// rigkit home: this computer's list of projects, and one address that opens
+// morshed home: this computer's list of projects, and one address that opens
 // each project in its own studio under /p/<id>/.
 'use strict';
 const assert = require('assert');
@@ -7,12 +7,12 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'rigkit.js');
+const BIN = path.join(ROOT, 'bin', 'morshed.js');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-home-'));
-process.env.RIGKIT_CONFIG_DIR = path.join(tmp, 'config');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-home-'));
+process.env.MORSHED_CONFIG_DIR = path.join(tmp, 'config');
 const H = require(path.join(ROOT, 'js/lib/home'));
-const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'rigkit'), 'dir'); };
+const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'morshed'), 'dir'); };
 const rk = (cwd, ...a) => execFileSync(process.execPath, [BIN, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   assert.deepStrictEqual(l.find((p) => p.id === ib).characters, ['bo'], 'a project file\u2019s characters');
   assert.deepStrictEqual(l.find((p) => p.id === ia).characters, ['pip']);
   H.pin(ia); assert.strictEqual(H.list()[0].id, ia, 'pinned on top');
-  assert.ok(!H.worthNoting.call(null, '/private/tmp/x') || process.env.RIGKIT_CONFIG_DIR, 'throwaway folders are skipped unless the settings folder is set');
+  assert.ok(!H.worthNoting.call(null, '/private/tmp/x') || process.env.MORSHED_CONFIG_DIR, 'throwaway folders are skipped unless the settings folder is set');
   H.close();
   assert.match(rk(tmp, 'projects', 'list'), /alpha[\s\S]*beta/);
 
@@ -50,7 +50,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
     assert.strictEqual(j.projects.length, 2);
     for (const [id, name, char] of [[ia, 'alpha', 'pip'], [ib, 'beta', 'bo']]) {
       const page = await (await fetch(U(`/p/${id}/`))).text();
-      assert.ok(page.includes(`window.RIGKIT_BASE = "/p/${id}"`) && page.includes('window.RIGKIT_HOME = "/"'), `${name}: the studio, told its base and its way home`);
+      assert.ok(page.includes(`window.MORSHED_BASE = "/p/${id}"`) && page.includes('window.MORSHED_HOME = "/"'), `${name}: the studio, told its base and its way home`);
       const proj = await (await fetch(U(`/p/${id}/studio/project`))).json();
       assert.strictEqual(proj.folder, name, `${name}: its own studio answers`);
       const chars = await (await fetch(U(`/p/${id}/studio/characters`))).json().catch(() => null);
@@ -59,10 +59,10 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
     assert.ok((await (await fetch(U('/home/projects'))).json()).projects.every((p) => p.running), 'both studios are open');
     // Opening a folder that isn't a project, and a new project.
     let r = await fetch(U('/home/projects'), { method: 'POST', body: JSON.stringify({ open: tmp }) });
-    assert.strictEqual(r.status, 400); assert.match((await r.json()).error, /isn't a rigkit project/);
+    assert.strictEqual(r.status, 400); assert.match((await r.json()).error, /isn't a Morshed project/);
     r = await fetch(U('/home/projects'), { method: 'POST', body: JSON.stringify({ create: 'gamma', in: path.join(tmp, 'work') }) });
     const made = await r.json();
-    assert.ok(made.id && fs.existsSync(path.join(tmp, 'work', 'gamma', 'rigkit.config.js')), JSON.stringify(made));
+    assert.ok(made.id && fs.existsSync(path.join(tmp, 'work', 'gamma', 'morshed.config.js')), JSON.stringify(made));
     // Closing a studio, and taking a project off the list.
     await fetch(U('/home/projects'), { method: 'POST', body: JSON.stringify({ stop: ia }) });
     await fetch(U('/home/projects'), { method: 'POST', body: JSON.stringify({ forget: ib }) });

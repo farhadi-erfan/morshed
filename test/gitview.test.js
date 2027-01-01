@@ -1,7 +1,7 @@
 // Git and project files, in a real repository: `git diff` shows the changed
 // documents as text; two branches that changed different fields (or different
 // documents) merge cleanly; a field both changed is a clash that keeps yours,
-// leaves the file in conflict, and is chosen with `rigkit git take`.
+// leaves the file in conflict, and is chosen with `morshed git take`.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -9,11 +9,11 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'rigkit.js');
+const BIN = path.join(ROOT, 'bin', 'morshed.js');
 const B = require(path.join(ROOT, 'js/lib/barare'));
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-gitview-'));
-const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'rigkit'), 'dir'); };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-gitview-'));
+const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'morshed'), 'dir'); };
 const rk = (cwd, ...a) => execFileSync(process.execPath, [BIN, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const git = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8' });
 const ok = (r) => { assert.strictEqual(r.status, 0, r.stderr + r.stdout); return r.stdout; };
@@ -27,7 +27,7 @@ fs.mkdirSync(repo); withKit(repo);
 const file = path.join(repo, 'pip.barare');
 rk(old, 'migrate', '--out', file);
 ok(git(repo, 'init', '-q', '-b', 'main'));
-fs.writeFileSync(path.join(repo, '.gitignore'), 'node_modules\n.rigkit\n*.barare-wal\n*.barare-shm\n');
+fs.writeFileSync(path.join(repo, '.gitignore'), 'node_modules\n.morshed\n*.barare-wal\n*.barare-shm\n');
 assert.match(rk(repo, 'git', 'setup'), /on in this clone; \.gitattributes names them/);
 assert.match(fs.readFileSync(path.join(repo, '.gitattributes'), 'utf8'), /\*\.barare diff=barare merge=barare/);
 assert.doesNotMatch(rk(repo, 'git', 'setup'), /names them/, 'a second setup changes nothing');
@@ -98,7 +98,7 @@ assert.deepStrictEqual(getBin(), [9, 9]);
 
 // 5. Switching branches with a working copy laid out: the checked-out file wins, both ways.
 ok(git(repo, 'merge', '--abort'));
-const inWork = () => JSON.parse(fs.readFileSync(path.join(repo, '.rigkit', 'work', RIG), 'utf8')).notes;
+const inWork = () => JSON.parse(fs.readFileSync(path.join(repo, '.morshed', 'work', RIG), 'utf8')).notes;
 rk(repo, 'history'); // lays the working copy out
 change((d) => { d.notes = 'on main'; }); rk(repo, 'history');
 ok(git(repo, 'commit', '-qam', 'main again'));
@@ -112,7 +112,7 @@ assert.deepStrictEqual([read().notes, inWork()], ['on main', 'on main'], 'the ol
 ok(git(repo, 'checkout', '-q', 'side'));
 rk(repo, 'history');
 assert.deepStrictEqual([read().notes, inWork()], ['on side', 'on side']);
-assert.ok(!fs.existsSync(path.join(repo, '.rigkit', 'work', RIG + '.mine')));
+assert.ok(!fs.existsSync(path.join(repo, '.morshed', 'work', RIG + '.mine')));
 
 // Outside a repository, setup says so.
 const r = spawnSync(process.execPath, [BIN, 'git', 'setup'], { cwd: old, encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: tmp } });
@@ -123,7 +123,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 // Opening a project leaves git clean: SQLite's files beside an open project file are ignored in this clone.
 {
   const G = require('../js/lib/gitview'), B2 = require('../js/lib/barare'), { execFileSync: run } = require('child_process');
-  const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rigkit-gitopen-')), git = (...a) => run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: d, encoding: 'utf8' });
+  const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'morshed-gitopen-')), git = (...a) => run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: d, encoding: 'utf8' });
   git('init', '-q');
   const f = path.join(d, 'one.barare'); { const p = B2.open(f, { create: true }); p.put('a.json', '{}'); p.close(); }
   git('add', '-A'); git('commit', '-qm', 'x');

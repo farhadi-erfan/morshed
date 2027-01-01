@@ -8,7 +8,7 @@ const ENV = { files: [] }; // the env files the keys came from
 
 const PAGE = { wrote: 0 }; // when a studio page last saved something
 
-// ---- the studio: characters from rigkit.config.js -------------------------
+// ---- the studio: characters from morshed.config.js -------------------------
 const JOBS = new Map();
 const PASS = {}; // a route's answer when it isn't its request
 

@@ -1,8 +1,8 @@
 """Serve the ad pages locally: only this example's scene/ and build/, and
-rigkit's runtime; never dotfiles.
+morshed's runtime; never dotfiles.
 python3 scene/serve.py [port]   ->  http://127.0.0.1:<port>/ (the full ad)"""
 import http.server, os, sys
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))  # the rigkit folder
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))  # the morshed folder
 EX = '/examples/boredgames-ad'
 ALLOWED = (EX + '/scene/', EX + '/build/', '/js/runtime/')
 

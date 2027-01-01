@@ -1,5 +1,5 @@
 // .golzar packages: a character out of one project and into another, with
-// and without its history; renaming; the rigkit path and config entry fixed;
+// and without its history; renaming; the morshed path and config entry fixed;
 // the setup mismatch note; the studio's chats saved, packed and brought along;
 // and the same through a running studio's routes and its /mcp.
 //   node test/golzar.test.js
@@ -11,20 +11,20 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-golzar-'));
-const copy = (to) => { fs.cpSync(ROOT, to, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|mocap|rigkit-verify|rigkit-render|characters)([/\\]|$)/.test(f) }); fs.rmSync(path.join(to, '.env'), { force: true }); return to; };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-golzar-'));
+const copy = (to) => { fs.cpSync(ROOT, to, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) }); fs.rmSync(path.join(to, '.env'), { force: true }); return to; };
 const A = copy(path.join(tmp, 'a')), B = copy(path.join(tmp, 'b'));
 const G = require(path.join(A, 'js/lib/golzar'));
 const ACT = require(path.join(A, 'js/lib/actions'));
-const ctxA = { config: path.join(A, 'rigkit.config.js'), root: A, by: 'test' };
-const ctxB = { config: path.join(B, 'rigkit.config.js'), root: B, by: 'test' };
+const ctxA = { config: path.join(A, 'morshed.config.js'), root: A, by: 'test' };
+const ctxB = { config: path.join(B, 'morshed.config.js'), root: B, by: 'test' };
 
 (async () => {
   try {
     // A history to pack: a gallery record, a chat, a coordinator message.
     const mouseDir = path.join(A, 'examples/mouse');
     fs.mkdirSync(path.join(mouseDir, 'source'), { recursive: true });
-    fs.writeFileSync(path.join(mouseDir, 'source', 'source.json'), JSON.stringify({ 'rigkit-source': 1, generations: [{ id: 'g1', prompt: 'a mouse', files: [] }] }));
+    fs.writeFileSync(path.join(mouseDir, 'source', 'source.json'), JSON.stringify({ 'morshed-source': 1, generations: [{ id: 'g1', prompt: 'a mouse', files: [] }] }));
     G.saveChats(A, mouseDir, { areas: { parts: [{ role: 'you', text: 'make the ears bigger' }] }, coordinator: [{ role: 'you', text: 'about the mouse', character: 'mouse' }, { role: 'you', text: 'about the cat', character: 'cat' }] });
     const back = G.loadChats(A, mouseDir);
     assert.strictEqual(back.areas.parts[0].text, 'make the ears bigger', 'chats are kept');
@@ -51,14 +51,14 @@ const ctxB = { config: path.join(B, 'rigkit.config.js'), root: B, by: 'test' };
     const dir = path.join(B, 'characters/minnie');
     assert.ok(fs.existsSync(path.join(dir, 'minnie.rig.json')) && fs.existsSync(path.join(dir, 'parts', 'layout.json')), 'drawn under its new name');
     const py = fs.readFileSync(path.join(dir, 'draw.py'), 'utf8');
-    assert.ok(py.includes("'../../python'") && py.includes("Character('minnie'"), 'draw.py points at this rigkit, with the new name');
+    assert.ok(py.includes("'../../python'") && py.includes("Character('minnie'"), 'draw.py points at this morshed, with the new name');
     const cfgSrc = fs.readFileSync(ctxB.config, 'utf8');
     assert.ok(/characters\/minnie\/minnie\.rig\.json'.*"look":1\.8/.test(cfgSrc), 'config entry added with its options');
     assert.strictEqual(G.loadChats(B, dir).areas.parts[0].text, 'make the ears bigger', 'its chats came along');
     const coordB = require(path.join(ROOT, 'js/lib/state')).get(B, 'coordinator', []);
     assert.deepStrictEqual(coordB.map((m) => m.text), ['about the mouse'], 'only the coordinator messages about it');
     assert.strictEqual(coordB[0].character, 'minnie');
-    const built = spawnSync(process.execPath, [path.join(B, 'bin/rigkit.js'), 'build', 'minnie'], { cwd: B, encoding: 'utf8' });
+    const built = spawnSync(process.execPath, [path.join(B, 'bin/morshed.js'), 'build', 'minnie'], { cwd: B, encoding: 'utf8' });
     assert.strictEqual(built.status, 0, built.stderr);
     assert.ok(r.added && r.history);
 
@@ -67,7 +67,7 @@ const ctxB = { config: path.join(B, 'rigkit.config.js'), root: B, by: 'test' };
     // it in its references; check says "not drawn"; Start a drawing makes a
     // top-down starter where the config says.
     const T = copy(path.join(tmp, 't'));
-    const cfgT = path.join(T, 'rigkit.config.js');
+    const cfgT = path.join(T, 'morshed.config.js');
     fs.writeFileSync(cfgT, "module.exports = { characters: [ { rig: 'examples/scout/scout.rig.json', ...require('./js/presets/topdown') } ], out: 'examples/build' };\n");
     const rt = ACT.importChar({ config: cfgT, root: T, by: 'test' }, bare.data);
     const mt = path.join(T, 'characters/mouse');
@@ -101,9 +101,9 @@ const ctxB = { config: path.join(B, 'rigkit.config.js'), root: B, by: 'test' };
       await fetch(`${U}/studio/chats`, { method: 'POST', body: JSON.stringify({ character: 'mickey', areas: { animate: [{ role: 'you', text: 'hi' }] } }) });
       assert.strictEqual((await (await fetch(`${U}/studio/chats?character=mickey`)).json()).areas.animate[0].text, 'hi');
       const call = async (name, args) => { const x = await fetch(`${U}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }); const t = await x.text(); return JSON.parse(t.startsWith('{') ? t : t.split('\n').find((l) => l.startsWith('data: ')).slice(6)).result; };
-      const ex = await call('rigkit_export', { character: 'mickey', out: 'mickey.golzar' });
+      const ex = await call('morshed_export', { character: 'mickey', out: 'mickey.golzar' });
       assert.ok(!ex.isError && fs.existsSync(path.join(B, 'mickey.golzar')), ex.content[0].text);
-      const im = await call('rigkit_import', { file: 'mickey.golzar', name: 'goofy' });
+      const im = await call('morshed_import', { file: 'mickey.golzar', name: 'goofy' });
       assert.ok(!im.isError && /imported goofy/.test(im.content[0].text), im.content[0].text);
       const page = await (await fetch(U + '/')).text();
       assert.ok(page.includes('id="hExport"') && page.includes('id="hImport"'), 'the studio has Export and Import');

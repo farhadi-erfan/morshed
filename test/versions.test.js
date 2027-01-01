@@ -11,17 +11,17 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-versions-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-versions-'));
 const P = path.join(tmp, 'p');
-fs.cpSync(ROOT, P, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|mocap|rigkit-verify|rigkit-render|rigkit-versions|characters)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, P, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|morshed-versions|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(P, '.env'), { force: true });
-const cfgFile = path.join(P, 'rigkit.config.js');
+const cfgFile = path.join(P, 'morshed.config.js');
 const V = require(path.join(P, 'js/lib/versions'));
 const PR = require(path.join(P, 'js/lib/project'));
 const { load } = require(path.join(P, 'js/lib/config'));
 const cat = () => load(cfgFile).characters.find((c) => c.name === 'cat');
 const parts = path.join(P, 'examples/cat/edits/parts.json');
-const cli = (...a) => spawnSync('node', [path.join(P, 'bin/rigkit.js'), ...a], { cwd: P, encoding: 'utf8' });
+const cli = (...a) => spawnSync('node', [path.join(P, 'bin/morshed.js'), ...a], { cwd: P, encoding: 'utf8' });
 
 (async () => {
   try {
@@ -51,10 +51,10 @@ const cli = (...a) => spawnSync('node', [path.join(P, 'bin/rigkit.js'), ...a], {
     assert.deepStrictEqual(V.diff(P, cat(), rs.before, 'now').parts, [], 'undoing the restore brings the move back');
 
     // Automatic saves before an agent's edits: one per working stretch.
-    const a1 = V.beforeAgentEdit(cfgFile, 'cat', 'rigkit_parts');
+    const a1 = V.beforeAgentEdit(cfgFile, 'cat', 'morshed_parts');
     assert.ok(a1 && a1.by === 'agent' && a1.auto, 'saved before the agent edit');
     cli('parts', 'cat', 'move', 'earL', '--dx', '5');
-    assert.strictEqual(V.beforeAgentEdit(cfgFile, 'cat', 'rigkit_parts'), null, 'not again within the same stretch');
+    assert.strictEqual(V.beforeAgentEdit(cfgFile, 'cat', 'morshed_parts'), null, 'not again within the same stretch');
 
     // The CLI and compare's diff (rendering needs the render setup; skip if missing).
     const out = cli('versions', 'cat', 'list', '--no-git');

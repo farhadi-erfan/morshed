@@ -12,8 +12,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-sheet-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|mocap|rigkit-verify|rigkit-render|characters)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-sheet-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) });
 const S = require(path.join(tmp, 'js/lib/source'));
 const L = require(path.join(tmp, 'js/lib/agentlive'));
 const dir = path.join(tmp, 'examples/cat');
@@ -70,7 +70,7 @@ print(json.dumps({'size': [W, H], 'box': [min(xs), min(ys), max(xs), max(ys)] if
   assert.throws(() => S.use(dir, { view: 'x', row: [3, 2] }), /row is i\/n/);
 
   // Parts follows draw.py and its parts' drawings.
-  const watched = [...L.watchedFiles(path.join(tmp, 'rigkit.config.js')).keys()].map((f) => path.relative(tmp, f).split(path.sep).join('/'));
+  const watched = [...L.watchedFiles(path.join(tmp, 'morshed.config.js')).keys()].map((f) => path.relative(tmp, f).split(path.sep).join('/'));
   assert.ok(watched.includes('examples/cat/draw.py'), 'draw.py is watched');
   assert.ok(watched.some((f) => /^examples\/cat\/parts\/.+\.svg$/.test(f)), 'the parts’ drawings are watched');
   console.log('sheet: ok');

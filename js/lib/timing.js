@@ -1,7 +1,7 @@
 // Timing tables: a state's animation as rows (part, channel, segment, start,
 // duration, from, to, easing) instead of keys, and edits on those rows turned
-// back into keys. Shared by the CLI (rigkit anim <char> timing), MCP (through
-// rigkit_anim) and the studio's Animate tab (served to the page), so all three
+// back into keys. Shared by the CLI (morshed anim <char> timing), MCP (through
+// morshed_anim) and the studio's Animate tab (served to the page), so all three
 // read and write timing the same way. Frames are 60 fps; a channel's keys are
 // [{t (0..1), v, ease}], the ease of a key shaping the segment that starts at it.
 (function (g) {
@@ -74,5 +74,5 @@
 
   const api = { table, edit, frames, EASES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else g.rigkitTiming = api;
+  else g.morshedTiming = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

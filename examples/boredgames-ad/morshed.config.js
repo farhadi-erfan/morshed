@@ -1,7 +1,7 @@
 // A multi-character example: a 43-second animated commercial. Two casts
 // (the Beans and the everyday objects) share one rig and one pose table, so
 // every acting state plays on all seven characters; three props have states too.
-// Build from this folder:  node ../../bin/rigkit.js build
+// Build from this folder:  node ../../bin/morshed.js build
 const bean = require('./anim/bean');
 const props = require('./anim/props');
 

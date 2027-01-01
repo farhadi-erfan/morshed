@@ -12,7 +12,7 @@ const { execFileSync } = require('child_process');
 const G = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const GS = require('../js/lib/gitsync');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-follow-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-follow-'));
 const bare = path.join(tmp, 'p.git'), dev = path.join(tmp, 'dev');
 G(tmp, 'init', '--quiet', '--bare', '-b', 'main', bare);
 G(tmp, 'clone', '--quiet', bare, dev);
@@ -39,7 +39,7 @@ const remote = (ref) => G(dev, 'ls-remote', bare, ref).split('\t')[0];
   assert.deepStrictEqual(r.files, ['a.txt']);
   assert.strictEqual(fs.readFileSync(path.join(wc.dir, 'a.txt'), 'utf8'), 'two\n');
   await settle();
-  assert.strictEqual(remote('refs/heads/rigkit-studio/main'), remote('refs/heads/main'), 'the draft branch on the remote moved up too');
+  assert.strictEqual(remote('refs/heads/morshed-studio/main'), remote('refs/heads/main'), 'the draft branch on the remote moved up too');
   assert.strictEqual(s.follow().how, 'current');
 
   // 2. Edits of its own (saved), main moves elsewhere: main is merged in.
@@ -50,7 +50,7 @@ const remote = (ref) => G(dev, 'ls-remote', bare, ref).split('\t')[0];
   assert.strictEqual(fs.readFileSync(path.join(wc.dir, 'a.txt'), 'utf8'), 'three\n');
   assert.strictEqual(fs.readFileSync(path.join(wc.dir, 'b.txt'), 'utf8'), 'studio\n', 'the studio edit stays');
   await settle();
-  assert.strictEqual(G(wc.dir, 'rev-parse', 'HEAD'), remote('refs/heads/rigkit-studio/main'));
+  assert.strictEqual(G(wc.dir, 'rev-parse', 'HEAD'), remote('refs/heads/morshed-studio/main'));
 
   // 3. Unsaved work in the working copy: left alone.
   write(wc.dir, 'b.txt', 'typing\n');
@@ -72,7 +72,7 @@ const remote = (ref) => G(dev, 'ls-remote', bare, ref).split('\t')[0];
   // 5. On start: a draft branch already merged into main (the pull request
   // went in, main moved on) starts from main, not from its old self.
   G(dev, 'fetch', '--quiet', 'origin');
-  G(dev, 'push', '--quiet', '--force', 'origin', 'origin/main:refs/heads/rigkit-studio/main'); // the draft as merged
+  G(dev, 'push', '--quiet', '--force', 'origin', 'origin/main:refs/heads/morshed-studio/main'); // the draft as merged
   onMain('a.txt', 'six\n', 'main 6');
   logs = [];
   const wc2 = GS.clone({ repo: bare, base: 'main', workdir: path.join(tmp, 'wc2'), log });

@@ -8,9 +8,9 @@ const path = require('path');
 const KIT = path.resolve(__dirname, '..');
 
 (async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-roll-')));
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-roll-')));
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   require('../js/lib/newchar').create(cf, { name: 'pip' });
   const server = require('../js/lib/serve').serve({ root: tmp, config: cf, port: 0 });
   await new Promise((ok) => server.on('listening', ok));
@@ -19,20 +19,20 @@ const KIT = path.resolve(__dirname, '..');
   const r = await fetch(`${url}/studio/events`, { signal: stop.signal });
   (async () => { let buf = ''; const d = new TextDecoder(); try { for await (const x of r.body) { buf += d.decode(x, { stream: true }); const l = buf.split('\n\n'); buf = l.pop(); for (const m of l) if (m.startsWith('data: ')) { const j = JSON.parse(m.slice(6)); if (j.built) told.push(j); } } } catch (e) { /* stopped */ } })();
   const until = async (n) => { for (let i = 0; i < 150 && told.length < n; i++) await new Promise((ok) => setTimeout(ok, 100)); assert.ok(told[n - 1], `build ${n} told`); return told[n - 1]; };
-  const art = () => fs.readFileSync(path.join(tmp, 'rigkit-build', 'pip.rigkit.js'), 'utf8');
+  const art = () => fs.readFileSync(path.join(tmp, 'morshed-build', 'pip.morshed.js'), 'utf8');
   const { spawnSync } = require('child_process');
   try {
-    spawnSync(process.execPath, [path.join(KIT, 'bin/rigkit.js'), 'build'], { cwd: tmp });
+    spawnSync(process.execPath, [path.join(KIT, 'bin/morshed.js'), 'build'], { cwd: tmp });
     const first = art();
     // A part moved by a command; the built art isn't touched by the command itself.
     const ed = path.join(tmp, 'characters/pip/edits');
-    const mv = spawnSync(process.execPath, [path.join(KIT, 'bin/rigkit.js'), 'parts', 'pip', 'move', 'head', '--dx', '9'], { cwd: tmp, encoding: 'utf8' });
+    const mv = spawnSync(process.execPath, [path.join(KIT, 'bin/morshed.js'), 'parts', 'pip', 'move', 'head', '--dx', '9'], { cwd: tmp, encoding: 'utf8' });
     assert.strictEqual(mv.status, 0, mv.stderr);
     assert.deepStrictEqual((await until(1)).built, ['pip']);
     const second = art();
     assert.notStrictEqual(second, first, 'the built art has the moved part');
     // A layout saved in the Parts tab wins over a rule a command left on that part.
-    const cmd = spawnSync(process.execPath, [path.join(KIT, 'bin/rigkit.js'), 'parts', 'pip', 'order', 'armL', '--after', 'legR'], { cwd: tmp, encoding: 'utf8' });
+    const cmd = spawnSync(process.execPath, [path.join(KIT, 'bin/morshed.js'), 'parts', 'pip', 'order', 'armL', '--after', 'legR'], { cwd: tmp, encoding: 'utf8' });
     assert.ok(/draw rule/.test(cmd.stdout), cmd.stdout + cmd.stderr);
     await until(2);
     const PE = require('../js/lib/partedits'), OPS = require('../js/lib/ops'), cd = path.join(tmp, 'characters/pip');

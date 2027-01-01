@@ -10,8 +10,8 @@ const path = require('path');
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-agentwait-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-agentwait-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed)([/\\]|$)/.test(f) });
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 (async () => {
@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const P = require(path.join(tmp, 'js/lib/project'));
   process.env.OPENAI_API_KEY = 'sk-test-not-used';
   AG.enable(tmp);
-  const setMode = (mode) => { const f = path.join(tmp, 'rigkit.project.json'); const j = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { 'rigkit-project': 1 }; j.ai = { ...(j.ai || {}), mode }; fs.writeFileSync(f, JSON.stringify(j)); };
+  const setMode = (mode) => { const f = path.join(tmp, 'morshed.project.json'); const j = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { 'morshed-project': 1 }; j.ai = { ...(j.ai || {}), mode }; fs.writeFileSync(f, JSON.stringify(j)); };
   const ST = require(path.join(tmp, 'js/lib/state'));
   const clear = () => { ST.del(tmp, 'agent.heartbeat'); ST.del(tmp, 'agent.presence'); };
 
@@ -67,17 +67,17 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
   // 5. Over MCP: the wait tool, and a running server marks the session present.
   clear();
-  const p = spawn(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), 'mcp', tmp], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const p = spawn(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), 'mcp', tmp], { stdio: ['pipe', 'pipe', 'ignore'] });
   let buf = '', n = 0; const waiting = new Map();
   p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); waiting.get(m.id)(m); waiting.delete(m.id); } });
   const req = (method, params) => new Promise((ok) => { const k = ++n; waiting.set(k, ok); p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: k, method, params }) + '\n'); });
   await req('initialize', { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-code' } });
   const tools = (await req('tools/list')).result.tools.map((t) => t.name);
-  assert.ok(tools.includes('rigkit_agent_wait'));
+  assert.ok(tools.includes('morshed_agent_wait'));
   await sleep(200);
   assert.ok(AG.presence(tmp), 'the session is present while its server runs');
   const later = setTimeout(() => AG.submit(tmp, 'chat', { prompt: 'q', schema: {} }, 'later'), 1200);
-  const r = (await req('tools/call', { name: 'rigkit_agent_wait', arguments: { seconds: 20 } })).result;
+  const r = (await req('tools/call', { name: 'morshed_agent_wait', arguments: { seconds: 20 } })).result;
   clearTimeout(later);
   assert.ok(!r.isError, r.content[0].text);
   assert.strictEqual(JSON.parse(r.content[0].text)[0].title, 'later');

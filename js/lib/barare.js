@@ -1,4 +1,4 @@
-// A rigkit project as one file: a .barare (SQLite, through Node's built-in
+// A morshed project as one file: a .barare (SQLite, through Node's built-in
 // node:sqlite). Design: docs/design/project-file.md.
 //
 // Inside, every piece of the project (a rig, a state's poses, a part's SVG,
@@ -26,14 +26,14 @@ const zlib = require('zlib');
 const FORMAT = 1;
 const MAGIC = Buffer.from('SQLite format 3\0');
 // The pieces of a project that are its content (not its builds, packages or caches).
-const SKIP = /(^|\/)(\.git|node_modules|rigkit-build|rigkit-verify|rigkit-render|\.rigkit|exports|__pycache__|\.DS_Store)(\/|$)/;
+const SKIP = /(^|\/)(\.git|node_modules|(?:morshed|rigkit)-(?:build|verify|render)|\.(?:morshed|rigkit)|exports|__pycache__|\.DS_Store)(\/|$)/;
 const VERSION = require('../../package.json').version;
 const TEXT = /\.(json|py|svg|js|mjs|cjs|md|txt|css|html|csv|yml|yaml|gitignore)$/i;
 
 function sqlite() {
   const warn = process.emitWarning;
   process.emitWarning = (w, ...a) => (String(w).includes('SQLite') ? undefined : warn.call(process, w, ...a));
-  try { return require('node:sqlite'); } catch (e) { throw new Error(`rigkit needs Node 22.13 or newer for project files (this is ${process.version})`); } finally { process.emitWarning = warn; }
+  try { return require('node:sqlite'); } catch (e) { throw new Error(`morshed needs Node 22.13 or newer for project files (this is ${process.version})`); } finally { process.emitWarning = warn; }
 }
 // JSON documents bigger than this are kept one top-level key per piece.
 const SPLIT_OVER = 64 * 1024;
@@ -146,7 +146,7 @@ class Project {
 
   // Saves one entry -> {path, rev, changed, merged?}. base: the revision this
   // edit started from (0 for "it didn't exist"); leave it out to just save.
-  put(p, data, { by = 'rigkit', base } = {}) {
+  put(p, data, { by = 'morshed', base } = {}) {
     p = norm(p);
     return this.tx(() => {
       const cur = this.db.prepare('SELECT * FROM entries WHERE path = ?').get(p);
@@ -167,12 +167,12 @@ class Project {
       this.db.prepare('INSERT INTO entries(path, kind, rev, hash, size, updated, by) VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET kind = excluded.kind, rev = excluded.rev, hash = excluded.hash, size = excluded.size, updated = excluded.updated, by = excluded.by')
         .run(p, kindOf(p), rev, hash, buf.length, at, by);
       this.db.prepare('INSERT INTO changes(at, by, path, rev, hash) VALUES(?, ?, ?, ?, ?)').run(at, by, p, rev, hash);
-      if (this.meta('rigkit') !== VERSION) this.meta('rigkit', VERSION); // which rigkit saved it last (opening alone changes nothing)
+      if (this.meta('morshed') !== VERSION) this.meta('morshed', VERSION); // which morshed saved it last (opening alone changes nothing)
       return { path: p, rev, changed: true, ...(merged ? { merged: true } : {}) };
     });
   }
 
-  del(p, { by = 'rigkit', base } = {}) {
+  del(p, { by = 'morshed', base } = {}) {
     p = norm(p);
     return this.tx(() => {
       const cur = this.db.prepare('SELECT rev FROM entries WHERE path = ?').get(p);
@@ -221,7 +221,7 @@ class Project {
   }
   edit(id) {
     const e = this.edits({ limit: 1, before: Number(id) + 1 })[0];
-    if (!e || e.id !== Number(id)) throw new Error(`no edit ${id} in the history (rigkit history lists them)`);
+    if (!e || e.id !== Number(id)) throw new Error(`no edit ${id} in the history (morshed history lists them)`);
     return e;
   }
 
@@ -286,13 +286,13 @@ const SCHEMA = `
 
 const OPEN = new Map(); // absolute file -> Project (one handle per file per process)
 // Opens a project file. create: make it when missing. Refuses a file a newer
-// rigkit wrote, and anything that isn't a project file.
+// morshed wrote, and anything that isn't a project file.
 function open(file, { create = false, name } = {}) {
   const f = path.resolve(file);
   if (OPEN.has(f)) return OPEN.get(f);
   const exists = fs.existsSync(f);
   if (!exists && !create) throw new Error(`there's no project file at ${file}`);
-  if (exists && !isProjectFile(f)) throw new Error(`${file} isn't a rigkit project file`);
+  if (exists && !isProjectFile(f)) throw new Error(`${file} isn't a Morshed project file`);
   const { DatabaseSync } = sqlite();
   if (!exists) fs.mkdirSync(path.dirname(f), { recursive: true });
   const db = new DatabaseSync(f);
@@ -302,8 +302,8 @@ function open(file, { create = false, name } = {}) {
     db.exec(SCHEMA);
     const fmt = p.meta('format');
     if (fmt == null) { p.meta('format', FORMAT); p.meta('created', Date.now()); p.meta('name', name || path.basename(f).replace(/\.barare$/i, '')); }
-    else if (fmt > FORMAT) { throw new Error(`${file} was saved by a newer rigkit (project format ${fmt}; this rigkit reads up to ${FORMAT}): update rigkit to open it`); }
-    if (p.meta('rigkit') == null) p.meta('rigkit', VERSION);
+    else if (fmt > FORMAT) { throw new Error(`${file} was saved by a newer morshed (project format ${fmt}; this morshed reads up to ${FORMAT}): update morshed to open it`); }
+    if (p.meta('morshed') == null) p.meta('morshed', VERSION);
   });
   OPEN.set(f, p);
   return p;
@@ -311,7 +311,7 @@ function open(file, { create = false, name } = {}) {
 
 // ---- moving a project in and out ------------------------------------------
 // The files of a project folder that are its content: [relative path].
-// scope: only what it accepts (a code project's rigkit content, codeproject.js).
+// scope: only what it accepts (a code project's morshed content, codeproject.js).
 function contentOf(folder, scope = null) {
   const out = [];
   const walk = (d) => {
@@ -327,14 +327,14 @@ function contentOf(folder, scope = null) {
 
 // A project folder into a project file -> {file, entries, bytes}. Each file
 // keeps its exact bytes; the file must not exist yet (or be given replace).
-function pack(folder, file, { by = 'rigkit migrate', replace = false, all = false } = {}) {
+function pack(folder, file, { by = 'morshed migrate', replace = false, all = false } = {}) {
   const f = path.resolve(file);
   if (fs.existsSync(f)) { if (!replace) throw new Error(`${file} exists already`); for (const x of ['', '-wal', '-shm']) fs.rmSync(f + x, { force: true }); }
   const p = open(f, { create: true, name: path.basename(path.resolve(folder)) });
   const files = contentOf(folder, all ? null : require('./codeproject').scopeOf(folder));
   let bytes = 0;
-  // Paths to rigkit's own code are kept neutral (workcopy.js), so the project
-  // doesn't depend on where rigkit is installed.
+  // Paths to morshed's own code are kept neutral (workcopy.js), so the project
+  // doesn't depend on where morshed is installed.
   const W = require('./workcopy');
   p.tx(() => { for (const rel of files) { const abs = path.join(folder, rel), buf = fs.readFileSync(abs); bytes += buf.length; p.put(rel, W.toStore(rel, buf, path.dirname(abs)), { by }); } });
   return { file: f, entries: files.length, bytes };
@@ -365,13 +365,13 @@ function compare(file, folder, { all = false } = {}) {
 }
 
 // ---- command line -------------------------------------------------------------
-const USAGE = `rigkit migrate [folder] [--out art.barare] [--replace] [--all]
+const USAGE = `morshed migrate [folder] [--out art.barare] [--replace] [--all]
                  a project's content (characters, scenarios, settings; not its builds,
                  packages or caches) into one project file, each file byte for byte,
                  then checked against the folder. The folder is left as it is.
-                 In an app's folder only the rigkit content goes in: the settings
+                 In an app's folder only the morshed content goes in: the settings
                  and scripts they need, characters, scenarios, behaviors (--all: everything)
-rigkit barare <file> info | ls [folder] | cat <path> [--rev n] | history <path>
+morshed barare <file> info | ls [folder] | cat <path> [--rev n] | history <path>
                | unpack <folder> | compare <folder>
                  look inside a project file, or lay it out as files`;
 const kb = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -383,15 +383,15 @@ function cmd(argv) {
   const [verb, ...rest] = pos;
   if (verb === 'migrate') {
     const folder = path.resolve(rest[0] || '.');
-    if (!fs.existsSync(path.join(folder, 'rigkit.config.js'))) throw new Error(`${folder} isn't a rigkit project (no rigkit.config.js)`);
+    if (!fs.existsSync(require('./oldname').config(folder))) throw new Error(`${folder} isn't a Morshed project (no morshed.config.js)`);
     const out = path.resolve(opt.out || path.join(folder, `${path.basename(folder)}.barare`));
     const r = pack(folder, out, { replace: !!opt.replace, all: !!opt.all });
     const c = compare(out, folder, { all: !!opt.all });
     const code = !opt.all && require('./codeproject').isCodeProject(folder);
     if (!c.same) throw new Error(`the project file doesn't match the folder (${[...c.missing, ...c.differ, ...c.extra].slice(0, 5).join(', ')}); nothing was changed in the folder`);
     open(out).close();
-    try { if (require('child_process').spawnSync('git', ['rev-parse'], { cwd: path.dirname(out) }).status === 0) console.error('rigkit: this is a git repository: rigkit git setup gives readable diffs and merges for the project file'); } catch (e) { /* no git */ }
-    return say(`${path.relative(process.cwd(), out) || out}: ${r.entries} files, ${kb(r.bytes)} of content in ${kb(fs.statSync(out).size)}; matches the folder file for file. The folder is unchanged.${code ? ' This folder is an app, so only its rigkit content went in (--all takes everything).' : ''}`, { ...r, size: fs.statSync(out).size, same: true });
+    try { if (require('child_process').spawnSync('git', ['rev-parse'], { cwd: path.dirname(out) }).status === 0) console.error('morshed: this is a git repository: morshed git setup gives readable diffs and merges for the project file'); } catch (e) { /* no git */ }
+    return say(`${path.relative(process.cwd(), out) || out}: ${r.entries} files, ${kb(r.bytes)} of content in ${kb(fs.statSync(out).size)}; matches the folder file for file. The folder is unchanged.${code ? ' This folder is an app, so only its morshed content went in (--all takes everything).' : ''}`, { ...r, size: fs.statSync(out).size, same: true });
   }
   if (verb !== 'barare' || !rest[0]) return console.log(USAGE);
   const [file, what = 'info', arg] = rest;
@@ -400,7 +400,7 @@ function cmd(argv) {
     if (what === 'info') {
       const list = p.list(), n = p.db.prepare('SELECT COUNT(*) AS n FROM changes').get().n;
       const chars = [...new Set(list.map((e) => (/^characters\/([^/]+)\//.exec(e.path) || [])[1]).filter(Boolean))];
-      return say([`${p.meta('name')} (project format ${p.meta('format')}, last saved by rigkit ${p.meta('rigkit')})`, `${list.length} files, ${kb(list.reduce((a, e) => a + e.size, 0))}; ${n} changes kept; file ${kb(fs.statSync(p.file).size)}`, chars.length ? `characters: ${chars.join(', ')}` : ''].filter(Boolean).join('\n'), { name: p.meta('name'), format: p.meta('format'), files: list.length, changes: n, characters: chars });
+      return say([`${p.meta('name')} (project format ${p.meta('format')}, last saved by morshed ${p.meta('morshed') || p.meta('rigkit')})`, `${list.length} files, ${kb(list.reduce((a, e) => a + e.size, 0))}; ${n} changes kept; file ${kb(fs.statSync(p.file).size)}`, chars.length ? `characters: ${chars.join(', ')}` : ''].filter(Boolean).join('\n'), { name: p.meta('name'), format: p.meta('format'), files: list.length, changes: n, characters: chars });
     }
     if (what === 'ls') { const l = p.list(arg || ''); return say(l.map((e) => `${e.path}  r${e.rev}  ${kb(e.size)}${e.by ? `  ${e.by}` : ''}`).join('\n') || '(nothing there)', l); }
     if (what === 'cat') {

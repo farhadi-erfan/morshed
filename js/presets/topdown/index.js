@@ -1,8 +1,8 @@
 // The top-down preset: states, poses and inputs for characters built with
-// rigkit.topdown (Python): three views (down, up, side) and a `facing` input
+// morshed.topdown (Python): three views (down, up, side) and a `facing` input
 // that picks one, so every state plays in every direction.
 //
-//   const topdown = require('rigkit/presets/topdown');
+//   const topdown = require('morshed/presets/topdown');
 //   module.exports = { ...topdown, characters: [...] };
 //
 // States: idle, walk, run, action, hurt, cheer, ride (seated, hands on the reins).
@@ -12,7 +12,7 @@
 //   step   ground travel per walk step, in rig units. Set it so the feet don't
 //          skate: the game advances one walk cycle per 2 * step * scale pixels
 //          walked and one run cycle per 2.5 * step * scale (scale: how big it
-//          draws the art). \`rigkit gait\` checks it. Without it, a walk cycle
+//          draws the art). \`morshed gait\` checks it. Without it, a walk cycle
 //          carries the character 4.4 * stride.
 //   stride how far the feet step when there's no `step` (rig units; default 3)
 //   swing  how far the arms swing in side view (degrees; default 22)
@@ -136,7 +136,7 @@ function poses(o = {}) {
   };
   def('walk', 40, true, gait(40, false));
   def('run', 24, true, gait(24, true));
-  // How far the character travels per cycle (rig units), for \`rigkit gait\`:
+  // How far the character travels per cycle (rig units), for \`morshed gait\`:
   // two steps, each as long as a planted foot's sweep.
   if (o.step != null) { P.walk.ground = groundOf(false); P.run.ground = groundOf(true); }
 

@@ -1,4 +1,4 @@
-// Project settings (rigkit.project.json): validation, warnings before a
+// Project settings (morshed.project.json): validation, warnings before a
 // perspective change, the required-directions check, saving a pasted key to a
 // git-ignored .env (never echoed), removing a character, AI off for the
 // assistant and Generate, an input's own transition (#60), the far-eye check
@@ -12,15 +12,15 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-project-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-project-'));
 const A = path.join(tmp, 'a');
-fs.cpSync(ROOT, A, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|mocap|rigkit-verify|rigkit-render|characters)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, A, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(A, '.env'), { force: true });
-fs.rmSync(path.join(A, 'rigkit.project.json'), { force: true });
+fs.rmSync(path.join(A, 'morshed.project.json'), { force: true });
 fs.mkdirSync(path.join(A, '.git')); // a git project: .env must end up ignored
-const cfgFile = path.join(A, 'rigkit.config.js');
+const cfgFile = path.join(A, 'morshed.config.js');
 const P = require(path.join(A, 'js/lib/project'));
-const rk = (...args) => spawnSync('node', [path.join(A, 'bin/rigkit.js'), ...args], { cwd: A, encoding: 'utf8' });
+const rk = (...args) => spawnSync('node', [path.join(A, 'bin/morshed.js'), ...args], { cwd: A, encoding: 'utf8' });
 const saved = { ...process.env };
 
 (async () => {
@@ -32,7 +32,7 @@ const saved = { ...process.env };
     assert.throws(() => P.validate({ characters: { hen: { eyes: [{ near: 'eyeN' }] } } }), /far eye/);
     assert.strictEqual(P.exists(cfgFile), false);
     P.write(cfgFile, { perspective: 'side', views: { required: ['front', 'right'] } });
-    assert.strictEqual(P.read(cfgFile)['rigkit-project'], 1);
+    assert.strictEqual(P.read(cfgFile)['morshed-project'], 1);
 
     // A different perspective warns first, naming the characters drawn for another.
     const w = P.warnings(cfgFile, { perspective: 'topdown' });
@@ -76,13 +76,13 @@ const saved = { ...process.env };
     assert.strictEqual(x.status, 0, x.stderr);
     x = rk('build', 'scout');
     assert.strictEqual(x.status, 0, x.stderr + x.stdout);
-    const artFile = path.join(A, 'examples/build/scout.rigkit.js');
+    const artFile = path.join(A, 'examples/build/scout.morshed.js');
     delete require.cache[artFile];
     const meta = require(artFile).meta;
     assert.strictEqual(meta.inputs.facing.blendMs, 0, 'facing snaps');
     assert.ok(meta.blendMs > 0, 'state changes still ease');
     assert.ok(meta.inputs.facing.views.length === 4, 'the input keeps its views');
-    const rt = fs.readFileSync(path.join(A, 'js/runtime/rigkit.js'), 'utf8');
+    const rt = fs.readFileSync(path.join(A, 'js/runtime/morshed.js'), 'utf8');
     assert.ok(/set\(name, value, opts = \{\}\)/.test(rt) && /_ease\(change, own\)/.test(rt), 'the runtime honours it');
 
     // #79: the far eye, rendered with and without its occluder (needs the render setup).
@@ -106,7 +106,7 @@ const saved = { ...process.env };
       assert.ok(!by('noSuchPart').ok && /missing/.test(by('noSuchPart').problem));
     }
 
-    // Removing a character: its line out of the config, its folder to .rigkit/trash.
+    // Removing a character: its line out of the config, its folder to .morshed/trash.
     const gone = P.removeCharacter(cfgFile, 'chest');
     assert.ok(gone.moved && fs.existsSync(path.join(A, gone.moved)), 'kept in the trash');
     assert.ok(!fs.existsSync(path.join(A, 'examples/chest')));
@@ -117,7 +117,7 @@ const saved = { ...process.env };
     // The studio's routes, on a real studio.
     const { spawn } = require('child_process');
     const port = 8900 + Math.floor(Math.random() * 90);
-    const ed = spawn(process.execPath, [path.join(A, 'bin/rigkit.js'), 'editor', A, '--port', String(port)], { cwd: A, stdio: ['ignore', 'pipe', 'pipe'] });
+    const ed = spawn(process.execPath, [path.join(A, 'bin/morshed.js'), 'editor', A, '--port', String(port)], { cwd: A, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; ed.stdout.on('data', (d) => (out += d)); ed.stderr.on('data', (d) => (out += d));
     try {
       for (let i = 0; i < 150 && !out.includes('Ctrl+C'); i++) await new Promise((ok) => setTimeout(ok, 100));
@@ -143,7 +143,7 @@ const saved = { ...process.env };
       const B = path.join(tmp, 'b'), hen = path.join(B, 'characters', 'hen');
       fs.mkdirSync(hen, { recursive: true });
       fs.copyFileSync(path.join(A, 'examples/cat/cat.rig.json'), path.join(hen, 'hen.rig.json'));
-      const cfgB = path.join(B, 'rigkit.config.js');
+      const cfgB = path.join(B, 'morshed.config.js');
       fs.writeFileSync(cfgB, "module.exports = { ...require(" + JSON.stringify(path.join(A, "js/presets/biped")) + "), characters: ['hen'].map((n) => ({ name: n, rig: `characters/${n}/${n}.game.rig.json` })) };\n");
       const before = P.check(cfgB);
       assert.ok(before.length === 1 && before[0].state === 'not-drawn', JSON.stringify(before));
@@ -153,7 +153,7 @@ const saved = { ...process.env };
       const n2 = P.check(cfgB)[0];
       assert.ok(n2.state === 'needs-rig' && /hen\.game\.rig\.json/.test(n2.note) && /build step/.test(n2.note), JSON.stringify(n2));
       // The project's build step makes it (here: a copy, as a stand-in for a real script).
-      P.write(cfgB, { make: 'node -e "const f=require(\'fs\'),n=process.env.RIGKIT_CHARACTER;f.copyFileSync(\'characters/\'+n+\'/\'+n+\'.rig.json\',\'characters/\'+n+\'/\'+n+\'.game.rig.json\')"' });
+      P.write(cfgB, { make: 'node -e "const f=require(\'fs\'),n=process.env.MORSHED_CHARACTER;f.copyFileSync(\'characters/\'+n+\'/\'+n+\'.rig.json\',\'characters/\'+n+\'/\'+n+\'.game.rig.json\')"' });
       const m = P.runMake(cfgB, 'hen');
       assert.ok(m.ran && m.ok && fs.existsSync(path.join(hen, 'hen.game.rig.json')), m.log);
       const after = P.check(cfgB);
@@ -169,7 +169,7 @@ const saved = { ...process.env };
         fs.mkdirSync(path.join(C, 'characters', n), { recursive: true });
         fs.copyFileSync(path.join(A, 'examples/cat/cat.rig.json'), path.join(C, 'characters', n, `${n}.rig.json`));
       }
-      const cfgC = path.join(C, 'rigkit.config.js');
+      const cfgC = path.join(C, 'morshed.config.js');
       const preset = JSON.stringify(path.join(A, 'js/presets/biped'));
       fs.writeFileSync(cfgC, `const actor = (name) => ({ name, rig: \`characters/\${name}/\${name}.rig.json\` });\nmodule.exports = {\n  ...require(${preset}),\n  characters: ['hen', 'duck']\n    .map(actor)\n    .concat(['goose'].map(actor)),\n};\n`);
       const r = P.removeCharacter(cfgC, 'hen');

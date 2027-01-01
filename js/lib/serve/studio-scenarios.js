@@ -19,7 +19,7 @@ async function scenarioRoutes({ cfg, configFile, json, p, rel, req, res }) {
     const chars = cfg.characters.map((ch) => {
       let states = [], inputs = {};
       try { const st = require('../config').setupFor(cfg, ch); states = Object.keys(st.states); const d = typeof st.inputs === 'function' ? st.inputs(ch.options || {}) : st.inputs || {}; inputs = Object.fromEntries(Object.entries(d).filter(([, x]) => x && !x.views).map(([k, x]) => [k, { type: x.type || (typeof x.default === 'boolean' ? 'boolean' : 'number'), default: x.default, min: x.min, max: x.max }])); } catch (e) { /* not drawn yet */ }
-      const art = path.join(cfg.out, ch.name + '.rigkit.js');
+      const art = require('../oldname').art(cfg, ch.name);
       const it = have.find((x) => x.id === `char:${ch.name}`) || {};
       return { name: ch.name, label: it.label || ch.name, kind: it.kind || 'character', tags: it.tags || [], of: it.of || null, states, inputs, art: fs.existsSync(art) ? '/' + rel(art) + '?v=' + Math.round(fs.statSync(art).mtimeMs) : null };
     });
@@ -49,7 +49,7 @@ async function scenarioRoutes({ cfg, configFile, json, p, rel, req, res }) {
       const n = SC.write(configFile, s);
       return json({ scenario: withNested(n), warnings: SC.check(configFile, n), carried, spare: !keep && was !== character ? SC.spareStandIn(configFile, was) : null });
     }
-    if (a.remove) { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'scenario', 'rm', a.name, '--config', configFile]); return json({ ok: true }); }
+    if (a.remove) { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'morshed.js'), 'scenario', 'rm', a.name, '--config', configFile]); return json({ ok: true }); }
     const s0 = a.scenario ? null : SC.read(configFile, a.name);
     if (a.op && a.op.do === 'hold' && !a.op.part) { const by = s0.actors.find((x) => x.id === a.op.by); if (by) Object.assign(a.op, SC.handOf(configFile, by.character, a.op.hand)); }
     const s = a.scenario ? SC.normalize(a.scenario, a.name) : SC.apply(s0, a.op || {});

@@ -9,7 +9,7 @@
 //   simpleArms   wave and gesture with the whole arm instead of the forearm
 //                (for short arms; the TomStretch mouse uses it)
 //   maskPark     how far right a far-arm clip mask rests when not climbing
-//                (default 1000; see rigkit.biped.side(far_arm_clip=...))
+//                (default 1000; see morshed.biped.side(far_arm_clip=...))
 'use strict';
 const { swing, keys, repeat, pair, stride, merge } = require('../../lib/motion');
 

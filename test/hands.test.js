@@ -6,12 +6,12 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
-const RK = path.join(__dirname, '..', 'bin', 'rigkit.js');
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-hands-')));
+const RK = path.join(__dirname, '..', 'bin', 'morshed.js');
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-hands-')));
 const rk = (...a) => execFileSync(process.execPath, [RK, ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 rk('init', 'pip');
 rk('draw', 'pip');
-const cfgFile = path.join(tmp, 'rigkit.config.js');
+const cfgFile = path.join(tmp, 'morshed.config.js');
 const C = require('../js/lib/config'), S = require('../js/lib/states');
 const looks = (state) => { delete require.cache[cfgFile]; const cfg = C.load(cfgFile), ch = cfg.characters[0]; return S.resolve(C.readRig(ch), C.setupFor(cfg, ch), {}).states.find((s) => s.name === state); };
 const files = () => { const o = {}; const w = (d) => fs.existsSync(d) && fs.readdirSync(d, { withFileTypes: true }).forEach((e) => { const f = path.join(d, e.name); if (e.isDirectory()) w(f); else o[path.relative(tmp, f)] = fs.readFileSync(f, 'utf8'); }); w(path.join(tmp, 'characters/pip/edits')); return o; };
@@ -57,7 +57,7 @@ assert.strictEqual(looks('hello').looks.handL, 'back');
   }
 }
 // It builds; twice is refused; out again leaves the edits as they were.
-assert.match(rk('build', 'pip'), /pip\.rigkit\.js/);
+assert.match(rk('build', 'pip'), /pip\.morshed\.js/);
 assert.match(spawnSync(process.execPath, [RK, 'parts', 'pip', 'hands'], { cwd: tmp, encoding: 'utf8' }).stderr, /already/);
 assert.strictEqual(JSON.parse(rk('parts', 'pip', 'hands', 'remove', '--json')).removed.length, 8);
 assert.deepStrictEqual(JSON.parse(files()['characters/pip/edits/poses.json']), JSON.parse(before['characters/pip/edits/poses.json']));

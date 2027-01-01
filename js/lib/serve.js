@@ -1,7 +1,7 @@
 // A small localhost server for the demo page and the parts editor.
 //
 //   GET  /                      the demo page (demo/index.html), or the editor with `editor`
-//   GET  /rigkit/...            rigkit's own files (runtime, demo, editor)
+//   GET  /morshed/...            morshed's own files (runtime, demo, editor)
 //   GET  /characters            editor: folders under the project with parts/layout.json
 //   GET  /edit/<id>/<file>      editor: <project>/<id>/parts/<file>
 //   GET  /edit/<id>/layout.json editor: draw.py's parts/layout.json with <id>/edits/parts.json on top
@@ -14,8 +14,8 @@
 //   GET  /studio/<name>         studio: the character's art (built in memory, with
 //                               its edits), pivots, poses, edits, and its .riv if any
 //   POST /studio/<name>/edits/<pivots|poses>   studio: write <char>/edits/<kind>.json
-//   GET  /studio/status         studio: every character's outputs up to date? (rigkit check)
-//   POST /studio/run            studio: run one of rigkit's steps (build, rive, draw, init; nothing else)
+//   GET  /studio/status         studio: every character's outputs up to date? (morshed check)
+//   POST /studio/run            studio: run one of morshed's steps (build, rive, draw, init; nothing else)
 //   GET  /studio/job/<n>        studio: that run's log and exit code
 //   GET  /studio/rive-status    studio: is the Rive CLI installed and signed in?
 //   GET  /source                editor: the Source page (reference artwork)
@@ -38,6 +38,7 @@ const OPS = require('./ops');
 const PL = require('./plain');
 const ACT = require('./actions');
 const { ENV, KIT, PAGE } = require('./serve/common');
+const ON = require('./oldname');
 const { liveEvents, wroteBy } = require('./serve/live');
 const { studio } = require('./serve/studio');
 
@@ -47,8 +48,8 @@ function inside(root, rel) {
   const p = path.resolve(root, '.' + path.sep + rel);
   return p === root || p.startsWith(root + path.sep) ? p : null;
 }
-// A file the server may hand out from the project or rigkit's folder: inside
-// it, no dotfile or dot-directory on the way (.env, .git, .rigkit), and a
+// A file the server may hand out from the project or morshed's folder: inside
+// it, no dotfile or dot-directory on the way (.env, .git, .morshed), and a
 // type the pages use (art, images, video, pages, scripts, data, Rive).
 const PUBLIC = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.mov', '.webm', '.m4v', '.mp3', '.wav', '.ogg', '.m4a', '.riv', '.wasm', '.map']);
 function publicFile(root, rel) {
@@ -79,10 +80,10 @@ function findSources(root) {
   const walk = (dir, depth) => {
     if (depth > 4) return;
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (!e.isDirectory() || e.name.startsWith('.') || ['node_modules', 'parts', 'source', 'build', 'rigkit-build', 'imported'].includes(e.name)) continue;
+      if (!e.isDirectory() || e.name.startsWith('.') || ['node_modules', 'parts', 'source', 'build', 'morshed-build', 'rigkit-build', 'imported'].includes(e.name)) continue;
       const d = path.join(dir, e.name);
       const draw = path.join(d, 'draw.py');
-      const template = fs.existsSync(draw) && fs.readFileSync(draw, 'utf8').includes('__NAME__'); // rigkit's own starter templates
+      const template = fs.existsSync(draw) && fs.readFileSync(draw, 'utf8').includes('__NAME__'); // Morshed's own starter templates
       if ((fs.existsSync(draw) && !template) || fs.existsSync(path.join(d, 'source', 'source.json'))) out.push(path.relative(root, d).split(path.sep).join('/'));
       walk(d, depth + 1);
     }
@@ -101,18 +102,18 @@ function projectEnv({ root, config, env = [], provider, model, chatProvider, cha
   try { if (config && fs.existsSync(config)) { cfgEnv = [].concat(require('./config').requireConfig(config).env || []).flatMap((e) => [path.resolve(cfgDir, e), ...(beside ? [path.resolve(beside, e)] : [])]); } } catch (e) { /* config errors are reported elsewhere */ }
   const files = [...new Set([...env.map((e) => path.resolve(e)), ...cfgEnv, path.join(cfgDir, '.env'), ...(beside ? [path.join(beside, '.env')] : [])])].filter((f) => fs.existsSync(f));
   for (const f of files) G.loadEnvFile(f);
-  if (provider) process.env.RIGKIT_GENERATE = provider;
+  if (provider) process.env.MORSHED_GENERATE = provider;
   if (model) { const p = G.PROVIDERS[provider || 'openai']; if (p && p.model) process.env[p.model] = model; }
-  if (chatProvider) process.env.RIGKIT_CHAT = chatProvider;
-  if (chatModel) process.env.RIGKIT_CHAT_MODEL = chatModel;
+  if (chatProvider) process.env.MORSHED_CHAT = chatProvider;
+  if (chatModel) process.env.MORSHED_CHAT_MODEL = chatModel;
   return files;
 }
 
-// A base path ("/admin-rigkit"): "" for none; one or more /segments, no trailing slash.
+// A base path ("/admin-morshed"): "" for none; one or more /segments, no trailing slash.
 function normBase(b) {
   if (b == null || b === '' || b === '/') return '';
   const s = '/' + String(b).trim().replace(/^\/+|\/+$/g, '');
-  if (!/^(\/[A-Za-z0-9._~-]+)+$/.test(s)) throw new Error(`bad base path "${b}": use something like /admin-rigkit`);
+  if (!/^(\/[A-Za-z0-9._~-]+)+$/.test(s)) throw new Error(`bad base path "${b}": use something like /admin-morshed`);
   return s;
 }
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -120,14 +121,14 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 // base: the path the studio is served under (its pages, fetches and assets
 // all follow it); host: the interface to listen on (127.0.0.1 unless asked);
 // trustProxy: honour X-Forwarded-Prefix (the base a proxy strips) - off unless asked.
-// The access check for a studio a proxy fronts (rigkit editor --access-token-env):
-// every request must carry X-Rigkit-Access: <token>. -> (req) => allowed?
+// The access check for a studio a proxy fronts (morshed editor --access-token-env):
+// every request must carry X-Morshed-Access: <token>. -> (req) => allowed?
 function accessCheck(token) {
   if (!token) return () => true;
   if (token.length < 16) throw new Error('the access token must be 16+ characters');
   const want = Buffer.from(token);
   return (req) => {
-    const got = Buffer.from(String(req.headers['x-rigkit-access'] || ''));
+    const got = Buffer.from(String(req.headers['x-morshed-access'] || req.headers['x-rigkit-access'] || ''));
     return got.length === want.length && require('crypto').timingSafeEqual(got, want);
   };
 }
@@ -139,23 +140,23 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
   const projectRootOf = () => (config ? path.dirname(config) : root);
   const mcpHandler = mcp ? require('./mcp').httpHandler({ root, config, token: mcp.token, allowOrigins: mcp.allowOrigins }) : null;
   const events = liveEvents(root, config, git ? () => git.mark() : null, projectRootOf());
-  // The studio sends its AI work to a connected agent (rigkit mcp), keys otherwise.
+  // The studio sends its AI work to a connected agent (morshed mcp), keys otherwise.
   const AG = require('./agent');
   const projectRoot = config ? path.dirname(config) : root;
   if (config && fs.existsSync(config)) AG.enable(projectRoot);
-  // Note the project in this computer's list (rigkit home), unless it's a throwaway or hosted copy.
+  // Note the project in this computer's list (morshed home), unless it's a throwaway or hosted copy.
   if (!git) { try { const H = require('./home'), d = H.projectDirOf(projectRoot); if (H.worthNoting(d)) { H.record(d); H.close(); } } catch (e) { /* the list is a convenience */ } }
   // The base for one request: the configured one, or (only with trustProxy) the proxy's X-Forwarded-Prefix.
   const baseOf = (req) => {
     if (trustProxy && req.headers['x-forwarded-prefix']) { try { return normBase(req.headers['x-forwarded-prefix']); } catch (e) { /* ignored */ } }
     return BASE;
   };
-  // An HTML page, told its base: window.RIGKIT_BASE for its scripts, and its
+  // An HTML page, told its base: window.MORSHED_BASE for its scripts, and its
   // own absolute src / href attributes moved under the base.
   const pageFile = (res, f, B) => {
     if (!fs.existsSync(f)) return send(res, 404, 'not found');
     let html = fs.readFileSync(f, 'utf8');
-    html = html.replace(/<head>/i, `<head>\n<script>window.RIGKIT_BASE = ${JSON.stringify(B)};${process.env.RIGKIT_HOME_URL ? ` window.RIGKIT_HOME = ${JSON.stringify(process.env.RIGKIT_HOME_URL)};` : ''}</script>`);
+    html = html.replace(/<head>/i, `<head>\n<script>window.MORSHED_BASE = ${JSON.stringify(B)};${process.env.MORSHED_HOME_URL ? ` window.MORSHED_HOME = ${JSON.stringify(process.env.MORSHED_HOME_URL)};` : ''}</script>`);
     if (B) html = html.replace(/(\s(?:src|href)=")\/(?!\/)/g, `$1${B}/`);
     res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
     res.end(html);
@@ -209,7 +210,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
   // The publish hook's token leaves the environment now, before any job runs.
   try { if (config && fs.existsSync(config)) GS.publishSettings(require('./config').load(config)); } catch (e) { /* reported when used */ }
   let verifyJob = null;
-  const verifyDir = path.join(require('os').tmpdir(), `rigkit-verify-${process.pid}`);
+  const verifyDir = path.join(require('os').tmpdir(), `morshed-verify-${process.pid}`);
   const sendJson = (res, o) => send(res, 200, JSON.stringify(o), 'application/json');
   async function gitRoutes(req, res, p) {
     const cfg = config && fs.existsSync(config) ? require('./config').load(config) : null;
@@ -217,7 +218,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     if (p === '/studio/publish') {
       const ps = GS.publishSettings(cfg);
       if (req.method !== 'POST') return sendJson(res, ps ? { enabled: true, host: new URL(ps.url).host, channel: ps.channel, channels: ps.channels, ready: ps.ready, tokenEnv: ps.tokenEnv } : { enabled: false });
-      if (!ps) throw new Error('no publish hook: set publish.url in rigkit.config.js (or RIGKIT_PUBLISH_URL)');
+      if (!ps) throw new Error('no publish hook: set publish.url in morshed.config.js (or MORSHED_PUBLISH_URL)');
       const a = JSON.parse((await body(req)) || '{}');
       // The draft branch first, so the hook builds what was saved.
       let info = {};
@@ -227,7 +228,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       const r = await GS.publish(ps, { ...info, channel, characters: Array.isArray(a.characters) ? a.characters : undefined, requestedAt: new Date().toISOString() });
       return sendJson(res, { ...r, sent: { ...info, channel } });
     }
-    if (!git) throw new Error('the studio isn\'t on a Git working copy (rigkit editor --repo)');
+    if (!git) throw new Error('the studio isn\'t on a Git working copy (morshed editor --repo)');
     if (p === '/studio/git/sync') { await git.sync(); return sendJson(res, git.status()); }
     if (p === '/studio/git/verify') {
       const st = git.status();
@@ -261,7 +262,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
         const { load, setupFor } = require('./config');
         const cfg = config && fs.existsSync(config) ? load(config) : null;
         const ch = cfg && d && cfg.characters.find((c) => path.resolve(path.dirname(c.rig)) === path.resolve(d));
-        if (!ch) { send(res, 404, 'this character isn\'t in rigkit.config.js: add it to rename parts'); return true; }
+        if (!ch) { send(res, 404, 'this character isn\'t in morshed.config.js: add it to rename parts'); return true; }
         const N = require('./names');
         if (m[2] === 'rename') {
           if (req.method !== 'POST') { send(res, 400, 'POST it'); return true; }
@@ -288,10 +289,10 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       if (p === B) { res.writeHead(301, { Location: B + '/' + url.search }); return res.end(); }
       if (p.startsWith(B + '/')) p = p.slice(B.length);
     }
-    // A Git working copy (rigkit editor --repo): every successful write is saved to the draft branch, debounced.
+    // A Git working copy (morshed editor --repo): every successful write is saved to the draft branch, debounced.
     if (git && req.method === 'POST' && !p.startsWith('/studio/git') && p !== '/studio/publish') res.on('finish', () => { if (res.statusCode < 400) git.mark(); });
     if (p.startsWith('/studio/git') || p === '/studio/publish') return gitRoutes(req, res, p).catch((e) => send(res, 400, e.message));
-    // MCP for a remote harness (rigkit editor --mcp): <base>/mcp, bearer token.
+    // MCP for a remote harness (morshed editor --mcp): <base>/mcp, bearer token.
     if (p === '/mcp' && mcpHandler) return mcpHandler(req, res).catch((e) => send(res, 500, e.message, 'text/plain', true)); // checks its token before reading the body
     if (p === '/studio/events') return events(req, res);
     // The connected agent and its tasks (the studio shows them).
@@ -344,7 +345,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
           return send(res, 400, 'expected a JSON list');
         }
         // parts/layout.json stays what draw.py --parts wrote; the editor's
-        // changes go to edits/parts.json, which rigkit build merges in (ops.js, shared with the CLI).
+        // changes go to edits/parts.json, which morshed build merges in (ops.js, shared with the CLI).
         const out = OPS.saveLayout(path.dirname(d), layout, { seen: true });
         const stuck = OPS.unplaced(path.dirname(d));
         if (stuck.length) res.setHeader('x-not-placed', encodeURIComponent(JSON.stringify(stuck)));
@@ -386,7 +387,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
           if (m[2] === 'import') {
             const name = path.basename(url.searchParams.get('name') || '');
             if (!name) return send(res, 400, 'give ?name=<file name>');
-            const tmp = path.join(require('os').tmpdir(), `rigkit-${process.pid}-${Date.now()}-${name.replace(/[^\w.-]/g, '_')}`);
+            const tmp = path.join(require('os').tmpdir(), `morshed-${process.pid}-${Date.now()}-${name.replace(/[^\w.-]/g, '_')}`);
             fs.writeFileSync(tmp, await raw(req));
             try { source.importMedia(d, tmp, name); } finally { fs.rmSync(tmp, { force: true }); }
           } else {
@@ -395,7 +396,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
             if (m[2] === 'generate') {
               const provider = a.provider && a.provider !== 'command' && a.provider !== 'agent' ? String(a.provider) : undefined;
               const agent = a.provider === 'agent' ? (require('./agent').reachable(projectRootOf()) ? projectRootOf() : null) : null;
-              if (a.provider === 'agent' && !agent) throw new Error('no agent is connected (rigkit mcp); pick a provider');
+              if (a.provider === 'agent' && !agent) throw new Error('no agent is connected (morshed mcp); pick a provider');
               await ACT.generate(act, { character: d, agent, prompt: a.prompt, count: Math.max(1, Math.min(8, +a.count || 2)), reference: a.reference || null, provider, model: a.model || undefined, turnaround: a.turnaround || undefined });
             }
             if (m[2] === 'choose') ACT.choose(act, { character: d, pick: a.pick });
@@ -422,7 +423,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       const d = sourceDir(s[1]);
       return d ? send(res, 200, JSON.stringify(state(d)), 'application/json') : send(res, 404, 'no such folder');
     }
-    if (p.startsWith('/rigkit/')) return file(res, publicFile(KIT, p.slice('/rigkit/'.length)));
+    { const own = /^\/(?:morshed|rigkit)\/(.*)$/.exec(p); if (own) return file(res, publicFile(KIT, own[1])); }
     if (p === '/characters') return send(res, 200, JSON.stringify(findParts(root)), 'application/json');
     if (await layersRoute(p, req, res)) return;
     let m = p.match(/^\/edit\/([^/]+)\/(.+)$/);
@@ -434,7 +435,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       if (d && name === 'layout.json' && fs.existsSync(path.join(partsD, 'layout.json'))) {
         const fresh = JSON.parse(fs.readFileSync(path.join(partsD, 'layout.json'), 'utf8'));
         const { layout, warnings } = PE.merge(fresh, PE.read(d));
-        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Rigkit-Warnings': encodeURIComponent(PL.all(warnings).join('\n')) });
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Morshed-Warnings': encodeURIComponent(PL.all(warnings).join('\n')) });
         return res.end(JSON.stringify(layout));
       }
       if (d && name === 'drawing.json') return send(res, 200, JSON.stringify(PE.drawing(d)), 'application/json');
@@ -455,24 +456,24 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       return file(res, d && publicFile(partsD, name));
     }
     if (p === '/built') {
-      const names = fs.existsSync(out) ? fs.readdirSync(out).filter((f) => f.endsWith('.rigkit.js')).map((f) => f.replace(/\.rigkit\.js$/, '')) : [];
+      const names = fs.existsSync(out) ? fs.readdirSync(out).filter((f) => ON.ART.test(f)).sort((a, b) => /rigkit\.js$/.test(a) - /rigkit\.js$/.test(b)).filter((f, i, all) => all.findIndex((g) => g.replace(ON.ART, '') === f.replace(ON.ART, '')) === i) : [];
       const rel = path.relative(root, out).split(path.sep).join('/');
       const stampOf = (n) => { try { return JSON.parse(fs.readFileSync(path.join(out, n + '.riv.json'), 'utf8')); } catch (e) { return null; } };
-      const list = names.map((n) => ({ name: n, art: `/${rel}/${n}.rigkit.js`, riv: fs.existsSync(path.join(out, n + '.riv')) ? `/${rel}/${n}.riv` : null, stamp: stampOf(n) }));
+      const list = names.map((f) => [f, f.replace(ON.ART, '')]).map(([f, n]) => ({ name: n, art: `/${rel}/${f}`, riv: fs.existsSync(path.join(out, n + '.riv')) ? `/${rel}/${n}.riv` : null, stamp: stampOf(n) }));
       return send(res, 200, JSON.stringify(list), 'application/json');
     }
     return file(res, publicFile(root, decodeURIComponent(p.slice(1))), req);
   };
   // A request that fails answers with its error; it never takes the server down.
   // The assistant's effort for this request (the studio's per-area setting): read by assistant.ask.
-  const server = http.createServer((req, res) => { if (req.method !== 'GET' && !/^\/(mcp|studio\/agent)/.test(req.url.slice(BASE.length))) PAGE.wrote = Date.now(); return require('./assistant').withEffort(req.headers['x-rigkit-effort'], () => require('./assistant').withUse(req.headers['x-rigkit-use'], () => handle(req, res))).catch((e) => {
-    console.error(`rigkit: ${req.method} ${req.url.split('?')[0]}: ${e.message}`);
+  const server = http.createServer((req, res) => { if (req.method !== 'GET' && !/^\/(mcp|studio\/agent)/.test(req.url.slice(BASE.length))) PAGE.wrote = Date.now(); return require('./assistant').withEffort(req.headers['x-morshed-effort'], () => require('./assistant').withUse(req.headers['x-morshed-use'], () => handle(req, res))).catch((e) => {
+    console.error(`morshed: ${req.method} ${req.url.split('?')[0]}: ${e.message}`);
     if (res.headersSent) return res.destroy();
     send(res, e.configError ? 422 : 500, e.message);
   }); });
-  if (!LOOPBACK.has(host)) console.warn(`rigkit: listening on ${host}: the studio has no login of its own and can run rigkit's steps and write files, so keep it behind an authenticating proxy.`);
+  if (!LOOPBACK.has(host)) console.warn(`morshed: listening on ${host}: the studio has no login of its own and can run morshed's steps and write files, so keep it behind an authenticating proxy.`);
   server.listen(port, host, () => {
-    console.log(`rigkit: http://${host.includes(':') ? `[${host}]` : host}:${server.address().port}${BASE}/  (Ctrl+C to stop)`);
+    console.log(`morshed: http://${host.includes(':') ? `[${host}]` : host}:${server.address().port}${BASE}/  (Ctrl+C to stop)`);
     // "localhost" is ::1 first in some browsers (Brave, Safari): answer there too,
     // on the same port, when the studio is on the IPv4 loopback.
     if (host !== '127.0.0.1') return;

@@ -1,9 +1,9 @@
 // Timing from a reference clip: frames out of a video (ffmpeg), a point
 // tracked through them, its motion split into moves, and each move fitted to
-// rigkit's named easings, with overshoot and spring detection. The result is
+// morshed's named easings, with overshoot and spring detection. The result is
 // a timing table (timing.js's rows) and, on request, keys for a state.
 //
-//   rigkit anim <char> from-clip <video> --point x,y [--pivot x,y] [--channel rot|x|y]
+//   morshed anim <char> from-clip <video> --point x,y [--pivot x,y] [--channel rot|x|y]
 //        [--fps 30] [--from 1.2 --to 3.5] [--json]
 //        [--apply --state S --part P [--scale K] [--base V]]
 //

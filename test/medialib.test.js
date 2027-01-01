@@ -7,8 +7,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const mk = () => { const t = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-media-')); fs.writeFileSync(path.join(t, 'rigkit.config.js'), "module.exports = { ...require(" + JSON.stringify(path.join(ROOT, 'js/presets/biped')) + "), out: 'rigkit-build', characters: [] };\n"); return t; };
-const tmp = mk(), cfgFile = path.join(tmp, 'rigkit.config.js');
+const mk = () => { const t = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-media-')); fs.writeFileSync(path.join(t, 'morshed.config.js'), "module.exports = { ...require(" + JSON.stringify(path.join(ROOT, 'js/presets/biped')) + "), out: 'morshed-build', characters: [] };\n"); return t; };
+const tmp = mk(), cfgFile = path.join(tmp, 'morshed.config.js');
 const SC = require('../js/lib/scenario'), L = require('../js/lib/medialib');
 const run = async (...a) => { const out = [], log = console.log; console.log = (...x) => out.push(x.join(' ')); try { await SC.cmd([...a, '--config', cfgFile]); } finally { console.log = log; } return out.join('\n'); };
 const fails = async (re, ...a) => { try { await run(...a); } catch (e) { assert.match(e.message, re); return; } throw new Error(`${a.join(' ')} should fail`); };
@@ -64,7 +64,7 @@ const lib = path.join(tmp, 'scenarios/_library');
   const pack = SC.exportHatami(cfgFile, 'one');
   const names = require('../js/lib/golzar').entries(pack.data).files.map((f) => f.name).filter((n) => n.startsWith('library/')).sort();
   assert.deepStrictEqual(names, ['library/boom.mp3', 'library/lamp-2.svg', 'library/lamp.png', 'library/sky.svg']);
-  const t2 = mk(), cfg2 = path.join(t2, 'rigkit.config.js');
+  const t2 = mk(), cfg2 = path.join(t2, 'morshed.config.js');
   L.put(cfg2, 'sky.svg', svg('mine')); // the other project's own sky stays
   SC.importHatami(cfg2, pack.data);
   assert.strictEqual(SC.read(cfg2, 'two').overlays[1].file, '../_library/sky-2.svg');
@@ -73,7 +73,7 @@ const lib = path.join(tmp, 'scenarios/_library');
   // Removed when nothing uses it, and kept in the trash.
   await run('library', 'rm', 'unused.svg');
   assert.ok(!fs.existsSync(path.join(lib, 'unused.svg')));
-  assert.ok(fs.readdirSync(path.join(tmp, '.rigkit/trash')).some((d) => fs.existsSync(path.join(tmp, '.rigkit/trash', d, 'unused.svg'))));
+  assert.ok(fs.readdirSync(path.join(tmp, '.morshed/trash')).some((d) => fs.existsSync(path.join(tmp, '.morshed/trash', d, 'unused.svg'))));
 
   // The project file carries the library.
   const B = require('../js/lib/barare'), made = path.join(tmp, 'p.barare'), t3 = path.join(t2, 'out');

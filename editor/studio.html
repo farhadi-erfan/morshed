@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Morshed</title>
-<link rel="icon" href="/rigkit/editor/morshed.png">
-<link rel="stylesheet" href="/rigkit/editor/theme.css">
-<script src="/rigkit/editor/theme.js"></script>
-<link rel="stylesheet" href="/rigkit/editor/ui.css">
-<script src="/rigkit/editor/ui.js"></script>
-<script src="/rigkit/editor/shape-editor.js"></script>
-<link rel="stylesheet" href="/rigkit/editor/studio/studio.css">
+<link rel="icon" href="/morshed/editor/morshed.png">
+<link rel="stylesheet" href="/morshed/editor/theme.css">
+<script src="/morshed/editor/theme.js"></script>
+<link rel="stylesheet" href="/morshed/editor/ui.css">
+<script src="/morshed/editor/ui.js"></script>
+<script src="/morshed/editor/shape-editor.js"></script>
+<link rel="stylesheet" href="/morshed/editor/studio/studio.css">
 </head>
 <body>
 <header>
   <a class="b" id="homeBtn" href="/" hidden title="All your projects: recent, pinned, new and open">⌂ Projects</a>
-  <h1><img src="/rigkit/editor/morshed.png" alt="" width="24" height="24"> Morshed</h1>
+  <h1><img src="/morshed/editor/morshed.png" alt="" width="24" height="24"> Morshed</h1>
   <button class="b" id="projBtn" title="Project settings: the assistant and image keys, the views every character is drawn in, and the characters" aria-label="Project settings"><span id="projName"></span><span class="pi">ⓘ</span></button>
   <span class="crumb" aria-hidden="true">›</span>
   <select id="char" aria-label="Character"></select>
@@ -99,8 +99,8 @@
       <input id="libQ" type="search" placeholder="Search every clip: zombie, salsa, basketball…" aria-label="Search the motion library">
       <div id="libCats" role="group" aria-label="Categories"></div>
       <div class="row" style="margin:0;gap:6px;align-items:center;flex-wrap:wrap">
-        <span class="hint" title="Which way a clip moves: forward and back suits a profile view, sideways suits a face-on or three-quarter view. Measured for clips that ship with rigkit, judged from the description for the others (~)">Suits</span><span class="seg" id="libSuits" role="group" aria-label="Clips that suit the view"><button type="button" data-v="side" aria-pressed="true">Profile</button><button type="button" data-v="front" aria-pressed="false">Face on</button><button type="button" data-v="any" aria-pressed="false">Any</button></span>
-        <select id="libSrc" aria-label="Source"><option value="">All sources</option><option value="rigkit">rigkit (ours)</option><option value="100style">100STYLE</option><option value="cmu">CMU</option></select>
+        <span class="hint" title="Which way a clip moves: forward and back suits a profile view, sideways suits a face-on or three-quarter view. Measured for clips that ship with Morshed, judged from the description for the others (~)">Suits</span><span class="seg" id="libSuits" role="group" aria-label="Clips that suit the view"><button type="button" data-v="side" aria-pressed="true">Profile</button><button type="button" data-v="front" aria-pressed="false">Face on</button><button type="button" data-v="any" aria-pressed="false">Any</button></span>
+        <select id="libSrc" aria-label="Source"><option value="">All sources</option><option value="morshed">Morshed (ours)</option><option value="100style">100STYLE</option><option value="cmu">CMU</option></select>
         <label class="tick"><input type="checkbox" id="libLoops"> loops</label>
       </div>
       <div id="libList" role="listbox" aria-label="Clips"></div>
@@ -200,11 +200,11 @@
     </div>
   </aside>
 </main>
-<script src="/rigkit/js/runtime/rigkit.js"></script>
-<script src="/rigkit/js/runtime/behavior.js"></script>
-<script src="/rigkit/js/lib/timing.js"></script>
-<script src="/rigkit/editor/props.js"></script>
-<script src="/rigkit/editor/capture.js"></script>
+<script src="/morshed/js/runtime/morshed.js"></script>
+<script src="/morshed/js/runtime/behavior.js"></script>
+<script src="/morshed/js/lib/timing.js"></script>
+<script src="/morshed/editor/props.js"></script>
+<script src="/morshed/editor/capture.js"></script>
 <div id="goOn" role="alertdialog" aria-label="The assistant is about to continue" hidden><span id="goText" aria-live="polite"></span><button class="b primary" id="goYes" title="It carries on now">Yes</button><button class="b" id="goWait" title="It stays paused until you press Continue">Wait</button><button class="b" id="goCancel" title="It stops this work; what it already did stays">Cancel</button></div>
 <div id="buildHold" hidden><div id="buildBody">
   <p class="hint">Every save builds by itself. This is for looking, or for building again by hand. <b id="bSum"></b></p>
@@ -214,24 +214,24 @@
     <span class="st" id="bJobs" role="status"></span></div>
   <details id="bLogBox"><summary>Log</summary><pre id="log" class="idle">Nothing run yet.</pre></details>
 </div></div>
-<script src="/rigkit/editor/studio/core.js"></script>
-<script src="/rigkit/editor/studio/rig.js"></script>
-<script src="/rigkit/editor/studio/animate.js"></script>
-<script src="/rigkit/editor/studio/timeline.js"></script>
-<script src="/rigkit/editor/studio/stage.js"></script>
-<script src="/rigkit/editor/studio/appearance.js"></script>
-<script src="/rigkit/editor/studio/library.js"></script>
-<script src="/rigkit/editor/studio/share.js"></script>
-<script src="/rigkit/editor/studio/assistant.js"></script>
-<script src="/rigkit/editor/studio/parts-assistant.js"></script>
-<script src="/rigkit/editor/studio/build.js"></script>
-<script src="/rigkit/editor/studio/project.js"></script>
-<script src="/rigkit/editor/studio/live.js"></script>
-<script src="/rigkit/editor/studio/agent.js"></script>
-<script src="/rigkit/editor/studio/git.js"></script>
+<script src="/morshed/editor/studio/core.js"></script>
+<script src="/morshed/editor/studio/rig.js"></script>
+<script src="/morshed/editor/studio/animate.js"></script>
+<script src="/morshed/editor/studio/timeline.js"></script>
+<script src="/morshed/editor/studio/stage.js"></script>
+<script src="/morshed/editor/studio/appearance.js"></script>
+<script src="/morshed/editor/studio/library.js"></script>
+<script src="/morshed/editor/studio/share.js"></script>
+<script src="/morshed/editor/studio/assistant.js"></script>
+<script src="/morshed/editor/studio/parts-assistant.js"></script>
+<script src="/morshed/editor/studio/build.js"></script>
+<script src="/morshed/editor/studio/project.js"></script>
+<script src="/morshed/editor/studio/live.js"></script>
+<script src="/morshed/editor/studio/agent.js"></script>
+<script src="/morshed/editor/studio/git.js"></script>
 <div id="toasts" aria-live="polite"></div>
-<script src="/rigkit/editor/behavior-tab.js"></script>
-<script src="/rigkit/editor/agent-pointer.js"></script>
-<script src="/rigkit/editor/assets-tab.js"></script>
+<script src="/morshed/editor/behavior-tab.js"></script>
+<script src="/morshed/editor/agent-pointer.js"></script>
+<script src="/morshed/editor/assets-tab.js"></script>
 </body>
 </html>

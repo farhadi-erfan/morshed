@@ -6,12 +6,12 @@
 // until the user applies it.
 //
 // Settings (first found wins):
-//   provider: rigkit editor --chat-provider, `chat` in rigkit.config.js
+//   provider: morshed editor --chat-provider, `chat` in morshed.config.js
 //             ('openai' | 'gemini' | {provider, model} | a command), else
 //             OpenAI if OPENAI_API_KEY is set, else Gemini if GEMINI_API_KEY is.
-//   model:    rigkit editor --chat-model, chat.model, RIGKIT_CHAT_MODEL, else
+//   model:    morshed editor --chat-model, chat.model, MORSHED_CHAT_MODEL, else
 //             the default below.
-// A command gets RIGKIT_CHAT_REQUEST (a JSON file: {prompt, schema}) in its
+// A command gets MORSHED_CHAT_REQUEST (a JSON file: {prompt, schema}) in its
 // environment and prints the JSON answer on stdout.
 'use strict';
 const fs = require('fs');
@@ -30,7 +30,7 @@ function settings(chat) {
   const root = AG.enabledRoot();
   const ai = require('./project').aiOf(root);
   if (ai.mode === 'none') return { kind: 'none', label: 'AI off (project settings)', ready: false, off: true };
-  const bridge = root && ai.mode !== 'keys' && !(chat && chat.agent === false) && process.env.RIGKIT_CHAT_AGENT !== '0';
+  const bridge = root && ai.mode !== 'keys' && !(chat && chat.agent === false) && process.env.MORSHED_CHAT_AGENT !== '0';
   const agent = bridge && AG.connected(root);
   // The person asked for the keys this once (the studio's "send it to the keys instead").
   const keysOnce = useStore.getStore() === 'keys';
@@ -40,8 +40,8 @@ function settings(chat) {
     const w = AG.whereIs(root), client = w.client || ai.harness || 'your agent';
     return { kind: 'agent', root, client, where: w.state, label: `your agent (${client})`, ready: true };
   }
-  let provider = process.env.RIGKIT_CHAT || null;
-  let model = process.env.RIGKIT_CHAT_MODEL || null;
+  let provider = process.env.MORSHED_CHAT || null;
+  let model = process.env.MORSHED_CHAT_MODEL || null;
   let command = null;
   if (!provider && chat) {
     if (typeof chat === 'object') { provider = chat.provider || null; model = model || chat.model || null; command = chat.command || null; }
@@ -73,29 +73,29 @@ async function post(url, headers, body) {
 const EFFORTS = ['low', 'medium', 'high'];
 const effortStore = new (require('async_hooks').AsyncLocalStorage)();
 function withEffort(effort, fn) { return effortStore.run(EFFORTS.includes(effort) ? effort : null, fn); }
-// X-Rigkit-Use: keys: this one request goes to the project's keys (the person chose it).
+// X-Morshed-Use: keys: this one request goes to the project's keys (the person chose it).
 const useStore = new (require('async_hooks').AsyncLocalStorage)();
 function withUse(use, fn) { return useStore.run(use === 'keys' ? 'keys' : null, fn); }
 function effortNow() { return effortStore.getStore() || null; }
 
-async function ask(set, prompt, schema, name = 'rigkit_change', image = null, { search = false, check = null } = {}) {
+async function ask(set, prompt, schema, name = 'morshed_change', image = null, { search = false, check = null } = {}) {
   if (set.kind === 'none') throw new Error('the assistant is off in this project\u2019s settings (\u24d8 in the studio): turn on an agent or a key there');
   const effort = effortNow();
   if (set.kind === 'agent') return require('./agent').chat(set.root, effort ? `Effort: ${effort} (the user's setting for this area: ${effort === 'high' ? 'take the time to get the art right, and check it' : effort === 'low' ? 'be quick' : 'balanced'}).\n\n${prompt}` : prompt, schema, name, image, undefined, effort, check);
   if (set.kind === 'command') {
     const { spawnSync } = require('child_process');
-    const f = path.join(os.tmpdir(), `rigkit-chat-${process.pid}-${Date.now()}.json`);
+    const f = path.join(os.tmpdir(), `morshed-chat-${process.pid}-${Date.now()}.json`);
     fs.writeFileSync(f, JSON.stringify({ prompt, schema, ...(image ? { image: `data:${image.mime};base64,${image.data}` } : {}) }));
     try {
-      const r = spawnSync(set.command, { shell: true, encoding: 'utf8', timeout: 5 * 60 * 1000, env: { ...process.env, RIGKIT_CHAT_REQUEST: f } });
+      const r = spawnSync(set.command, { shell: true, encoding: 'utf8', timeout: 5 * 60 * 1000, env: require('./oldname').both({ ...process.env, MORSHED_CHAT_REQUEST: f }) });
       if (r.status !== 0) throw new Error(`the chat command failed (${r.status ?? r.signal}): ${redact((r.stderr || '').trim().slice(-300))}`);
       return JSON.parse(r.stdout);
     } finally { fs.rmSync(f, { force: true }); }
   }
   const key = process.env[set.needs];
-  if (!key) throw new Error(`${set.needs} isn't set: give the studio your project's key (a .env beside rigkit.config.js, env: in the config, or rigkit editor --env <file>)`);
+  if (!key) throw new Error(`${set.needs} isn't set: give the studio your project's key (a .env beside morshed.config.js, env: in the config, or morshed editor --env <file>)`);
   if (set.provider === 'openai') {
-    const base = (process.env.RIGKIT_OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+    const base = (process.env.MORSHED_OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
     const r = await post(`${base}/responses`, { Authorization: `Bearer ${key}` }, {
       model: set.model, input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }, ...(image ? [{ type: 'input_image', image_url: `data:${image.mime};base64,${image.data}` }] : [])] }],
       text: { format: { type: 'json_schema', name, schema, strict: true } },
@@ -112,7 +112,7 @@ async function ask(set, prompt, schema, name = 'rigkit_change', image = null, { 
     }
     throw new Error('OpenAI returned no answer');
   }
-  const base = (process.env.RIGKIT_GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
+  const base = (process.env.MORSHED_GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
   const r = await post(`${base}/interactions`, { 'x-goog-api-key': key, 'Api-Revision': '2026-05-20' }, {
     model: set.model, input: [{ type: 'text', text: prompt }, ...(image ? [{ type: 'image', data: image.data, mime_type: image.mime }] : [])], response_format: { type: 'text', mime_type: 'application/json', schema },
   });
@@ -141,7 +141,7 @@ function animSchema(ctx = null) {
     type: 'object',
     properties: {
       reply: { type: 'string', description: 'One or two sentences to the user: what you changed and why, or a question if the request is unclear.' },
-      changed: { type: 'array', items: { type: 'string' }, description: 'What you already changed yourself (with rigkit\'s tools or by editing files), one short line each in plain words for the person, naming what they see in the studio ("laat: a new quarter view", "walk: the arms swing wider"), never file names, paths or commands; the studio reloads and shows it. [] if nothing.' },
+      changed: { type: 'array', items: { type: 'string' }, description: 'What you already changed yourself (with morshed\'s tools or by editing files), one short line each in plain words for the person, naming what they see in the studio ("laat: a new quarter view", "walk: the arms swing wider"), never file names, paths or commands; the studio reloads and shows it. [] if nothing.' },
       states: {
         type: 'array',
         items: {
@@ -187,7 +187,7 @@ function animSchema(ctx = null) {
 function animPrompt(ctx, message, history) {
   const parts = Object.entries(ctx.tree).map(([view, list]) => `${view} view:\n` + list.map((p) => `  ${'  '.repeat(Math.max(0, p.depth - 1))}${p.name} (pivot ${p.pivot.map((v) => v.toFixed(1)).join(', ')})`).join('\n')).join('\n');
   const st = ctx.state;
-  return `You edit animations for "${ctx.name}", a 2D vector character animated by rigkit. Its box is ${ctx.box[0]} x ${ctx.box[1]} rig units (y down; the character's place is its ${ctx.anchor === 'center' ? 'centre' : 'feet, at the bottom'}).
+  return `You edit animations for "${ctx.name}", a 2D vector character animated by morshed. Its box is ${ctx.box[0]} x ${ctx.box[1]} rig units (y down; the character's place is its ${ctx.anchor === 'center' ? 'centre' : 'feet, at the bottom'}).
 
 Parts (a tree; each turns about its pivot, in rig units; children move with their parent):
 ${parts}
@@ -273,7 +273,7 @@ function partsSchema() {
     type: 'object',
     properties: {
       reply: { type: 'string', description: 'One or two sentences to the user: what you changed, or a question if the request is unclear.' },
-      changed: { type: 'array', items: { type: 'string' }, description: 'What you already changed yourself (with rigkit\'s tools or by editing files), one short line each in plain words for the person, naming what they see in the studio ("laat: a new quarter view", "walk: the arms swing wider"), never file names, paths or commands; the studio reloads and shows it. [] if nothing.' },
+      changed: { type: 'array', items: { type: 'string' }, description: 'What you already changed yourself (with morshed\'s tools or by editing files), one short line each in plain words for the person, naming what they see in the studio ("laat: a new quarter view", "walk: the arms swing wider"), never file names, paths or commands; the studio reloads and shows it. [] if nothing.' },
       transforms: { type: 'array', items: { type: 'object', properties: { part: { type: 'string' }, dx: { type: 'number' }, dy: { type: 'number' }, scale_x: { type: 'number' }, scale_y: { type: 'number' }, rotate: { type: 'number', description: 'degrees clockwise about the part\'s top centre' } }, required: ['part', 'dx', 'dy', 'scale_x', 'scale_y', 'rotate'], additionalProperties: false } },
       restyles: { type: 'array', items: { type: 'object', properties: { part: { type: 'string' }, fill_from: { type: 'string', description: 'a colour the part uses now, or ""' }, fill_to: { type: 'string', description: '#rrggbb, or "" to keep' }, stroke_width: { type: 'number', description: 'new outline width in stage pixels, or 0 to keep' } }, required: ['part', 'fill_from', 'fill_to', 'stroke_width'], additionalProperties: false } },
       shapes: {
@@ -314,7 +314,7 @@ function partsPrompt(ctx, message, history) {
   const lines = ctx.parts.map((p) => `- ${p.name}${p.of ? ` (more of ${p.of}, drawn above its children)` : ''}${p.group ? ` [${p.group}: ${p.option}${p.shown ? ', shown' : ''}]` : ''} on ${p.parent || '(root)'}: box ${p.box.map((v) => Math.round(v)).join(' ')}; ${p.paints}${(p.paths || []).length > 1 ? '\n' + p.paths.map((q) => `    path ${q.i}: ${q.paint}, box ${q.box.map((v) => Math.round(v)).join(' ')}${q.d ? `: ${q.d}` : ''}`).join('\n') : p.d ? `\n    paths: ${p.d}` : ''}`);
   const KW = { front: 'facing the viewer', quarter: 'three-quarter, turned partly away', side: 'in profile', back: 'from behind', down: 'seen from above, facing the viewer', up: 'seen from above, from behind', downQuarter: 'seen from above, diagonal, facing the viewer', upQuarter: 'seen from above, diagonal, from behind' };
   const how = `${ctx.view} view${ctx.kind && KW[ctx.kind] ? ` (${KW[ctx.kind]})` : ''}${ctx.copyOf ? `, which is still a copy of the ${ctx.copyOf} view: the parts below are ${ctx.copyOf}'s` : ''}`;
-  return `You redraw and add parts of "${ctx.name}", a 2D vector character in rigkit, ${how}. Coordinates are stage pixels (the stage is ${ctx.stage[0]} x ${ctx.stage[1]}, y down)${ctx.hasImage ? '; the attached image is the reference the character was drawn from' : ''}.
+  return `You redraw and add parts of "${ctx.name}", a 2D vector character in morshed, ${how}. Coordinates are stage pixels (the stage is ${ctx.stage[0]} x ${ctx.stage[1]}, y down)${ctx.hasImage ? '; the attached image is the reference the character was drawn from' : ''}.
 
 The style: flat colours, outlines in ${ctx.ink} about ${ctx.line} px wide, round joins. Keep new shapes in that style: same outline colour and width, colours from the palette below where they fit.
 Palette in use: ${ctx.palette.join(', ')}.

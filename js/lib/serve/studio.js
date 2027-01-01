@@ -23,14 +23,14 @@ async function studio(req, res, p, configFile, root) {
   const svg = require('../svg');
   const { resolve, partsOf } = require('../states');
   const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(PL.deep(o))); };
-  if (!configFile || !fs.existsSync(configFile)) throw new Error('no rigkit.config.js in this folder: the Rig joints and Animate tabs need one (rigkit init makes it)');
+  if (!configFile || !fs.existsSync(configFile)) throw new Error('no morshed.config.js in this folder: the Rig joints and Animate tabs need one (morshed init makes it)');
   const cfg = load(configFile);
   const rel = (f) => path.relative(root, f).split(path.sep).join('/');
   if (p === '/studio/status') return statusRoute({ cfg, json, rel });
   if (p === '/studio/rive-status') return json(rive.status());
   if (p === '/studio/export' || p === '/studio/import' || p === '/studio/chats') return shareRoute({ configFile, json, p, req, res });
   // Motion files for Import motion: kept in the temp folder, named by a token.
-  const motionDir = path.join(require('os').tmpdir(), 'rigkit-motion');
+  const motionDir = path.join(require('os').tmpdir(), 'morshed-motion');
   if (p === '/studio/coordinate' || p === '/studio/new-character') return coordinateRoute({ cfg, configFile, json, motionDir, p, req });
   let jm = p.match(/^\/studio\/job\/(\d+)$/);
   if (jm) {

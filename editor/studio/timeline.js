@@ -3,11 +3,11 @@
 // ---- The timeline: every layer of the state's view (its parts, indented by
 // their nesting), and under an open layer its Transform properties, the way
 // After Effects shows them. The rules for editing (stopwatch, auto-key, keys at
-// the playhead) are editor/props.js's, shared with `rigkit anim set|stopwatch`.
-const PR = window.rigkitProps;
+// the playhead) are editor/props.js's, shared with `morshed anim set|stopwatch`.
+const PR = window.morshedProps;
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 A.layer = null;
-try { A.autokey = localStorage.getItem('rigkit-autokey') === '1'; } catch (e) { A.autokey = false; }
+try { A.autokey = localStorage.getItem('morshed-autokey') === '1'; } catch (e) { A.autokey = false; }
 A.unlinked = new Set(); // parts whose scale chain is off (on by default)
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // A view by name, with what it shows when the name doesn't say it (quarter: three-quarter).
@@ -270,7 +270,7 @@ function resetChannels(pcs) {
   A.sel.clear();
   return saveEdits({ poses, inputs: D.edits.inputs });
 }
-// Anchor Point: the part's pivot (the Rig tab's joint, edits/pivots.json; rigkit rig pivot).
+// Anchor Point: the part's pivot (the Rig tab's joint, edits/pivots.json; morshed rig pivot).
 const anchorOf = (part) => (D.pivots[part] || [0, 0]).map((v) => +(+v).toFixed(2));
 function setAnchor(part, i, v) {
   const pv = anchorOf(part); pv[i] = +(+v).toFixed(3);
@@ -279,7 +279,7 @@ function setAnchor(part, i, v) {
   if (drawn && Math.abs(drawn[0] - pv[0]) < 1e-6 && Math.abs(drawn[1] - pv[1]) < 1e-6) delete pivots[part]; else pivots[part] = pv;
   return saveEdits({ poses: D.edits.poses, inputs: D.edits.inputs, pivots });
 }
-// A layer's name (a label: the id stays; rigkit parts <char> label).
+// A layer's name (a label: the id stays; morshed parts <char> label).
 // Labels (what people see) for things whose keys files use: renaming sets the label only.
 const charLabel = (n) => ((chars || []).find((c) => c.name === n) || {}).label || n;
 const exprLabel = (g) => ((D && D.names && D.names.expressions && D.names.expressions[g]) || cap1(g));

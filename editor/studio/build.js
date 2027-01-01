@@ -1,6 +1,6 @@
 // What is up to date (the header's Built), and the project steps the server runs.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
-// ---- the toolbar: rigkit's project steps, run by the studio's server ------------
+// ---- the toolbar: morshed's project steps, run by the studio's server ------------
 // What's going on behind the scenes (a save, a redraw, a build), shown in the header until it's done.
 const WORK = new Map(); // what -> {text, at}
 function working(what, text) { if (text) WORK.set(what, { text, at: Date.now() }); else if (!WORK.delete(what)) return; paintWork(); }
@@ -37,7 +37,7 @@ async function refreshStatus() {
 }
 let FAILED = false; // the last step failed: the header says so until one works
 // From drawing and Previews sit in the Parts tab: shown there for a character that has a drawing.
-function partsSteps() { try { $('partsFrame').contentWindow.postMessage({ rigkit: 'has-drawing', on: !!(cur && !cur.noConfig && cur.draw) }, location.origin); } catch (e) { /* not loaded */ } }
+function partsSteps() { try { $('partsFrame').contentWindow.postMessage({ morshed: 'has-drawing', on: !!(cur && !cur.noConfig && cur.draw) }, location.origin); } catch (e) { /* not loaded */ } }
 $('partsFrame').addEventListener('load', partsSteps);
 let PROJECT = null;
 // Behind its edits: one click builds it. Otherwise it opens the window with everything.

@@ -9,7 +9,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const SC = require('../js/lib/scenario');
 require('../js/runtime/scenario.js');
-const RT = globalThis.rigkit.scenario;
+const RT = globalThis.morshed.scenario;
 const ap = (s, ...ops) => ops.reduce((x, o) => SC.apply(x, o), s);
 
 // A crowd: rows of one character, the same each time.
@@ -58,8 +58,8 @@ assert.notStrictEqual(at(1), at(0)); assert.notStrictEqual(at(1), at(2));
 
 (async () => {
   // From the command line: a crowd, and many changes in one save (all or none).
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-crowd-'));
-  const cfg = path.join(tmp, 'rigkit.config.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-crowd-'));
+  const cfg = path.join(tmp, 'morshed.config.js');
   fs.writeFileSync(cfg, `module.exports = { ...require(${JSON.stringify(path.join(ROOT, 'js/presets/biped'))}), characters: [], out: 'build' };\n`);
   const run = async (...a) => { const log = console.log; let out = ''; console.log = (...x) => { out += x.join(' ') + '\n'; }; try { await SC.cmd([...a, '--config', cfg]); } finally { console.log = log; } return out; };
   await run('new', 'show', '--duration', '3');
@@ -72,7 +72,7 @@ assert.notStrictEqual(at(1), at(0)); assert.notStrictEqual(at(1), at(2));
   fs.rmSync(tmp, { recursive: true, force: true });
 
   const R = require('../js/lib/render'), pw = R.find('playwright-core', ROOT);
-  if (!pw) { console.log('crowd: ok (the player skipped: run `rigkit render --setup` to test it)'); return; }
+  if (!pw) { console.log('crowd: ok (the player skipped: run `morshed render --setup` to test it)'); return; }
   const { browser } = await R.launch(require(pw).chromium);
   try {
     const page = await browser.newPage();
@@ -80,10 +80,10 @@ assert.notStrictEqual(at(1), at(0)); assert.notStrictEqual(at(1), at(2));
     const kf = (name, a, b) => `@keyframes ${name}{0%{rotate:${a}deg}100%{rotate:${b}deg}} .rk-t[data-state="${name}"] .p-arm{animation:${name} 1s linear 1 forwards}`;
     const art = { css: `${kf('up', 0, 100)} ${kf('over', 100, 140)}`, svg: '<svg class="rk-t" viewBox="0 0 100 100" data-state="up"><g class="p-arm"><rect width="10" height="40" fill="var(--rk-c-coat-0, #000)"/></g></svg>', meta: { name: 't', states: ['up', 'over'], inputs: {}, anchor: 'bottom', blendMs: 200, colors: { coat: slot } } };
     await page.setContent('<div id="st"></div>');
-    for (const f of ['rigkit.js', 'scenario.js']) await page.addScriptTag({ path: path.join(ROOT, 'js/runtime', f) });
+    for (const f of ['morshed.js', 'scenario.js']) await page.addScriptTag({ path: path.join(ROOT, 'js/runtime', f) });
     const got = await page.evaluate((a) => {
-      rigkit.art = { t: a };
-      const mk = (spec) => rigkit.scenario(document.getElementById('st'), { width: 400, height: 300, duration: 4, overlays: [], markers: [], captions: [], audio: [], camera: { keys: {} }, ...spec }, {});
+      morshed.art = { t: a };
+      const mk = (spec) => morshed.scenario(document.getElementById('st'), { width: 400, height: 300, duration: 4, overlays: [], markers: [], captions: [], audio: [], camera: { keys: {} }, ...spec }, {});
       const actor = (x) => ({ id: 'a', character: 't', x: 100, y: 200, width: 100, keys: {}, inputs: {}, clips: [{ t: 0, state: 'up' }, { t: 1, state: 'over' }], ...x });
       const turn = (sc) => { const m = sc.byId.get('a').inner.querySelector('.p-arm').getCTM(); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI); };
       const out = {};

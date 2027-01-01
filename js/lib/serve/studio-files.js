@@ -24,13 +24,13 @@ async function shareRoute({ configFile, json, p, req, res }) {
 }
 
 // Copying a state to other characters, and colour slots: the CLI's own
-// commands (rigkit anim <c> copy, rigkit parts <c> slot|slots), answered as JSON.
+// commands (morshed anim <c> copy, morshed parts <c> slot|slots), answered as JSON.
 // A behavior as a shared file (.modiri): download one (GET), or bring one in (POST the file).
 async function behaviorFileRoute({ cfg, configFile, json, req, res }) {
   const u = new URL(req.url, 'http://x'), target = String(u.searchParams.get('target') || '');
   if (!/^(project:)?[\w-]+$/.test(target)) throw new Error('a behavior in the project');
-  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-modiri-')), kit = path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js');
-  const cli = (args) => { const r = require('child_process').spawnSync(process.execPath, [kit, 'behavior', target, ...args, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' }); if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^rigkit: /, '')) || 'failed'); return r.stdout; };
+  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-modiri-')), kit = path.join(__dirname, '..', '..', '..', 'bin', 'morshed.js');
+  const cli = (args) => { const r = require('child_process').spawnSync(process.execPath, [kit, 'behavior', target, ...args, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' }); if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^morshed: /, '')) || 'failed'); return r.stdout; };
   try {
     if (req.method === 'POST') {
       const f = path.join(dir, 'in.modiri');
@@ -51,10 +51,10 @@ async function behaviorFileRoute({ cfg, configFile, json, req, res }) {
 function limbsFileRoute({ cfg, configFile, req, res }) {
   const who = String(new URL(req.url, 'http://x').searchParams.get('character') || '');
   if (!cfg.characters.some((c) => c.name === who)) throw new Error('a character in the project');
-  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-ayish-')), out = path.join(dir, `${who}-limbs.ayish`);
+  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-ayish-')), out = path.join(dir, `${who}-limbs.ayish`);
   try {
-    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js'), 'anim', who, 'limbs', 'export', '--out', out, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^rigkit: /, '')) || 'failed');
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '..', '..', 'bin', 'morshed.js'), 'anim', who, 'limbs', 'export', '--out', out, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^morshed: /, '')) || 'failed');
     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${path.basename(out)}"`, 'Cache-Control': 'no-store' });
     return res.end(fs.readFileSync(out));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -69,10 +69,10 @@ function animationsFileRoute({ cfg, configFile, req, res }) {
     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${who}-${states}.bvh"`, 'Cache-Control': 'no-store' });
     return res.end(r.text);
   }
-  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-ezati-')), out = path.join(dir, `${who}-${states.includes(',') ? 'animations' : states}.ezati`);
+  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-ezati-')), out = path.join(dir, `${who}-${states.includes(',') ? 'animations' : states}.ezati`);
   try {
-    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js'), 'anim', who, 'export', states, '--out', out, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^rigkit: /, '')) || 'failed');
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '..', '..', 'bin', 'morshed.js'), 'anim', who, 'export', states, '--out', out, '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^morshed: /, '')) || 'failed');
     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${path.basename(out)}"`, 'Cache-Control': 'no-store' });
     return res.end(fs.readFileSync(out));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -100,7 +100,7 @@ function mocapListRoute({ json }) {
 function mocapSearchRoute({ configFile, json, req }) {
   const q = String(new URL(req.url, 'http://x').searchParams.get('q') || '').slice(0, 80);
   if (!q.trim()) return json([]);
-  const kit = path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js');
+  const kit = path.join(__dirname, '..', '..', '..', 'bin', 'morshed.js');
   const r = require('child_process').spawnSync(process.execPath, [kit, 'mocap', 'search', ...q.split(/\s+/).filter(Boolean), '--json', '--limit', '80', '--config', configFile], { cwd: path.dirname(configFile), encoding: 'utf8', maxBuffer: 1 << 26 });
   if (r.status !== 0) throw new Error((r.stderr || '').trim() || 'mocap search failed');
   return json(JSON.parse(r.stdout).clips.map((c) => ({ id: c.id, title: c.title, loop: !!c.loop, seconds: c.seconds, tags: c.tags, source: c.source, where: c.where })));
@@ -120,7 +120,7 @@ async function assetsRoute({ cfg, configFile, json, rel, req }) {
     return json({ items: items.map((x) => ({ ...x, thumb: x.file ? (x.kind === 'sound' ? null : `${at}${encodeURIComponent(x.file)}?s=${x.size}`) : x.drawn ? `/studio/asset-picture?key=${encodeURIComponent(x.key)}&v=${Math.round(fs.statSync(cfg.characters.find((c) => c.name === x.key).rig).mtimeMs)}` : null, sound: x.kind === 'sound' ? at + encodeURIComponent(x.file) : null })), own: L.list(configFile).own, kinds: A.PLURAL, at: '/' + rel(path.dirname(L.dirOf(configFile))) + '/' });
   }
   const raw = await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
-  const made = (r) => { try { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'build', '--only', r.name, '--config', configFile], { cwd: path.dirname(configFile), stdio: 'pipe' }); } catch (e) { r.notes = [...(r.notes || []), `It isn't built yet: ${String(e.stderr || e.message).slice(-300)}`]; } return json(r); };
+  const made = (r) => { try { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'morshed.js'), 'build', '--only', r.name, '--config', configFile], { cwd: path.dirname(configFile), stdio: 'pipe' }); } catch (e) { r.notes = [...(r.notes || []), `It isn't built yet: ${String(e.stderr || e.message).slice(-300)}`]; } return json(r); };
   if (q.get('add')) return json(A.set(configFile, `file:${L.put(configFile, q.get('add'), raw)}`, { kind: q.get('kind') || undefined }));
   if (q.get('prop')) return made(A.makeProp(configFile, { name: q.get('prop'), file: q.get('file'), data: raw, as: q.get('as') || undefined, colors: q.get('colors') || undefined }));
   const a = JSON.parse(raw.toString('utf8') || '{}');

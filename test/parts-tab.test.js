@@ -1,28 +1,28 @@
 // The Parts tab as a person uses it, in a real page: layers that reorder by dragging
 // (and stay so after a save), an expression as one row whose looks move with it or
 // keep their own place, near and far limbs in their own shades, the Colours window,
-// undo in the header, and panels that resize and reset. Needs `rigkit render --setup`.
+// undo in the header, and panels that resize and reset. Needs `morshed render --setup`.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
-const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/rigkit.js');
+const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js');
 const R = require('../js/lib/render'), pw = R.find('playwright-core', KIT);
-if (!pw) { console.log('parts tab: skipped (run `rigkit render --setup` to test it)'); process.exit(0); }
+if (!pw) { console.log('parts tab: skipped (run `morshed render --setup` to test it)'); process.exit(0); }
 (async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-partstab-')));
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-partstab-')));
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   require('../js/lib/newchar').create(cf, { name: 'pip' });
-  const env = { ...process.env }; delete env.RIGKIT_INSIDE; for (const k of ['CLAUDECODE', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'AI_AGENT']) delete env[k];
+  const env = { ...process.env }; delete env.MORSHED_INSIDE; for (const k of ['CLAUDECODE', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'AI_AGENT']) delete env[k];
   const go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env, maxBuffer: 1 << 26 }, (e, o, x) => (e ? no(new Error(`${a.join(' ')}: ${x || o}`)) : ok(o))));
   await go('build'); await go('project', 'set', '{"description":"Friends"}');
   const ed = cp.spawn(process.execPath, [BIN, 'editor', '--port', '0'], { cwd: tmp, env });
   const url = await new Promise((ok, no) => { let o = ''; for (const s of [ed.stdout, ed.stderr]) s.on('data', (d) => { o += d; const m = o.match(/http:\/\/[\w.:]+\/[^\s]*/); if (m) ok(m[0]); }); ed.on('exit', () => no(new Error(o))); });
   const { browser } = await R.launch(require(pw).chromium);
-  const art = () => { const f = path.join(tmp, 'rigkit-build', 'pip.rigkit.js'); delete require.cache[f]; return require(f); };
+  const art = () => { const f = path.join(tmp, 'morshed-build', 'pip.morshed.js'); delete require.cache[f]; return require(f); };
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } }), errors = [];
     page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(e.message));

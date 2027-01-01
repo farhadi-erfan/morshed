@@ -1,6 +1,6 @@
 // Working on a project kept as one file (.barare): commands and the agent's
-// server work on its working copy (.rigkit/work) and save back into the file;
-// paths to rigkit's code are kept neutral; clashes keep your version as .mine.
+// server work on its working copy (.morshed/work) and save back into the file;
+// paths to morshed's code are kept neutral; clashes keep your version as .mine.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -8,12 +8,12 @@ const os = require('os');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'rigkit.js');
+const BIN = path.join(ROOT, 'bin', 'morshed.js');
 const B = require(path.join(ROOT, 'js/lib/barare'));
 const WC = require(path.join(ROOT, 'js/lib/workcopy'));
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-work-'));
-const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'rigkit'), 'dir'); };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-work-'));
+const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'morshed'), 'dir'); };
 const rk = (cwd, ...a) => execFileSync(process.execPath, [BIN, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -28,24 +28,24 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const file = path.join(proj, 'pip.barare');
   assert.match(rk(old, 'migrate', '--out', file), /matches the folder file for file/);
 
-  // Paths to rigkit's code are neutral inside, and point at this rigkit in the copy.
+  // Paths to morshed's code are neutral inside, and point at this morshed in the copy.
   const p = B.open(file);
-  const cfg = p.get('rigkit.config.js', { as: 'text' }).data, draw = p.get('characters/pip/draw.py', { as: 'text' }).data;
-  assert.ok(!cfg.includes(ROOT) && /rigkit:js\/presets\//.test(cfg), cfg);
-  assert.ok(/'rigkit:python'/.test(draw), 'draw.py names rigkit:python');
+  const cfg = p.get('morshed.config.js', { as: 'text' }).data, draw = p.get('characters/pip/draw.py', { as: 'text' }).data;
+  assert.ok(!cfg.includes(ROOT) && /morshed:js\/presets\//.test(cfg), cfg);
+  assert.ok(/'morshed:python'/.test(draw), 'draw.py names morshed:python');
   p.close();
 
   // 1. A command in the folder works on the copy and saves back.
   assert.match(rk(proj, 'anim', 'pip', 'states'), /idle/);
   const work = WC.workOf(file);
-  assert.ok(fs.readFileSync(path.join(work, 'characters/pip/draw.py'), 'utf8').includes(path.join(WC.KIT, 'python').split(path.sep).join('/')), 'the copy points at this rigkit');
+  assert.ok(fs.readFileSync(path.join(work, 'characters/pip/draw.py'), 'utf8').includes(path.join(WC.KIT, 'python').split(path.sep).join('/')), 'the copy points at this morshed');
   rk(proj, 'anim', 'pip', 'key', 'idle', 'head', '--at', '10', '--rot', '7');
   let q = B.open(file);
   assert.strictEqual(q.history('characters/pip/edits/poses.json')[0].by, 'cli');
   q.close();
   rk(proj, 'build', 'pip');
-  assert.ok(fs.existsSync(path.join(proj, 'rigkit-build', 'pip.rigkit.js')), 'builds land in the project folder');
-  assert.ok(!B.open(file).list().some((e) => e.path.startsWith('rigkit-build/')), 'builds stay out of the project file');
+  assert.ok(fs.existsSync(path.join(proj, 'morshed-build', 'pip.morshed.js')), 'builds land in the project folder');
+  assert.ok(!B.open(file).list().some((e) => e.path.startsWith('morshed-build/')), 'builds stay out of the project file');
   B.open(file).close();
 
   // 2. Changes made in the file come out; files removed from the copy are removed from it.
@@ -56,12 +56,12 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   fs.rmSync(path.join(work, 'characters/pip/behavior.json'));
   r = WC.sync(file, { by: 'test' });
   assert.deepStrictEqual(r.removed, ['characters/pip/behavior.json']);
-  // The rigkit that laid the copy out is gone: its scripts lead to this one again, and nothing is saved.
+  // The morshed that laid the copy out is gone: its scripts lead to this one again, and nothing is saved.
   {
-    const p = B.open(file), rel = 'rigkit.config.js', f = path.join(WC.workOf(file), rel), right = fs.readFileSync(f, 'utf8');
-    assert.ok(right.includes(WC.KIT), 'the settings lead to rigkit');
+    const p = B.open(file), rel = 'morshed.config.js', f = path.join(WC.workOf(file), rel), right = fs.readFileSync(f, 'utf8');
+    assert.ok(right.includes(WC.KIT), 'the settings lead to morshed');
     const stale = (text) => { fs.writeFileSync(f, text); const w = WC.seen(p, WC.workOf(file)).get(rel); WC.mark(p, WC.workOf(file), rel, w.rev, B.hashOf(Buffer.from(text)), w.ehash); };
-    stale(right.split(WC.KIT).join(path.join(tmp, 'rigkit-gone')));
+    stale(right.split(WC.KIT).join(path.join(tmp, 'morshed-gone')));
     const got = WC.sync(file, { by: 'test' });
     assert.deepStrictEqual([got.saved, got.written], [[], [rel]]);
     assert.strictEqual(fs.readFileSync(f, 'utf8'), right);
@@ -92,15 +92,15 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   assert.ok(both.loop === false && both.frames === 120, JSON.stringify(both));
   q.close();
 
-  // 3b. A helper script the settings require, pointing into rigkit by a relative path, is kept neutral too.
+  // 3b. A helper script the settings require, pointing into morshed by a relative path, is kept neutral too.
   { const helper = path.join(tmp, 'h'); fs.mkdirSync(path.join(helper, 'anim'), { recursive: true });
-    fs.writeFileSync(path.join(helper, 'rigkit.config.js'), "const a = require('./anim/a');\nmodule.exports = { characters: [] };\n");
-    fs.writeFileSync(path.join(helper, 'anim', 'a.js'), `const m = require('${path.relative(path.join(helper, 'anim'), path.join(ROOT, 'js', 'lib', 'motion')).split(path.sep).join('/')}');\nconst s = 'rigkit:not-a-path';\nmodule.exports = m;\n`);
+    fs.writeFileSync(path.join(helper, 'morshed.config.js'), "const a = require('./anim/a');\nmodule.exports = { characters: [] };\n");
+    fs.writeFileSync(path.join(helper, 'anim', 'a.js'), `const m = require('${path.relative(path.join(helper, 'anim'), path.join(ROOT, 'js', 'lib', 'motion')).split(path.sep).join('/')}');\nconst s = 'morshed:not-a-path';\nmodule.exports = m;\n`);
     const hf = path.join(helper, 'h.barare'); B.pack(helper, hf);
     const q2 = B.open(hf); const stored = q2.get('anim/a.js', { as: 'buffer' }).data.toString(); q2.close();
-    assert.ok(stored.includes("require('rigkit:js/lib/motion')"), stored);
+    assert.ok(stored.includes("require('morshed:js/lib/motion')"), stored);
     const back = WC.toCopy('anim/a.js', Buffer.from(stored)).toString();
-    assert.ok(back.includes(`require('${path.join(WC.KIT, 'js', 'lib', 'motion').split(path.sep).join('/')}')`) && back.includes("'rigkit:not-a-path'"), back); }
+    assert.ok(back.includes(`require('${path.join(WC.KIT, 'js', 'lib', 'motion').split(path.sep).join('/')}')`) && back.includes("'morshed:not-a-path'"), back); }
 
   // 4. The agent's server saves what its tools change.
   const m = spawn(process.execPath, [BIN, 'mcp', proj], { stdio: ['pipe', 'pipe', 'ignore'] });
@@ -108,7 +108,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   m.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const msg = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); if (waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); } } });
   const req = (method, params) => new Promise((ok) => { const k = ++id; waiting.set(k, ok); m.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: k, method, params }) + '\n'); });
   await req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Test Agent', version: '1' } });
-  const res = await req('tools/call', { name: 'rigkit_anim', arguments: { character: 'pip', args: ['key', 'idle', 'head', '--at', '20', '--rot', '-4'] } });
+  const res = await req('tools/call', { name: 'morshed_anim', arguments: { character: 'pip', args: ['key', 'idle', 'head', '--at', '20', '--rot', '-4'] } });
   assert.ok(!res.result.isError, JSON.stringify(res.result));
   await sleep(2500);
   q = B.open(file);

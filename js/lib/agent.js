@@ -1,5 +1,5 @@
 // The harness bridge: the studio's AI work (the assistants, Generate) sent as
-// tasks to an agent connected through rigkit's MCP server, instead of a paid
+// tasks to an agent connected through morshed's MCP server, instead of a paid
 // call on the project's keys. Tasks live as files in the project, so the
 // studio and any MCP server for the project (stdio or HTTP, another process)
 // share them:
@@ -13,7 +13,7 @@
 //                matching the schema (result {json}).
 // kind "images": input {prompt, count, reference?, out}: write PNGs into out
 //                (a local agent), or return them (result {images: [{data, mime}]},
-//                base64) for rigkit to write.
+//                base64) for morshed to write.
 // state: open -> claimed -> done | failed (or cancelled when nobody claims it).
 //
 // The studio uses an agent when one is connected (a heartbeat in the last 30 s)
@@ -23,7 +23,7 @@
 // turn), and is never sent to the keys unless the person says so.
 //   presence   {at, client}: a running MCP server (stdio: the agent's session
 //   is open), refreshed every few seconds. Only the studio's server
-// sends tasks (enable(root)); the CLI's `rigkit ask` never does, so an agent
+// sends tasks (enable(root)); the CLI's `morshed ask` never does, so an agent
 // using the CLI can't end up waiting on itself. A later "connect your account"
 // mode can be another source of the same tasks.
 'use strict';
@@ -34,15 +34,15 @@ const crypto = require('crypto');
 const FRESH_MS = 30000;
 // What every agent working the studio's tasks is told (MCP instructions, the
 // task tool, each chat task): the person is in the studio, so that's where it talks.
-const HARNESS = 'Between tasks call rigkit_agent_wait in a loop (it answers as soon as the studio sends work, or after a few quiet minutes) rather than ending your turn, until the person tells you to stop: the studio only reaches you while you take a turn. '
-  + 'If your harness wakes you when a background command ends (Claude Code does), you may end your turn instead once `npx rigkit agent watch` runs in the background in the project\'s folder: it ends when the studio sends work, and you then call rigkit_agent_tasks. '
-  + 'Working for the rigkit studio: the person is in the studio, not in your own chat, so say everything for them there: '
-  + 'each task\'s answer (its reply), rigkit_agent_progress while you work, and rigkit_agent_say for anything after. In your own chat write a line at most. '
-  + 'When you start on another area or character, move the studio there with rigkit_agent_show (tab, character, state, view), so they watch the work where it happens. '
-  + 'Answer in the task\'s schema, so the studio previews it and the person can Apply or Discard. If you change files yourself instead (rigkit tools, or editing them), '
-  + 'list each change in the answer\'s "changed" so the studio reloads and shows it, and run rigkit_build so the art is up to date. '
+const HARNESS = 'Between tasks call morshed_agent_wait in a loop (it answers as soon as the studio sends work, or after a few quiet minutes) rather than ending your turn, until the person tells you to stop: the studio only reaches you while you take a turn. '
+  + 'If your harness wakes you when a background command ends (Claude Code does), you may end your turn instead once `npx morshed agent watch` runs in the background in the project\'s folder: it ends when the studio sends work, and you then call morshed_agent_tasks. '
+  + 'Working for the Morshed studio: the person is in the studio, not in your own chat, so say everything for them there: '
+  + 'each task\'s answer (its reply), morshed_agent_progress while you work, and morshed_agent_say for anything after. In your own chat write a line at most. '
+  + 'When you start on another area or character, move the studio there with morshed_agent_show (tab, character, state, view), so they watch the work where it happens. '
+  + 'Answer in the task\'s schema, so the studio previews it and the person can Apply or Discard. If you change files yourself instead (Morshed tools, or editing them), '
+  + 'list each change in the answer\'s "changed" so the studio reloads and shows it, and run morshed_build so the art is up to date. '
   + 'Everything you say in the studio is for the person, not a developer: name what they see (a character, view, part, animation, tab, button), never file names, paths, JSON, commands or part ids. '
-  + 'Keep checking rigkit_agent_tasks every few seconds until the person tells you to stop.';
+  + 'Keep checking morshed_agent_tasks every few seconds until the person tells you to stop.';
 let ENABLED = null; // the project root whose studio sends tasks to an agent
 
 const ST = require('./state');
@@ -54,12 +54,12 @@ function enable(root) {
   for (const t of list(root)) { try { update(root, t.id, (x) => { if (x.state === 'open' || x.state === 'claimed') { x.state = 'expired'; x.error = 'the studio restarted'; } }); } catch (e) { /* gone */ } }
 }
 const enabledRoot = () => ENABLED;
-// .rigkit/ holds per-machine state: keep it out of git.
+// .morshed/ holds per-machine state: keep it out of git.
 function ignoreIt(root) {
   const gi = path.join(root, '.gitignore');
   try {
     const t = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : null;
-    if (t != null && !/^\/?\.rigkit\/?$/m.test(t)) fs.appendFileSync(gi, `${t.endsWith('\n') || !t ? '' : '\n'}# rigkit's per-machine state (the agent bridge)\n.rigkit/\n`);
+    if (t != null && !new RegExp(`^/?\\${path.basename(require('./oldname').state(root))}/?$`, 'm').test(t)) fs.appendFileSync(gi, `${t.endsWith('\n') || !t ? '' : '\n'}# morshed's per-machine state (the agent bridge)\n${path.basename(require('./oldname').state(root))}/\n`);
   } catch (e) { /* read-only: fine */ }
 }
 
@@ -92,7 +92,7 @@ function reachable(root) {
   const w = whereIs(root);
   return { client: w.client || 'your agent', where: w.state };
 }
-// Wait for work (rigkit_agent_wait): the open tasks as soon as there are any,
+// Wait for work (morshed_agent_wait): the open tasks as soon as there are any,
 // else [] after `seconds`. Each check is a heartbeat, so the agent stays connected.
 async function waitWork(root, seconds, client) {
   const until = Date.now() + Math.max(1, Math.min(240, +seconds || 120)) * 1000;
@@ -207,7 +207,7 @@ function wait(root, id, { claimMs = harness(root) ? 30 * 60000 : 30000, timeoutM
         // Cancel only if it's still open under the lock (it may have just been claimed).
         let cancelled = false;
         try { update(root, id, (x) => { if (x.state === 'open') { x.state = 'cancelled'; cancelled = true; } }); } catch (e) { /* gone */ }
-        if (cancelled) return no(new Error(harness(root) ? 'your agent didn\'t pick it up in 30 minutes: wake it in the studio, or send it a message in its own chat, then try again' : 'your agent didn\'t pick the task up (is it polling rigkit_agent_tasks?)'));
+        if (cancelled) return no(new Error(harness(root) ? 'your agent didn\'t pick it up in 30 minutes: wake it in the studio, or send it a message in its own chat, then try again' : 'your agent didn\'t pick the task up (is it polling morshed_agent_tasks?)'));
         return setTimeout(tick, every);
       }
       if (t.state === 'cancelled' && /stopped waiting/.test(t.error || '')) return no(new Error('you stopped waiting for your agent'));

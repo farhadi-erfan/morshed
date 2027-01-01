@@ -1,5 +1,5 @@
-// Frame rendering on a virtual clock, rigkit verify against a baseline, and the
-// MCP frame tool. Needs `rigkit render --setup` (playwright-core + Chromium);
+// Frame rendering on a virtual clock, morshed verify against a baseline, and the
+// MCP frame tool. Needs `morshed render --setup` (playwright-core + Chromium);
 // skipped without it.
 //   node test/render.test.js
 'use strict';
@@ -11,19 +11,19 @@ const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const R = require('../js/lib/render');
 
-if (!R.find('playwright-core', ROOT)) { console.log('render: skipped (run `rigkit render --setup` to test it)'); process.exit(0); }
+if (!R.find('playwright-core', ROOT)) { console.log('render: skipped (run `morshed render --setup` to test it)'); process.exit(0); }
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-render-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-baseline)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-render-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-baseline)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
-const rk = (...a) => execFileSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const rk = (...a) => execFileSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const rkStatus = (...a) => { try { rk(...a); return 0; } catch (e) { return e.status; } };
 
 (async () => {
   rk('build', '--only', 'cat');
   // 1. The same frame twice is byte-identical; another frame isn't.
   const s = await R.open({ root: tmp, size: 160 });
-  await s.load('cat', path.join(tmp, 'examples/build/cat.rigkit.js'));
+  await s.load('cat', path.join(tmp, 'examples/build/cat.morshed.js'));
   const a = await s.frame('cat', 'wave', 30), b = await s.frame('cat', 'wave', 30), c = await s.frame('cat', 'wave', 120);
   assert.ok(a.equals(b), 'a frame rendered twice differs');
   assert.ok(!a.equals(c));
@@ -35,24 +35,24 @@ const rkStatus = (...a) => { try { rk(...a); return 0; } catch (e) { return e.st
   // 2. verify: with nothing to compare it fails and says so; save a baseline, pass against it, then catch a change.
   const opts = ['cat', '--states', 'wave,idle', '--every', '80', '--size', '140'];
   assert.strictEqual(rkStatus('verify', ...opts), 1);
-  const none = JSON.parse(fs.readFileSync(path.join(tmp, 'rigkit-verify/report.json'), 'utf8'));
+  const none = JSON.parse(fs.readFileSync(path.join(tmp, 'morshed-verify/report.json'), 'utf8'));
   assert.ok(none.nothingCompared && !none.pass && /nothing was compared/.test(none.notes[0]));
   rk('verify', ...opts, '--save-baseline');
-  assert.ok(fs.existsSync(path.join(tmp, 'rigkit-baseline/cat/wave/f0080.png')));
+  assert.ok(fs.existsSync(path.join(tmp, 'morshed-baseline/cat/wave/f0080.png')));
   assert.strictEqual(rkStatus('verify', ...opts), 0);
   rk('anim', 'cat', 'key', 'wave', 'armR', '--at', '80', '--rot', '-30');
   rk('build', '--only', 'cat');
   assert.strictEqual(rkStatus('verify', ...opts), 1);
-  const rep = JSON.parse(fs.readFileSync(path.join(tmp, 'rigkit-verify/report.json'), 'utf8'));
+  const rep = JSON.parse(fs.readFileSync(path.join(tmp, 'morshed-verify/report.json'), 'utf8'));
   assert.strictEqual(rep.pass, false);
   const wave = rep.characters[0].states.find((x) => x.state === 'wave');
   const bad = wave.frames.find((f) => f.frame === 80);
-  assert.ok(!bad.baseline.pass && bad.baseline.mismatch > 1 && fs.existsSync(path.join(tmp, 'rigkit-verify', bad.baseline.diff)));
+  assert.ok(!bad.baseline.pass && bad.baseline.mismatch > 1 && fs.existsSync(path.join(tmp, 'morshed-verify', bad.baseline.diff)));
   assert.ok(rep.characters[0].states.find((x) => x.state === 'idle').pass);
-  assert.ok(fs.existsSync(path.join(tmp, 'rigkit-verify', wave.sheet)) && fs.existsSync(path.join(tmp, 'rigkit-verify/index.html')));
+  assert.ok(fs.existsSync(path.join(tmp, 'morshed-verify', wave.sheet)) && fs.existsSync(path.join(tmp, 'morshed-verify/index.html')));
   // A state with no baseline (a new one) fails unless --allow-missing.
   assert.strictEqual(rkStatus('verify', 'cat', '--states', 'idle,walk', '--every', '80', '--size', '140'), 1);
-  const nw = JSON.parse(fs.readFileSync(path.join(tmp, 'rigkit-verify/report.json'), 'utf8'));
+  const nw = JSON.parse(fs.readFileSync(path.join(tmp, 'morshed-verify/report.json'), 'utf8'));
   assert.strictEqual(nw.characters[0].states.find((x) => x.state === 'walk').missingBaseline, 'all');
   assert.strictEqual(rkStatus('verify', 'cat', '--states', 'idle,walk', '--every', '80', '--size', '140', '--allow-missing'), 0);
 
@@ -60,23 +60,23 @@ const rkStatus = (...a) => { try { rk(...a); return 0; } catch (e) { return e.st
   const one = path.join(tmp, 'one'), from = path.join(tmp, 'one-folder');
   fs.mkdirSync(one); fs.mkdirSync(path.join(from, 'characters'), { recursive: true });
   fs.cpSync(path.join(tmp, 'examples/cat'), path.join(from, 'characters/cat'), { recursive: true, filter: (f) => !f.endsWith('behavior.json') });
-  fs.writeFileSync(path.join(from, 'rigkit.config.js'), `module.exports = { ...require(${JSON.stringify(path.join(tmp, 'js/presets/biped'))}), characters: [{ rig: 'characters/cat/cat.rig.json' }], out: 'rigkit-build' };\n`);
-  const rkIn = (d, ...a) => execFileSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...a], { cwd: d, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  fs.writeFileSync(path.join(from, 'morshed.config.js'), `module.exports = { ...require(${JSON.stringify(path.join(tmp, 'js/presets/biped'))}), characters: [{ rig: 'characters/cat/cat.rig.json' }], out: 'morshed-build' };\n`);
+  const rkIn = (d, ...a) => execFileSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...a], { cwd: d, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   rkIn(from, 'migrate', '.', '--out', path.join(one, 'one.barare'));
   rkIn(one, 'build'); rkIn(one, 'verify', ...opts, '--save-baseline');
-  assert.ok(fs.existsSync(path.join(one, 'rigkit-baseline/cat/wave/f0080.png')));
-  assert.match(rkIn(one, 'verify', ...opts), /pass \(report: rigkit-verify\/report\.json/);
+  assert.ok(fs.existsSync(path.join(one, 'morshed-baseline/cat/wave/f0080.png')));
+  assert.match(rkIn(one, 'verify', ...opts), /pass \(report: morshed-verify\/report\.json/);
   assert.ok(!/baseline/.test(rkIn(one, 'barare', 'one.barare', 'ls')));
 
   // 3. MCP: a frame as an image, and verify with the failing sheet attached.
   const M = require(path.join(tmp, 'js/lib/mcp'));
-  const core = M.core({ root: tmp, config: path.join(tmp, 'rigkit.config.js') });
-  let r = await M.handle(core, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'rigkit_render_frame', arguments: { character: 'cat', state: 'wave', frame: 30, size: 120 } } });
+  const core = M.core({ root: tmp, config: path.join(tmp, 'morshed.config.js') });
+  let r = await M.handle(core, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'morshed_render_frame', arguments: { character: 'cat', state: 'wave', frame: 30, size: 120 } } });
   const img = r.result.content.find((x) => x.type === 'image');
   assert.ok(img && img.mimeType === 'image/png' && Buffer.from(img.data, 'base64').slice(1, 4).toString() === 'PNG');
-  r = await M.handle(core, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'rigkit_render_frame', arguments: { character: 'cat', state: 'wave', frame: 30, size: 120, inputs: { nope: 1 } } } });
+  r = await M.handle(core, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'morshed_render_frame', arguments: { character: 'cat', state: 'wave', frame: 30, size: 120, inputs: { nope: 1 } } } });
   assert.ok(r.result.isError && /no input "nope"/.test(r.result.content[0].text), JSON.stringify(r.result));
-  r = await M.handle(core, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'rigkit_verify', arguments: { characters: ['cat'], states: 'wave', every: 80, size: 140 } } });
+  r = await M.handle(core, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'morshed_verify', arguments: { characters: ['cat'], states: 'wave', every: 80, size: 140 } } });
   assert.ok(r.result.content.some((x) => x.type === 'image'), 'the failing sheet is attached');
   assert.match(r.result.content[0].text, /FAIL\s+cat wave/);
   // 4. The PNG codec (the browserless fallback's pixel work) round-trips.
@@ -85,10 +85,10 @@ const rkStatus = (...a) => { try { rk(...a); return 0; } catch (e) { return e.st
   assert.ok(px.width === 160 && px.data.length === px.width * px.height * 4);
   assert.deepStrictEqual(PNG.decode(PNG.encode(px)).data, px.data);
 
-  // 5. The resvg fallback (no browser): rigkit-posed frames, repeatable, labelled as such; verify runs on it.
+  // 5. The resvg fallback (no browser): morshed-posed frames, repeatable, labelled as such; verify runs on it.
   if (R.find('@resvg/resvg-js', tmp)) {
     const { load } = require(path.join(tmp, 'js/lib/config'));
-    const cfg = load(path.join(tmp, 'rigkit.config.js'));
+    const cfg = load(path.join(tmp, 'morshed.config.js'));
     const v = await R.open({ root: tmp, size: 160, engine: 'resvg' });
     assert.strictEqual(v.engine, 'resvg'); assert.match(v.label, /no CSS animation, no Rive/);
     await v.load('cat', null, null, { cfg, ch: cfg.characters[0] });
@@ -97,7 +97,7 @@ const rkStatus = (...a) => { try { rk(...a); return 0; } catch (e) { return e.st
     await assert.rejects(v.load('cat', null, '/x.riv', { cfg, ch: cfg.characters[0] }), /SVG only/);
     // Its pose of a frame matches Chromium's within anti-aliasing.
     const ch = await R.open({ root: tmp, size: 160, engine: 'chromium' });
-    await ch.load('cat', path.join(tmp, 'examples/build/cat.rigkit.js'));
+    await ch.load('cat', path.join(tmp, 'examples/build/cat.morshed.js'));
     const cmp = await v.compare(await ch.frame('cat', 'wave', 30), x, { tolerance: 48 });
     await ch.close();
     assert.ok(cmp.mismatch < 0.05, `resvg vs chromium ${cmp.mismatch}`);
@@ -109,7 +109,7 @@ const rkStatus = (...a) => { try { rk(...a); return 0; } catch (e) { return e.st
   } else console.log('render: resvg not set up; its checks skipped');
   // Input overrides (issue #57): the scout's facing picks its view; checked names and values.
   rk('build', '--only', 'scout');
-  const cfgS = require(path.join(tmp, 'js/lib/config')).load(path.join(tmp, 'rigkit.config.js'));
+  const cfgS = require(path.join(tmp, 'js/lib/config')).load(path.join(tmp, 'morshed.config.js'));
   const scout = cfgS.characters.find((c) => c.name === 'scout');
   assert.deepStrictEqual(R.inputsFor(cfgS, scout, 'facing=2'), { facing: 2 });
   assert.throws(() => R.inputsFor(cfgS, scout, 'facing=9'), /picks a view: 0-3 \(0 down, 1 up, 2 side, 3 side mirrored\)/);

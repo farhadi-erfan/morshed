@@ -1,17 +1,17 @@
-// The working copy of a project file. rigkit's drawing (Python), builds and
-// renderer need real files, so a .barare is laid out in .rigkit/work next to
+// The working copy of a project file. morshed's drawing (Python), builds and
+// renderer need real files, so a .barare is laid out in .morshed/work next to
 // it, and every change made there is saved back into the project file.
 // Design: docs/design/project-file.md.
 //
 //   project/
 //     art.barare          the project (what you keep, share and commit)
-//     rigkit-build/       built art the app imports (as before)
-//     .rigkit/work/       the working copy (rigkit's cache, never edited by hand)
+//     morshed-build/       built art the app imports (as before)
+//     .morshed/work/       the working copy (morshed's cache, never edited by hand)
 //
-// Paths to rigkit's own code (a config's presets, draw.py's python folder) are
-// kept in the project file as "rigkit:<path inside rigkit>", so a project
-// doesn't depend on where rigkit was installed; the working copy points them at
-// the rigkit that's running.
+// Paths to morshed's own code (a config's presets, draw.py's python folder) are
+// kept in the project file as "morshed:<path inside morshed>", so a project
+// doesn't depend on where morshed was installed; the working copy points them at
+// the morshed that's running.
 //
 // sync(): saves what changed in the copy (with the revision it started from:
 // edits to different fields of the same document merge; clashes are reported
@@ -23,20 +23,20 @@ const path = require('path');
 const B = require('./barare');
 
 const KIT = fs.realpathSync(path.join(__dirname, '..', '..'));
-// The files that may name rigkit's code: the settings, drawing code, and any
+// The files that may name morshed's code: the settings, drawing code, and any
 // script of the project's (helpers the settings require, say). Only paths that
-// lead into rigkit change.
+// lead into morshed change.
 const POINTED = /\.(js|cjs|py)$/;
 
-// The rigkit a path is inside, if any: its root folder.
-function rigkitRoot(abs) {
+// The morshed a path is inside, if any: its root folder.
+function morshedRoot(abs) {
   // The nearest part of the path that exists (a require may leave out ".js").
   let d = abs;
   while (!fs.existsSync(d)) { const up = path.dirname(d); if (up === d) return null; d = up; }
   d = fs.realpathSync(d);
   for (let i = 0; i < 12; i++) {
     const pj = path.join(d, 'package.json');
-    if (fs.existsSync(pj)) { try { if (JSON.parse(fs.readFileSync(pj, 'utf8')).name === 'rigkit') return d; } catch (e) { /* not it */ } }
+    if (fs.existsSync(pj)) { try { if (JSON.parse(fs.readFileSync(pj, 'utf8')).name.match(/^(morshed|rigkit)$/)) return d; } catch (e) { /* not it */ } }
     const up = path.dirname(d);
     if (up === d) return null;
     d = up;
@@ -44,52 +44,52 @@ function rigkitRoot(abs) {
   return null;
 }
 
-// A file's text with its paths to rigkit's code made neutral ("rigkit:<sub>").
+// A file's text with its paths to morshed's code made neutral ("morshed:<sub>").
 // base: the folder the file sits in on disk (relative paths are resolved from it).
 function neutral(rel, text, base) {
   if (!POINTED.test(rel)) return text;
   const swap = (q, p, from = base) => {
-    if (p.startsWith('rigkit:')) return null;
+    if (/^(morshed|rigkit):/.test(p)) return null;
     const abs = path.isAbsolute(p) ? p : path.resolve(from, p);
-    const root = rigkitRoot(abs);
+    const root = morshedRoot(abs);
     if (!root) return null;
-    // The part that exists, resolved (a link to rigkit), plus what's left of the path as written.
+    // The part that exists, resolved (a link to morshed), plus what's left of the path as written.
     let have = abs; const rest = [];
     while (!fs.existsSync(have)) { rest.unshift(path.basename(have)); have = path.dirname(have); }
     const sub = path.relative(root, path.join(fs.realpathSync(have), ...rest)).split(path.sep).join('/');
-    return `${q}rigkit:${sub}${q}`;
+    return `${q}morshed:${sub}${q}`;
   };
   if (/\.c?js$/.test(rel)) return text.replace(/require\((['"])([^'"]+)\1\)/g, (m, q, p) => ((p.startsWith('.') || path.isAbsolute(p)) && swap(q, p) ? `require(${swap(q, p)})` : m));
   return text.replace(/(os\.path\.join\(os\.path\.dirname\(os\.path\.abspath\(__file__\)\),\s*)(['"])([^'"]+)\2/g, (m, head, q, p) => { const s = swap(q, p); return s ? head + s : m; })
     .replace(PATHLIB, (m, head, up, q, p) => { const s = swap(q, p, path.resolve(base, '../'.repeat(+up))); return s ? head + s : m; });
 }
-// Drawing code that finds rigkit with pathlib: Path(__file__).resolve().parents[2] / '...' (an absolute path after the / wins).
+// Drawing code that finds morshed with pathlib: Path(__file__).resolve().parents[2] / '...' (an absolute path after the / wins).
 const PATHLIB = /(Path\(__file__\)\.resolve\(\)\.parents\[(\d+)\]\s*\/\s*)(['"])([^'"]+)\3/g;
-// ...and pointed at the running rigkit, for the working copy.
+// ...and pointed at the running morshed, for the working copy.
 function pointed(rel, text) {
   if (!POINTED.test(rel)) return text;
   const at = (q, sub) => `${q}${path.join(KIT, ...sub.split('/').filter(Boolean)).split(path.sep).join('/')}${q}`;
   // Only where neutral() put them: inside require(...) in scripts, after the drawing code's path join (or pathlib's /) in Python.
-  if (/\.c?js$/.test(rel)) return text.replace(/require\((['"])rigkit:([^'"]*)\1\)/g, (m, q, sub) => `require(${at(q, sub)})`);
-  return text.replace(/(os\.path\.join\(os\.path\.dirname\(os\.path\.abspath\(__file__\)\),\s*)(['"])rigkit:([^'"]*)\2/g, (m, head, q, sub) => head + at(q, sub))
-    .replace(PATHLIB, (m, head, up, q, p) => (p.startsWith('rigkit:') ? head + at(q, p.slice(7)) : m));
+  if (/\.c?js$/.test(rel)) return text.replace(/require\((['"])(?:morshed|rigkit):([^'"]*)\1\)/g, (m, q, sub) => `require(${at(q, sub)})`);
+  return text.replace(/(os\.path\.join\(os\.path\.dirname\(os\.path\.abspath\(__file__\)\),\s*)(['"])(?:morshed|rigkit):([^'"]*)\2/g, (m, head, q, sub) => head + at(q, sub))
+    .replace(PATHLIB, (m, head, up, q, p) => (/^(morshed|rigkit):/.test(p) ? head + at(q, p.replace(/^\w+:/, '')) : m));
 }
 const isText = (rel) => /\.(js|cjs|py)$/.test(rel);
 const toStore = (rel, buf, base) => (POINTED.test(rel) && isText(rel) ? Buffer.from(neutral(rel, buf.toString('utf8'), base), 'utf8') : buf);
 const toCopy = (rel, buf) => (POINTED.test(rel) && isText(rel) ? Buffer.from(pointed(rel, buf.toString('utf8')), 'utf8') : buf);
 
 // Where a project file's working copy goes.
-const workOf = (file) => path.join(path.dirname(path.resolve(file)), '.rigkit', 'work');
+const workOf = (file) => path.join(require('./oldname').state(path.dirname(path.resolve(file))), 'work');
 
 // What the copy held at the last sync: {path -> {rev, hash}} (hash of the file as written to the copy).
 // What's laid out in a folder (the working copy, a files view): per path, the
 // revision and content hash of the entry it came from, and its bytes' hash.
-// Kept beside the project file in .rigkit/ (per machine, never committed): if
+// Kept beside the project file in .morshed/ (per machine, never committed): if
 // it lived in the .barare, switching git branches would bring back another
 // time's notes, and an old branch's files would be saved over the new one.
 const COPIES = new Map();
 function copiesDb(file) {
-  const f = path.join(path.dirname(path.resolve(file)), '.rigkit', 'copies.sqlite');
+  const f = path.join(require('./oldname').state(path.dirname(path.resolve(file))), 'copies.sqlite');
   if (COPIES.has(f)) return COPIES.get(f);
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const db = new (B.sqlite().DatabaseSync)(f);
@@ -123,19 +123,19 @@ function forget(p, folder) { copiesDb(p.file).prepare('DELETE FROM copies WHERE 
 const sameEntry = (w, e) => w && (w.ehash ? w.ehash === e.hash : w.rev === e.rev);
 function write(work, rel, buf) { const f = path.join(work, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); }
 
-// A script in the copy whose paths lead to a rigkit that isn't there any more
+// A script in the copy whose paths lead to a morshed that isn't there any more
 // (it moved, or the checkout that laid it out is gone): laid out again. One that
-// leads to another rigkit that's still there is left alone, so two don't fight.
+// leads to another morshed that's still there is left alone, so two don't fight.
 function lost(work, rel, p, hash) {
   if (!POINTED.test(rel)) return false;
   const abs = path.join(work, ...rel.split('/')), kept = p.blob(hash).toString('utf8');
-  if (!kept.includes('rigkit:') || !fs.existsSync(abs)) return false;
+  if (!/\b(morshed|rigkit):/.test(kept) || !fs.existsSync(abs)) return false;
   const text = fs.readFileSync(abs, 'utf8');
-  return text !== pointed(rel, kept) && neutral(rel, text, path.dirname(abs)) !== kept;
+  return text !== pointed(rel, kept) && neutral(rel, text, path.dirname(abs)) !== kept.replace(/(['"])rigkit:/g, '$1morshed:');
 }
 
 // Saves the copy's changes, then lays out the project file's -> {saved, merged, removed, written, deleted, clashes}.
-function sync(file, { by = 'rigkit' } = {}) {
+function sync(file, { by = 'morshed' } = {}) {
   const p = B.open(file);
   const work = workOf(file);
   fs.mkdirSync(work, { recursive: true });
@@ -151,7 +151,7 @@ function sync(file, { by = 'rigkit' } = {}) {
       if (w && w.hash === h) continue;
       if (!w && entries.has(rel)) {
         // Laid out before any notes were kept here: the same as the file, or kept aside as yours.
-        // (Compared as stored: the paths to rigkit's code in a copy depend on where it is.)
+        // (Compared as stored: the paths to morshed's code in a copy depend on where it is.)
         const e = entries.get(rel), stored = toStore(rel, buf, path.dirname(abs));
         if (B.hashOf(Buffer.isBuffer(stored) ? stored : Buffer.from(stored)) !== e.hash) { fs.writeFileSync(abs + '.mine', buf); out.clashes.push({ path: rel, message: `${rel} in the working copy didn't match the project file, which wins.` }); }
         mark(p, work, rel, -1, ''); // laid out below
@@ -223,10 +223,10 @@ function linkOut(file, work, content) {
 // The project file for a folder: the one .barare in it (or the one named), if any.
 function find(dir = process.cwd(), named) {
   if (named) return path.resolve(dir, named);
-  if (fs.existsSync(path.join(dir, 'rigkit.config.js'))) return null; // a folder project
+  if (fs.existsSync(require('./oldname').config(dir))) return null; // a folder project
   const l = fs.readdirSync(dir).filter((f) => /\.barare$/i.test(f));
   if (l.length > 1) throw new Error(`there are several project files here (${l.join(', ')}): name one with --project`);
   return l.length ? path.join(dir, l[0]) : null;
 }
 
-module.exports = { seen, mark, forget, sameEntry, sync, find, workOf, neutral, pointed, rigkitRoot, toStore, toCopy, KIT };
+module.exports = { seen, mark, forget, sameEntry, sync, find, workOf, neutral, pointed, morshedRoot, toStore, toCopy, KIT };

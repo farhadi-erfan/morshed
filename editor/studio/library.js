@@ -13,7 +13,7 @@ function libRows() {
     && (!src || c.set === src)
     && (!loops || c.loop)
     && words.every((w) => `${c.id} ${c.title} ${(c.tags || []).join(' ')} ${c.source || ''} ${c.category}`.toLowerCase().includes(w));
-  // Built-in clips (in rigkit, no download) first; the list keeps its order otherwise.
+  // Built-in clips (in morshed, no download) first; the list keeps its order otherwise.
   const base = (LIB.clips || []).filter(keep).sort((a, b) => (b.shipped ? 1 : 0) - (a.shipped ? 1 : 0));
   const byCat = {}; for (const c of base) byCat[c.category] = (byCat[c.category] || 0) + 1;
   return { rows: LIB.cat ? base.filter((c) => c.category === LIB.cat) : base, byCat, total: base.length };
@@ -22,14 +22,14 @@ function libPaint() {
   const { rows, byCat, total } = libRows(), box = $('libList');
   $('libCats').innerHTML = `<button type="button" data-cat="" aria-pressed="${!LIB.cat}">All<span class="n">${total}</span></button>` +
     LIB.cats.filter((c) => byCat[c] || c === LIB.cat).map((c) => `<button type="button" data-cat="${escH(c)}" aria-pressed="${LIB.cat === c}">${escH(c)}<span class="n">${byCat[c] || 0}</span></button>`).join('');
-  const row = (c) => `<button type="button" role="option" data-id="${escH(c.id)}" class="${LIB.sel === c.id ? 'on' : ''}" aria-selected="${LIB.sel === c.id}" title="${escH(`${c.id}: ${c.title}${c.loop ? ' (loops)' : ''}${c.seconds ? `, ${c.seconds}s` : ''} · ${c.source || ''} · ${c.category} · suits ${c.view === 'front' ? 'a face-on' : 'a profile'} view${c.measured ? '' : ' (judged from its description)'}${c.shipped ? ' · ★ built in: plays without a download' : ' · downloads on first use'}`)}"><span class="lid">${escH(c.set === 'rigkit' ? c.state : c.shipped ? c.id : c.title)}</span><span class="lt">${escH(c.set === 'rigkit' ? 'ours' : c.shipped ? c.title : c.id)}</span><span class="ls">${c.shipped ? '<span class="star" aria-label="built in">★</span> ' : ''}${c.loop ? '↻ ' : ''}${c.measured ? '' : '~'}${c.view === 'front' ? 'face on' : 'profile'} · ${escH(String(c.source || '').split(/[ ,(]/)[0])}</span></button>`;
+  const row = (c) => `<button type="button" role="option" data-id="${escH(c.id)}" class="${LIB.sel === c.id ? 'on' : ''}" aria-selected="${LIB.sel === c.id}" title="${escH(`${c.id}: ${c.title}${c.loop ? ' (loops)' : ''}${c.seconds ? `, ${c.seconds}s` : ''} · ${c.source || ''} · ${c.category} · suits ${c.view === 'front' ? 'a face-on' : 'a profile'} view${c.measured ? '' : ' (judged from its description)'}${c.shipped ? ' · ★ built in: plays without a download' : ' · downloads on first use'}`)}"><span class="lid">${escH(c.set === 'morshed' ? c.state : c.shipped ? c.id : c.title)}</span><span class="lt">${escH(c.set === 'morshed' ? 'ours' : c.shipped ? c.title : c.id)}</span><span class="ls">${c.shipped ? '<span class="star" aria-label="built in">★</span> ' : ''}${c.loop ? '↻ ' : ''}${c.measured ? '' : '~'}${c.view === 'front' ? 'face on' : 'profile'} · ${escH(String(c.source || '').split(/[ ,(]/)[0])}</span></button>`;
   const shown = rows.slice(0, LIB.shown);
   box.innerHTML = shown.map(row).join('') + (rows.length > shown.length ? `<button type="button" class="more" data-more="1">Show ${Math.min(300, rows.length - shown.length)} more of ${rows.length - shown.length}</button>` : '')
     || `<p class="hint" style="padding:8px">No clip matches.${LIB.suits !== 'any' ? ' Try Suits: Any.' : ''}</p>`;
   const on = box.querySelector('button.on'); if (on) on.scrollIntoView({ block: 'nearest' });
 }
 // What a clip is called (and its state named after): a shipped clip's id, a CMU clip's description.
-function libLabel(id) { const c = (LIB.clips || []).find((x) => x.id === id); if (c && c.set === 'rigkit') return c.state; return c && !c.shipped ? c.title.replace(/\s*\(.*$/, '').split(/[,;]/)[0].trim().slice(0, 36) || id : null; }
+function libLabel(id) { const c = (LIB.clips || []).find((x) => x.id === id); if (c && c.set === 'morshed') return c.state; return c && !c.shipped ? c.title.replace(/\s*\(.*$/, '').split(/[,;]/)[0].trim().slice(0, 36) || id : null; }
 function libName(id) {
   let base = String(id).toLowerCase().replace(/[^\w-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'clip';
   if (/^\d/.test(base)) base = 'cmu-' + base;
@@ -45,7 +45,7 @@ async function libPreview(id, label) {
   $('libInfo').textContent = `Loading ${label || id}…`;
   try {
     // Our own clips (the biped preset's states): the server works the keys out for this character.
-    if (/^rigkit:/.test(id)) {
+    if (/^morshed:/.test(id)) {
       const pr = await fetch(U(`/studio/${encodeURIComponent(cur.name)}/ours?state=${encodeURIComponent(id.slice(7))}&as=${encodeURIComponent(name)}`)).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json(); });
       if (seq !== LIB.seq) return;
       const e = pr.poses[name];
@@ -54,7 +54,7 @@ async function libPreview(id, label) {
       await previewProposal(pr);
       if (seq !== LIB.seq) return;
       $('libKeep').disabled = false; $('libDrop').disabled = false;
-      $('libInfo').innerHTML = `<b>${escH(label || id)}</b>: one of rigkit's own, ${e.frames} frames${e.loop ? ', loops' : ', plays once'}, the <b>${escH(e.view)}</b> view${e.switches ? `, ${Object.entries(e.switches).map(([g, o]) => `${escH(g)} ${escH(o)}`).join(', ')}` : ''}; keys ${Object.keys(e.parts).length} parts.`;
+      $('libInfo').innerHTML = `<b>${escH(label || id)}</b>: one of Morshed's own, ${e.frames} frames${e.loop ? ', loops' : ', plays once'}, the <b>${escH(e.view)}</b> view${e.switches ? `, ${Object.entries(e.switches).map(([g, o]) => `${escH(g)} ${escH(o)}`).join(', ')}` : ''}; keys ${Object.keys(e.parts).length} parts.`;
       return;
     }
     const args = ['from-mocap', id, '--view', LIB.view, '--keys', ...($('libCycle').checked ? ['--cycle'] : []), ...($('libDrawn').checked ? ['--drawn', 'front'] : [])];
@@ -183,11 +183,11 @@ $('libCap').onclick = async () => {
   } catch (e) { $('libInfo').textContent = `Couldn't use the capture: ${e.message}`; }
 };
 // Ask the agent: the coordinator, with the motion on show handed to it (the
-// agent does the import with rigkit's tools, as an animator would).
+// agent does the import with morshed's tools, as an animator would).
 let XMOTION = null;
 $('libAgent').onclick = async () => {
   if (!D || !cur) return;
-  if (!agentOn()) { $('libInfo').textContent = 'Connect your agent first (Project settings, the assistant): it does the import with rigkit\'s own tools, no paid request.'; return; }
+  if (!agentOn()) { $('libInfo').textContent = 'Connect your agent first (Project settings, the assistant): it does the import with morshed\'s own tools, no paid request.'; return; }
   const live = LIB.live;
   XMOTION = live && live.id ? { id: live.id, label: live.label || live.id, state: live.name || null } : null;
   await asstOpen('any', { focus: true });
@@ -241,7 +241,7 @@ $('libLimbs').onclick = async () => {
   q('[data-k=setup]').onchange = async (e) => {
     const how = e.target.value, label = e.target.selectedOptions[0].textContent; e.target.value = '';
     if (!how) return;
-    try { await run(['setup', how, '--view', data.view]); changed = true; say(`${label}: set for this view.`); } catch (err) { say(err.message.replace(/^rigkit:\s*/, '')); }
+    try { await run(['setup', how, '--view', data.view]); changed = true; say(`${label}: set for this view.`); } catch (err) { say(err.message.replace(/^morshed:\s*/, '')); }
   };
   q('[data-k=share]').onclick = () => { const a = document.createElement('a'); a.href = U(`/studio/limbs-file?character=${encodeURIComponent(cur.name)}`); a.download = `${cur.name}-limbs.ayish`; document.body.append(a); a.click(); a.remove(); };
   q('[data-k=use]').onclick = () => q('[data-k=file]').click();
@@ -252,7 +252,7 @@ $('libLimbs').onclick = async () => {
   try { await run([...(D.views && D.views.includes(LIB.view) ? ['--view', LIB.view] : [])]); } catch (e) { $('libInfo').textContent = `Couldn't read the limbs: ${e.message}`; return; }
   await UI.win({ title: 'Which part of a person moves each part', body: box, buttons: [{ label: 'Done', value: true, primary: true }] });
   // The clip on show: again, with the new limbs.
-  if (changed && LIB.live && LIB.live.id && !/^rigkit:/.test(LIB.live.id)) await libPreview(LIB.live.id, LIB.live.label);
+  if (changed && LIB.live && LIB.live.id && !/^morshed:/.test(LIB.live.id)) await libPreview(LIB.live.id, LIB.live.label);
 };
 $('libFileIn').onchange = async () => {
   const f = $('libFileIn').files[0]; if (!f) return;

@@ -8,15 +8,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-scassist-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render|mocap|scenarios)([/\\]|$)/.test(f) });
-const cfgFile = path.join(tmp, 'rigkit.config.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-scassist-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render|mocap|scenarios)([/\\]|$)/.test(f) });
+const cfgFile = path.join(tmp, 'morshed.config.js');
 
 // The stand-in: keeps the prompt, answers with a layout (one step uses an animation scout doesn't have).
 const seen = path.join(tmp, 'prompt.txt');
 const fake = path.join(tmp, 'fake-chat.js');
 fs.writeFileSync(fake, `const fs = require('fs');
-const req = JSON.parse(fs.readFileSync(process.env.RIGKIT_CHAT_REQUEST, 'utf8'));
+const req = JSON.parse(fs.readFileSync(process.env.MORSHED_CHAT_REQUEST, 'utf8'));
 fs.writeFileSync(${JSON.stringify(seen)}, req.prompt);
 const ops = [
   { do: 'set', values: { duration: 6 } },
@@ -30,8 +30,8 @@ const ops = [
 ];
 process.stdout.write(JSON.stringify({ reply: 'Scout walks in while the narrator introduces them.', changed: true, ops_json: JSON.stringify(ops), missing: ['a wave: used idle'], beats: ['0-1s: Scout stands', '1-3s: Scout walks in'] }));
 `);
-process.env.RIGKIT_CHAT = `node ${fake}`;
-process.env.RIGKIT_CHAT_AGENT = '0';
+process.env.MORSHED_CHAT = `node ${fake}`;
+process.env.MORSHED_CHAT_AGENT = '0';
 
 const SC = require(path.join(tmp, 'js/lib/scenario'));
 const OPS = require(path.join(tmp, 'js/lib/ops'));

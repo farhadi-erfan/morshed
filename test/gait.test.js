@@ -1,4 +1,4 @@
-// Gaits with planted feet (gait.js, the topdown preset) and `rigkit gait`'s checks.
+// Gaits with planted feet (gait.js, the topdown preset) and `morshed gait`'s checks.
 'use strict';
 const assert = require('assert');
 const path = require('path');
@@ -41,9 +41,9 @@ const topdown = require('../js/presets/topdown');
   for (const p of ['footL', 'uFootL', 'sFootN', 'armL', 'uArmR', 'sArmN', 'body', 'sHead']) assert.ok(P.walk.parts[p], p);
 }
 
-// rigkit gait on the bundled examples.
+// morshed gait on the bundled examples.
 const root = path.join(__dirname, '..');
-const cfg = load(path.join(root, 'rigkit.config.js'));
+const cfg = load(path.join(root, 'morshed.config.js'));
 const scout = cfg.characters.find((c) => c.name === 'scout');
 {
   const r = C.analyse(cfg, scout);
@@ -93,7 +93,7 @@ const scout = cfg.characters.find((c) => c.name === 'scout');
 // and a view with no known direction reported, not skipped.
 {
   const fs = require('fs'), os = require('os');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-gait8-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-gait8-'));
   const rig = JSON.parse(fs.readFileSync(scout.rig, 'utf8'));
   // downRight: the down view moved diagonally (its feet keyed along x and y); dr: no direction.
   const clone = (n, pre) => { const c = JSON.parse(JSON.stringify(n)); const ren = (x) => { if (x.kind === 'part') { x.name = pre + x.name; (x.children || []).forEach(ren); } }; ren(c); return c; };

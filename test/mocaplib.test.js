@@ -11,7 +11,7 @@ const L = require('../js/lib/mocaplib');
 const ROOT = path.join(__dirname, '..');
 
 const idx = L.index();
-assert.ok(idx.clips.length >= 200 && idx.credits['100style'] && idx.credits.cmu, 'clips ship with rigkit');
+assert.ok(idx.clips.length >= 200 && idx.credits['100style'] && idx.credits.cmu, 'clips ship with morshed');
 for (const c of idx.clips) {
   const bvh = M.parse(fs.readFileSync(path.join(L.LIB, c.file), 'utf8'));
   const roles = M.bvhRoles(bvh);
@@ -40,13 +40,13 @@ let s = L.search('drunk');
 assert.ok(s.clips[0].where === 'embedded' && s.clips.some((c) => c.id === 'drunk-walk') && s.clips.some((c) => c.id === 'drunk-run') && s.clips.some((c) => c.id === '91_09'), 'shipped first, then CMU');
 assert.strictEqual(L.search('').total, idx.clips.length, 'no query: what ships');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-mlib-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-mlib-'));
 try {
   assert.strictEqual(L.resolve('walk', tmp).clip.id, 'walk');
   assert.throws(() => L.resolve('no-such-clip', tmp), /no clip/);
   assert.throws(() => L.resolve('999_99', tmp), /CMU has no clip/);
   // A CMU id comes from the cache once fetched ("7_1" is 07_01).
-  const cached = path.join(tmp, '.rigkit/mocap/cmu/07_01.bvh');
+  const cached = path.join(tmp, '.morshed/mocap/cmu/07_01.bvh');
   fs.mkdirSync(path.dirname(cached), { recursive: true });
   fs.copyFileSync(path.join(L.LIB, 'cmu/walk.bvh'), cached);
   assert.strictEqual(L.resolve('7_1', tmp).file, cached);
@@ -60,15 +60,15 @@ try {
   const CLI = require('../js/lib/cli');
   const log = console.log; let said = '';
   console.log = (m) => { said += m; };
-  try { CLI.animCmd(['cat', 'from-mocap', 'happy-walk', '--json', '--config', path.join(ROOT, 'rigkit.config.js')]); } finally { console.log = log; }
+  try { CLI.animCmd(['cat', 'from-mocap', 'happy-walk', '--json', '--config', path.join(ROOT, 'morshed.config.js')]); } finally { console.log = log; }
   const r = JSON.parse(said);
   assert.ok(/happy-walk \(CMU 82_12\)/.test(r.clip.file) && r.map.sLegN && r.frames > 30, said.slice(0, 200));
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
 const MCP = require('../js/lib/mcp');
-const core = MCP.core({ root: ROOT, config: path.join(ROOT, 'rigkit.config.js') });
+const core = MCP.core({ root: ROOT, config: path.join(ROOT, 'morshed.config.js') });
 (async () => {
-  const res = (await MCP.handle(core, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'rigkit_mocap', arguments: { query: 'zombie' } } })).result;
+  const res = (await MCP.handle(core, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'morshed_mocap', arguments: { query: 'zombie' } } })).result;
   assert.ok(!res.isError && /zombie-walk/.test(res.content[0].text) && /120_22/.test(res.content[0].text), res.content[0].text);
   console.log('mocap library: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

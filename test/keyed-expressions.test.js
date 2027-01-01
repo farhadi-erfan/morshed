@@ -13,7 +13,7 @@ assert.deepStrictEqual(S.switchKeys([{ t: 0.5, v: 'open' }, { t: 0.2, v: 'smile'
 assert.deepStrictEqual(S.switchKeys([{ t: 0, v: 'open' }, { t: 0.7, v: 'open' }], 'flat'), [{ t: 0, v: 'open' }]);
 
 const ROOT = path.join(__dirname, '..');
-const cfg = require(path.join(ROOT, 'rigkit.config.js'));
+const cfg = require(path.join(ROOT, 'morshed.config.js'));
 const c = cfg.characters.find((x) => typeof x !== 'string' && /cat/.test(x.rig));
 const ch = { ...c, name: 'cat', rig: path.resolve(ROOT, c.rig) };
 const rig = readRig(ch, { edits: false });

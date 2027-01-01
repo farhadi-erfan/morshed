@@ -1,4 +1,4 @@
-// rigkit parts: the Parts tab from the command line (parts-look.js, parts-shapes.js hold its larger pieces).
+// morshed parts: the Parts tab from the command line (parts-look.js, parts-shapes.js hold its larger pieces).
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -61,7 +61,7 @@ function partsCmd(argv) {
   if (sub === 'split') {
     const p = findPart(cfg, ch, pos[2]);
     if (p.files.length !== 1) throw new Error(`${pos[2]} is drawn in ${p.files.length} runs (${p.files.join(', ')}): name one`);
-    if (!opt.paths || !opt.name) throw new Error('give --paths 1,3 and --name <new part> (rigkit parts <char> paths <part> lists them)');
+    if (!opt.paths || !opt.name) throw new Error('give --paths 1,3 and --name <new part> (morshed parts <char> paths <part> lists them)');
     const r = OPS.splitPart(charDir, p.files[0], String(opt.paths).split(',').map(Number), opt.name);
     return out(r, opt.json, () => `split ${r.name} out of ${r.part} (path${r.paths.length > 1 ? 's' : ''} ${r.paths.join(', ')}): a child of ${p.node.name}, turning about its own middle`);
   }
@@ -74,7 +74,7 @@ function partsCmd(argv) {
   if (sub === 'redraw') {
     const RD = require('../redraw'), r = RD.redraw(ch, { cfg });
     if (!r.ok) throw new Error(r.error);
-    return say([`redrew ${ch.name} from its drawing code (parts edited by hand keep their edits)`, ...r.renamed.map((x) => `the drawing's "${x.to}" looks like its old "${x.from}" (${x.uses.join(', ')}): rigkit parts ${ch.name} relink ${x.from} ${x.to} keeps them`)].join('\n'));
+    return say([`redrew ${ch.name} from its drawing code (parts edited by hand keep their edits)`, ...r.renamed.map((x) => `the drawing's "${x.to}" looks like its old "${x.from}" (${x.uses.join(', ')}): morshed parts ${ch.name} relink ${x.from} ${x.to} keeps them`)].join('\n'));
   }
   // Two-sided hands (hands.js): a back and a palm per arm, the side following the forearm.
   if (sub === 'hands') {
@@ -86,28 +86,28 @@ function partsCmd(argv) {
     const size = opt.size !== undefined ? num(opt.size, 'size') : 1;
     if (!(size >= 0.3 && size <= 3)) throw new Error('--size: 0.3 to 3 times the usual');
     const r = H.add(cfg, ch, { size, color });
-    return out(r, opt.json, () => `drew ${r.added.join(', ')}\nEach hand is an expression (${Object.keys(r.groups).join(', ')}: back, palm). It turns with the forearm by itself; an animation can pick a side: poses "switches", or the Animate tab.\nRedraw or recolour them like any part. rigkit build puts them in the app.`);
+    return out(r, opt.json, () => `drew ${r.added.join(', ')}\nEach hand is an expression (${Object.keys(r.groups).join(', ')}: back, palm). It turns with the forearm by itself; an animation can pick a side: poses "switches", or the Animate tab.\nRedraw or recolour them like any part. morshed build puts them in the app.`);
   }
   if (sub === 'relink') {
     const r = require('../redraw').relink(ch, pos[2], pos[3]);
-    return say(`the drawing's "${r.to}" is the part "${r.key}" now: its animation, pivots, labels and edits stay${r.changed.length ? ` (${r.changed.join(', ')})` : ''}. rigkit build puts it in the app.`);
+    return say(`the drawing's "${r.to}" is the part "${r.key}" now: its animation, pivots, labels and edits stay${r.changed.length ? ` (${r.changed.join(', ')})` : ''}. morshed build puts it in the app.`);
   }
   if (sub === 'label' || sub === 'labels') return labelParts({ ch, opt, pos, say, sub });
   if (sub === 'hide' || sub === 'show') {
-    throw new Error(`${sub} is the studio's look-behind toggle and isn't saved, so there's nothing to do from the command line. To hide a part in the app, animate its opacity: rigkit anim ${ch.name} key <state> <part> --at 0 --opacity 0`);
+    throw new Error(`${sub} is the studio's look-behind toggle and isn't saved, so there's nothing to do from the command line. To hide a part in the app, animate its opacity: morshed anim ${ch.name} key <state> <part> --at 0 --opacity 0`);
   }
   if (['move', 'scale', 'rotate', 'mirror', 'order'].includes(sub)) return layoutParts({ cfg, ch, charDir, opt, pos, say, sub });
   if (sub === 'path') return pathPart({ cfg, ch, charDir, opt, pos, say });
   // Key shapes: a dynamic layer's shapes, blended by amounts the states key.
   if (sub === 'keys') {
     const list = OPS.keyList(cfg, ch);
-    return out(list, opt.json, () => list.length ? list.map((k) => `${k.file}: ${k.key} (${k.name})  ${k.works ? `reshapes ${k.part}; ${k.states.length ? `keyed in ${k.states.join(', ')}` : 'no state keys it yet'}` : 'NOT USED: it doesn\'t match the drawing (rigkit build says why)'}`).join('\n') : `${ch.name} has no key shapes (rigkit parts ${ch.name} key <part> <name> makes one)`);
+    return out(list, opt.json, () => list.length ? list.map((k) => `${k.file}: ${k.key} (${k.name})  ${k.works ? `reshapes ${k.part}; ${k.states.length ? `keyed in ${k.states.join(', ')}` : 'no state keys it yet'}` : 'NOT USED: it doesn\'t match the drawing (morshed build says why)'}`).join('\n') : `${ch.name} has no key shapes (morshed parts ${ch.name} key <part> <name> makes one)`);
   }
   if (sub === 'key') return keyPart({ cfg, ch, charDir, opt, pos, say });
   // Shape variants: a part's look for some states only.
   if (sub === 'variants') {
     const list = OPS.variantList(cfg, ch);
-    return out(list, opt.json, () => list.length ? list.map((v) => `${v.group}: ${v.option} (${v.name})  ${v.states.length ? `shown in ${v.states.join(', ')}` : 'no state shows it'}`).join('\n') : `${ch.name} has no shape variants (rigkit parts ${ch.name} variant <part> <name> --state <state> makes one)`);
+    return out(list, opt.json, () => list.length ? list.map((v) => `${v.group}: ${v.option} (${v.name})  ${v.states.length ? `shown in ${v.states.join(', ')}` : 'no state shows it'}`).join('\n') : `${ch.name} has no shape variants (morshed parts ${ch.name} variant <part> <name> --state <state> makes one)`);
   }
   if (sub === 'variant') return variantPart({ cfg, ch, charDir, opt, pos, say });
   if (sub === 'edited') {
@@ -119,11 +119,11 @@ function partsCmd(argv) {
     });
   }
   if (sub === 'revert' || sub === 'keep') {
-    if (!pos[2]) throw new Error(`${sub} <part> (rigkit parts ${ch.name} edited lists the edited ones)`);
+    if (!pos[2]) throw new Error(`${sub} <part> (morshed parts ${ch.name} edited lists the edited ones)`);
     const p = findPart(cfg, ch, pos[2]);
     const files = p.files.length === 1 ? p.files : p.files.filter((f) => f === pos[2]);
     if (files.length !== 1) throw new Error(`${pos[2]} is drawn in ${p.files.length} runs (${p.files.join(', ')}): name one`);
-    if (sub === 'revert') { OPS.revertShapes(charDir, files[0]); return say(`${files[0]} is back to its drawing (draw.py's shapes; its move, if any, stays). rigkit build puts it in the app.`); }
+    if (sub === 'revert') { OPS.revertShapes(charDir, files[0]); return say(`${files[0]} is back to its drawing (draw.py's shapes; its move, if any, stays). morshed build puts it in the app.`); }
     OPS.keepShapes(charDir, files[0]);
     return say(`${files[0]}: your edited shapes stay, now counted as made on today's drawing`);
   }
@@ -136,7 +136,7 @@ function partsCmd(argv) {
     const op = pos[3];
     if (!op || op === 'list') return partsCmd([pos[0], 'paths', file, ...(opt.json ? ['--json'] : [])]);
     const idx = String(pos[4] ?? '').split(',').filter((x) => x !== '').map(Number);
-    if (!idx.length) throw new Error(`which paths? (rigkit parts ${ch.name} paths ${file})`);
+    if (!idx.length) throw new Error(`which paths? (morshed parts ${ch.name} paths ${file})`);
     const svg = OPS.svgText(charDir, file);
     let next;
     if (op === 'move') next = OPS.transformPaths(svg, idx, { dx: opt.dx ? num(opt.dx, 'dx') : 0, dy: opt.dy ? num(opt.dy, 'dy') : 0 });
@@ -156,7 +156,7 @@ function partsCmd(argv) {
 // drawn where it was (the build makes a draw rule for that).
 function parentCmd(cfg, ch, charDir, pos, opt, say) {
   const [name, to] = [pos[2], pos[3]];
-  if (!name || (!to && !opt.clear)) throw new Error(`parent <part> <new parent>, or parent <part> --clear (rigkit parts ${ch.name} list shows the tree)`);
+  if (!name || (!to && !opt.clear)) throw new Error(`parent <part> <new parent>, or parent <part> --clear (morshed parts ${ch.name} list shows the tree)`);
   const p = findPart(cfg, ch, name);
   if (p.node.follows) throw new Error(`${name} is a draw rule's follow group (it plays ${p.node.follows}'s motion), not a part`);
   const key = p.node.name;
@@ -180,7 +180,7 @@ function parentCmd(cfg, ch, charDir, pos, opt, say) {
   const back = () => {
     dropInside();
     const f = PE.write(charDir, pe);
-    return say(`${key} is back under ${homeName || 'its draw.py parent'}${f ? `; saved to ${rel(f)}` : ' (no parts edits left)'}. rigkit build puts it in the app.`);
+    return say(`${key} is back under ${homeName || 'its draw.py parent'}${f ? `; saved to ${rel(f)}` : ' (no parts edits left)'}. morshed build puts it in the app.`);
   };
   if (opt.clear) {
     if (!was) return say(`${key} wasn't moved (it's under ${homeName || 'nothing'}, as draw.py has it)`);
@@ -199,7 +199,7 @@ function parentCmd(cfg, ch, charDir, pos, opt, say) {
   const f = PE.write(charDir, pe);
   const now = findPart(cfg, ch, key);
   const slot = now.parent && now.parent.follows ? `; drawn where it was (outside ${to}, in ${now.parent.name}, which plays ${to}'s motion)` : '';
-  return say(`${key} is now a child of ${q.node.name} (was ${homeName}): its rest pose stays, and it moves with ${q.node.name}${slot}; saved to ${rel(f)}. rigkit build puts it in the app.`);
+  return say(`${key} is now a child of ${q.node.name} (was ${homeName}): its rest pose stays, and it moves with ${q.node.name}${slot}; saved to ${rel(f)}. morshed build puts it in the app.`);
 }
 
 module.exports = { partsCmd };

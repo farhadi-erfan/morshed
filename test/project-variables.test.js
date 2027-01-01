@@ -1,4 +1,4 @@
-// A project drops variables its config (or preset) defines: rigkit.project.json
+// A project drops variables its config (or preset) defines: morshed.project.json
 // "inputs": {name: null}; the basic preset has no "holding".
 'use strict';
 const assert = require('assert');

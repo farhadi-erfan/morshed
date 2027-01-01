@@ -1,13 +1,13 @@
 # Example prop: a treasure chest, seen from above at a slant. Props don't
 # need a preset's part names: build the tree with Part yourself and give the
-# prop its own states and poses (anim.js, wired in ../../rigkit.config.js).
+# prop its own states and poses (anim.js, wired in ../../morshed.config.js).
 #
 #   python3 draw.py [--preview] [--parts]
 import os, sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'python'))  # rigkit, without installing
-from rigkit import Character, Part  # noqa: E402
-from rigkit.vec import ellipse, fill, line, set_style  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'python'))  # morshed, without installing
+from morshed import Character, Part  # noqa: E402
+from morshed.vec import ellipse, fill, line, set_style  # noqa: E402
 
 WOOD = '#B9733E'
 WOOD_DARK = '#8E5530'

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Parts editor</title>
-<link rel="stylesheet" href="/rigkit/editor/theme.css">
-<script src="/rigkit/editor/theme.js"></script>
-<link rel="stylesheet" href="/rigkit/editor/ui.css">
-<script src="/rigkit/editor/ui.js"></script>
-<script src="/rigkit/editor/shape-editor.js"></script>
+<link rel="stylesheet" href="/morshed/editor/theme.css">
+<script src="/morshed/editor/theme.js"></script>
+<link rel="stylesheet" href="/morshed/editor/ui.css">
+<script src="/morshed/editor/ui.js"></script>
+<script src="/morshed/editor/shape-editor.js"></script>
 <style>
   * { box-sizing: border-box; }
   /* Animate's layout: Layers on the left, the stage (a toolbar over the canvas), Properties on the right */
@@ -108,10 +108,10 @@
   <div class="foot"><span id="status" class="hint" role="status"></span><button class="b primary" id="save" title="Save the layout (Ctrl/⌘ S): every tab follows">Save layout</button></div>
 </aside>
 <script>
-const U = (p) => (window.RIGKIT_BASE || '') + p;
+const U = (p) => (window.MORSHED_BASE || '') + p;
 // The studio ignores live updates caused by this page's own writes.
-window.RIGKIT_OWN = 0;
-{ const f0 = window.fetch; window.fetch = (u, o) => { if (o && o.method && o.method !== 'GET') window.RIGKIT_OWN = Date.now(); return f0(u, o); }; } // under the studio's base path (rigkit editor --base)
+window.MORSHED_OWN = 0;
+{ const f0 = window.fetch; window.fetch = (u, o) => { if (o && o.method && o.method !== 'GET') window.MORSHED_OWN = Date.now(); return f0(u, o); }; } // under the studio's base path (morshed editor --base)
 
 // Layout entries: [name, left, top, scale, rotate?, group?] in stage pixels,
 // pivot at the part's top centre; scale is a number or [sx, sy] (negative sx
@@ -181,7 +181,7 @@ async function open(name) {
   ch = name;
   const lr = await fetch(`${base()}/layout.json`);
   layout = await lr.json();
-  const warn = decodeURIComponent(lr.headers.get('X-Rigkit-Warnings') || '');
+  const warn = decodeURIComponent(lr.headers.get('X-Morshed-Warnings') || '');
   layout.forEach((e) => { while (e.length < 6) e.push(e.length === 3 ? 1 : e.length === 4 ? 0 : ''); });
   WAS = JSON.stringify(layout); UNSEEN = null;
   try { ref = await (await fetch(`${base()}/reference.json`)).json(); if (ref.stage) [STAGE.w, STAGE.h] = ref.stage; if (!ref.image) throw new Error('no reference image'); refImg = await load(`${base()}/reference-image?t=${Date.now()}`); if (!ref.crop) ref.crop = [0, 0, refImg.naturalWidth, refImg.naturalHeight]; }
@@ -194,7 +194,7 @@ async function open(name) {
   shown = {}; picked.clear();
   for (const e of layout) if (group(e) && !(group(e) in shown)) shown[group(e)] = option(e);
   hidden.clear(); locked.clear(); more.clear(); buildGroups(); sel = -1; dirty = false; past = []; future = []; status(''); fit(); draw();
-  window.RIGKIT_READY = null; await loadLayers(); await loadDrawing(); window.RIGKIT_READY = name; tellView();
+  window.MORSHED_READY = null; await loadLayers(); await loadDrawing(); window.MORSHED_READY = name; tellView();
   if (warn) status('Some edits are for parts the drawing no longer has: ' + [...new Set(warn.split('\n').map((w) => w.split(':')[0]).filter(Boolean))].join(', ') + '. They are kept but not shown.');
 }
 
@@ -215,7 +215,7 @@ function showView(v) {
   tellView();
   status(c ? `${v} is a copy of ${c.from} until it's drawn on its own: these are ${c.from}'s parts${refHas(v) ? `, over ${v}'s reference` : ''}.` : '');
 }
-const tellView = () => { try { window.parent.postMessage({ rigkit: 'view-shown', view: shown.copy || curView() }, location.origin); } catch (e) { /* standalone */ } };
+const tellView = () => { try { window.parent.postMessage({ morshed: 'view-shown', view: shown.copy || curView() }, location.origin); } catch (e) { /* standalone */ } };
 const refHas = (v) => !!(ref && ((ref.views && ref.views[v]) || refByView[v]));
 function buildGroups() {
   const box = $('groups'); box.innerHTML = '';
@@ -292,7 +292,7 @@ function drawRef() {
 // The stage behind the parts: the theme's stage setting (a checker as a pattern).
 let checker = null;
 function stageFill(c) {
-  if (RigkitTheme.stage !== 'checker') return RigkitTheme.color('--stage');
+  if (MorshedTheme.stage !== 'checker') return MorshedTheme.color('--stage');
   if (!checker) {
     const t = document.createElement('canvas'); t.width = t.height = 16;
     const g = t.getContext('2d'); g.fillStyle = '#f5f5f5'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#d9d9d9'; g.fillRect(0, 0, 8, 8); g.fillRect(8, 8, 8, 8);
@@ -300,7 +300,7 @@ function stageFill(c) {
   }
   return checker;
 }
-window.addEventListener('rigkit-theme', () => { if (typeof draw === 'function' && typeof layout !== 'undefined' && layout) draw(); });
+window.addEventListener('morshed-theme', () => { if (typeof draw === 'function' && typeof layout !== 'undefined' && layout) draw(); });
 
 function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -312,7 +312,7 @@ function draw() {
     if (!visible(e)) return;
     ctx.save(); transform(ctx, e); ctx.drawImage(imgs[file(e)], 0, 0);
     if (n === sel || (sel >= 0 && more.has(e[0]))) {
-      ctx.strokeStyle = RigkitTheme.color('--blue-ink'); ctx.lineWidth = 2 / view.k / Math.abs(scl(e)[0]);
+      ctx.strokeStyle = MorshedTheme.color('--blue-ink'); ctx.lineWidth = 2 / view.k / Math.abs(scl(e)[0]);
       ctx.setLineDash([6 / view.k, 4 / view.k]);
       ctx.strokeRect(0, 0, imgs[file(e)].naturalWidth, imgs[file(e)].naturalHeight);
     }
@@ -578,14 +578,14 @@ async function saveNow() {
   STUCK = JSON.parse(decodeURIComponent(r.headers.get('x-not-placed') || '[]'));
   dirty = false; WAS = JSON.stringify(layout);
   // In the studio, saving applies it: the studio builds the character right away.
-  if (parent !== window) { SAVING = 'Updating every tab…'; setTimeout(() => { if (SAVING === 'Updating every tab…') SAVING = ''; }, 60000); status('Saved. Updating every tab…'); parent.postMessage({ rigkit: 'parts-saved', character: ch }, '*'); }
+  if (parent !== window) { SAVING = 'Updating every tab…'; setTimeout(() => { if (SAVING === 'Updating every tab…') SAVING = ''; }, 60000); status('Saved. Updating every tab…'); parent.postMessage({ morshed: 'parts-saved', character: ch }, '*'); }
   else savedSay('Saved. Press Build to put it in the app.');
 }
 
 
 
 // ---- Layers: the view's parts as a tree (front at the top) --------------------
-// From /edit/<id>/layers.json (needs the character in rigkit.config.js):
+// From /edit/<id>/layers.json (needs the character in morshed.config.js):
 // {views: {view: node}}, node = {name (after renames), orig (draw.py's),
 // files (this editor's entries for it), studio, expr?, children}. Without a
 // config entry the panel lists the layout's entries flat.
@@ -735,7 +735,7 @@ async function exprCmd(args, plain = false) { // plain: another parts command, n
   if (was.view) { shown.view = was.view; shown.copy = was.copy; picked.add('view'); }
   buildGroups();
   if (mine) { const i = layout.findIndex((e) => e[0] === mine); if (i >= 0 && visible(layout[i])) { pick(i, false); draw(); renderLayers(); } }
-  if (parent !== window) parent.postMessage({ rigkit: 'parts-saved', character: ch }, '*');
+  if (parent !== window) parent.postMessage({ morshed: 'parts-saved', character: ch }, '*');
   return j ? j.out : true;
 }
 const lookNode = (g, o) => { let hit = null; const walk = (n) => { if (n.expr && n.expr.group === g && (n.expr.options || [n.expr.option]).includes(o) && n.files.length) hit = hit || n; n.children.forEach(walk); }; if (LY.tree && LY.tree.views[curView()]) walk(LY.tree.views[curView()]); return hit; };
@@ -955,7 +955,7 @@ async function doRename(from, to) {
   const res = await r.json();
   if (node && node.studio) renameFile(node.orig, to);
   await loadLayers();
-  if (window.top !== window) window.parent.postMessage({ rigkit: 'parts-renamed', from, to }, location.origin);
+  if (window.top !== window) window.parent.postMessage({ morshed: 'parts-renamed', from, to }, location.origin);
   return res;
 }
 // A studio-made part's file is renamed: the layout, the pictures and the undo history follow.
@@ -1209,17 +1209,17 @@ $('help').onclick = showKeys;
 cv.addEventListener('dblclick', (ev) => { const n = hit(toStage(ev)); if (n >= 0) { sel = n; draw(); openShapes(); } });
 // The studio's Animate stage: double-click a part there opens it here, at rest.
 // part: its name (after renames); run: one of its files, if the studio knows.
-// The studio shows one view (its agent moved here: rigkit_agent_show).
+// The studio shows one view (its agent moved here: morshed_agent_show).
 addEventListener('message', async (ev) => {
-  if (ev.source !== window.parent || !ev.data || ev.data.rigkit !== 'show-view') return;
+  if (ev.source !== window.parent || !ev.data || ev.data.morshed !== 'show-view') return;
   if (!LY.tree) await loadLayers();
   if (!LY.tree || !(LY.tree.views[ev.data.view] || (LY.tree.clones || {})[ev.data.view])) return;
   showView(ev.data.view);
 });
 addEventListener('message', async (ev) => {
   // select-part: only pick it, among the others (following an edit). isolate: open its shapes to edit.
-  const only = ev.data && ev.data.rigkit === 'select-part';
-  if (ev.source !== window.parent || !ev.data || (ev.data.rigkit !== 'isolate' && !only)) return;
+  const only = ev.data && ev.data.morshed === 'select-part';
+  if (ev.source !== window.parent || !ev.data || (ev.data.morshed !== 'isolate' && !only)) return;
   if (only && SE) return;
   if (!LY.tree) await loadLayers();
   let files = [];
@@ -1237,7 +1237,7 @@ addEventListener('message', async (ev) => {
 });
 $('askPart').onclick = () => {
   const e = sel >= 0 ? layout[sel] : null;
-  window.parent.postMessage({ rigkit: 'ask-part', part: e ? file(e) : '', view: e ? (group(e) === 'view' ? option(e) : e[6] || '') : shown.copy || shown.view || '' }, location.origin);
+  window.parent.postMessage({ morshed: 'ask-part', part: e ? file(e) : '', view: e ? (group(e) === 'view' ? option(e) : e[6] || '') : shown.copy || shown.view || '' }, location.origin);
 };
 
 $('save').onclick = save;
@@ -1248,7 +1248,7 @@ function saveButton() {
 }
 setInterval(saveButton, 200);
 // The studio says when the saved layout is in the character.
-addEventListener('message', (ev) => { if (ev.source === parent && ev.data && ev.data.rigkit === 'parts-applied') { SAVING = ''; saveButton(); if (ev.data.ok && !dirty) loadLayers({ quiet: true }); ev.data.ok ? savedSay('Saved, in every tab.') : status('Saved, but applying it failed: ' + (ev.data.error || 'press Build failed at the top to see why')); } });
+addEventListener('message', (ev) => { if (ev.source === parent && ev.data && ev.data.morshed === 'parts-applied') { SAVING = ''; saveButton(); if (ev.data.ok && !dirty) loadLayers({ quiet: true }); ev.data.ok ? savedSay('Saved, in every tab.') : status('Saved, but applying it failed: ' + (ev.data.error || 'press Build failed at the top to see why')); } });
 $('refop').oninput = draw; $('refTop').onchange = draw;
 $('char').onchange = async () => { if (!dirty || (await UI.confirm('Discard the unsaved changes?', 'The changes to these parts aren\'t saved.', { ok: 'Discard', danger: true }))) open($('char').value); else $('char').value = ch; };
 addEventListener('resize', () => { fit(); draw(); });
@@ -1278,10 +1278,10 @@ UI.resizable($('left'), { key: 'pLeft', edge: 'right' }); UI.resizable($('right'
 
 // Colour variants live in the studio (it builds and previews them).
 // The character's drawing (the studio says whether it has one).
-for (const [id, msg] of [['drawBtn', 'from-drawing'], ['previewBtn', 'previews']]) document.getElementById(id).onclick = () => parent.postMessage({ rigkit: msg }, location.origin);
-addEventListener('message', (ev) => { if (ev.source === parent && parent !== window && ev.data && ev.data.rigkit === 'has-drawing') for (const id of ['drawBtn', 'previewBtn']) document.getElementById(id).hidden = !ev.data.on; });
-(() => { const b = document.getElementById('handsBtn'); if (parent === window) { b.hidden = true; return; } b.onclick = () => parent.postMessage({ rigkit: 'hands' }, '*'); })();
-(() => { const b = document.getElementById('colorsBtn'); if (!b) return; if (parent === window) { b.hidden = true; return; } b.onclick = () => parent.postMessage({ rigkit: 'colors' }, '*'); })();
+for (const [id, msg] of [['drawBtn', 'from-drawing'], ['previewBtn', 'previews']]) document.getElementById(id).onclick = () => parent.postMessage({ morshed: msg }, location.origin);
+addEventListener('message', (ev) => { if (ev.source === parent && parent !== window && ev.data && ev.data.morshed === 'has-drawing') for (const id of ['drawBtn', 'previewBtn']) document.getElementById(id).hidden = !ev.data.on; });
+(() => { const b = document.getElementById('handsBtn'); if (parent === window) { b.hidden = true; return; } b.onclick = () => parent.postMessage({ morshed: 'hands' }, '*'); })();
+(() => { const b = document.getElementById('colorsBtn'); if (!b) return; if (parent === window) { b.hidden = true; return; } b.onclick = () => parent.postMessage({ morshed: 'colors' }, '*'); })();
 </script>
 </body>
 </html>

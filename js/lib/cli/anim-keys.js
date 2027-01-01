@@ -1,4 +1,4 @@
-// rigkit anim: keys, values, stopwatches and the timing table.
+// morshed anim: keys, values, stopwatches and the timing table.
 'use strict';
 const E = require('../edits');
 const path = require('path');
@@ -31,7 +31,7 @@ function keyState({ ch, edits, opt, parts, pos, say, sub, table }) {
   if (opt.shape !== undefined) {
     for (const pair of String(opt.shape).split(',')) {
       const [k, v] = pair.split(/[:=]/);
-      if (!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(k || '') || v === undefined) throw new Error('--shape <key>:<0..1>[,<key>:<0..1>] (rigkit parts <char> keys lists the key shapes)');
+      if (!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(k || '') || v === undefined) throw new Error('--shape <key>:<0..1>[,<key>:<0..1>] (morshed parts <char> keys lists the key shapes)');
       const x = num(v, 'shape');
       if (x < 0 || x > 1) throw new Error(`--shape ${k}: 0 (the drawing) to 1 (all of the key shape)`);
       vals[`k:${k}`] = x;
@@ -82,7 +82,7 @@ function setValue({ ch, edits, opt, parts, pos, say, sub, table }) {
   const PR = require('../../../editor/props');
   const [st, part] = pos.slice(2);
   const e = table[st];
-  if (!e) throw new Error(`no state "${st}" (rigkit anim ${ch.name} states)`);
+  if (!e) throw new Error(`no state "${st}" (morshed anim ${ch.name} states)`);
   if (!parts.has(part)) throw new Error(`${ch.name} has no part "${part}"`);
   const at = opt.at ?? opt.t;
   const t = at === undefined || at === true ? null : tOf(at, e.frames);
@@ -167,19 +167,19 @@ function setValue({ ch, edits, opt, parts, pos, say, sub, table }) {
 function timingTable({ ch, edits, opt, parts, pos, say, sub, table }) {
   const T = require('../timing');
   const st = pos[2], e = table[st];
-  if (!e) throw new Error(`no state "${st}" (rigkit anim ${ch.name} states)`);
+  if (!e) throw new Error(`no state "${st}" (morshed anim ${ch.name} states)`);
   if (sub === 'timing') {
     let rows = T.table(e);
     if (opt.part) rows = rows.filter((r) => r.part === opt.part);
     const mine = (edits[st] && edits[st].parts) || {};
     rows = rows.map((r) => ({ ...r, edited: !!(mine[r.part] && mine[r.part][r.channel] !== undefined) }));
-    return out({ state: st, frames: e.frames, loop: !!e.loop, rows }, opt.json, () => `${st}: ${e.frames} frames (60 fps)${e.loop ? ', loops' : ''}\n` + ['part', 'channel', 'seg', 'start', 'dur', 'from', 'to', 'easing'].map((h, i) => h.padEnd([12, 8, 4, 6, 6, 9, 9, 8][i])).join('') + '\n' + rows.map((r) => [r.part, r.channel, String(r.segment), String(r.start), String(r.duration), String(r.from), String(r.to), r.easing + (r.edited ? ' *' : '')].map((x, i) => x.padEnd([12, 8, 4, 6, 6, 9, 9, 8][i])).join('')).join('\n') + '\n(* edited; segments count from 1; rigkit anim <char> timing-set changes one)');
+    return out({ state: st, frames: e.frames, loop: !!e.loop, rows }, opt.json, () => `${st}: ${e.frames} frames (60 fps)${e.loop ? ', loops' : ''}\n` + ['part', 'channel', 'seg', 'start', 'dur', 'from', 'to', 'easing'].map((h, i) => h.padEnd([12, 8, 4, 6, 6, 9, 9, 8][i])).join('') + '\n' + rows.map((r) => [r.part, r.channel, String(r.segment), String(r.start), String(r.duration), String(r.from), String(r.to), r.easing + (r.edited ? ' *' : '')].map((x, i) => x.padEnd([12, 8, 4, 6, 6, 9, 9, 8][i])).join('')).join('\n') + '\n(* edited; segments count from 1; morshed anim <char> timing-set changes one)');
   }
   const [part, channel, seg] = pos.slice(3);
   const c = CH[channel] || channel;
   if (!parts.has(part)) throw new Error(`${ch.name} has no part "${part}"`);
   const cur = ((e.parts || {})[part] || {})[c];
-  if (cur === undefined) throw new Error(`${part} has no ${c} channel in ${st} (key it first: rigkit anim ${ch.name} key ${st} ${part} --at 0 --${c} <value>)`);
+  if (cur === undefined) throw new Error(`${part} has no ${c} channel in ${st} (key it first: morshed anim ${ch.name} key ${st} ${part} --at 0 --${c} <value>)`);
   const change = {};
   if (opt.start !== undefined) change.start = T.frames(opt.start);
   if (opt.duration !== undefined) change.duration = T.frames(opt.duration);

@@ -1,11 +1,11 @@
-// rigkit capture <video>: a video of a person tracked on the command line
+// morshed capture <video>: a video of a person tracked on the command line
 // (for agents and scripts), the same way the studio's Capture does it: the
 // studio's own tracking code (editor/capture.js, MediaPipe's pose and face
-// landmarkers) in headless Chrome or Chromium (rigkit render --setup), fed
+// landmarkers) in headless Chrome or Chromium (morshed render --setup), fed
 // frames that ffmpeg cut from the video, cropped and trimmed. The tracker
 // (MediaPipe's code and two models, about 20 MB, Apache-2.0) downloads once
-// into ~/.cache/rigkit/capture; after that nothing goes over the network.
-// -> a take (<name>.pose.json, posetake.js) for rigkit anim <char> from-mocap.
+// into ~/.cache/morshed/capture; after that nothing goes over the network.
+// -> a take (<name>.pose.json, posetake.js) for morshed anim <char> from-mocap.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -26,7 +26,7 @@ const FILES = {
   'face.task': 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task',
 };
 const VIDEO = /\.(mp4|mov|m4v|webm|mkv|avi|mpe?g|gif)$/i;
-const cacheDir = () => process.env.RIGKIT_CAPTURE_CACHE || path.join(os.homedir(), '.cache', 'rigkit', 'capture', VER);
+const cacheDir = () => process.env.MORSHED_CAPTURE_CACHE || path.join(require('./oldname').home('.cache'), 'capture', VER);
 
 // The tracker's files, downloaded the first time.
 function ensureTracker(say = () => {}) {
@@ -66,7 +66,7 @@ function cut(file, dir, { fps, from, to, crop }) {
   return fs.readdirSync(dir).filter((f) => /^\d+\.jpg$/.test(f)).sort();
 }
 
-const ORIGIN = 'http://rigkit.capture';
+const ORIGIN = 'http://morshed.capture';
 // opts: {out, from, to, crop, fps, face, say, root}. -> {file, take, seconds, frames, body, faces}
 async function capture(video, { out = null, from = null, to = null, crop = null, fps = 30, face = true, say = () => {}, root = process.cwd() } = {}) {
   if (!fs.existsSync(video)) throw new Error(`no video ${video}`);
@@ -78,14 +78,14 @@ async function capture(video, { out = null, from = null, to = null, crop = null,
   const seconds = (to != null ? Math.min(to, info.duration || to) : info.duration || 0) - (from || 0);
   if (seconds * fps > 3600) throw new Error(`that's about ${Math.round(seconds * fps)} frames (at most 3600): pick a part with --from/--to, or a lower --fps`);
   const dir = ensureTracker(say);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-capture-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-capture-'));
   let browser = null;
   try {
     say(`cutting ${seconds.toFixed(1)} s at ${fps} fps${box ? `, cropped to ${box[2]}x${box[3]}` : ''}...`);
     const frames = cut(video, tmp, { fps, from, to, crop: box });
     if (!frames.length) throw new Error('no frames in that part of the video');
     const pw = R.find('playwright-core', root);
-    if (!pw) throw new Error(`rigkit capture needs playwright-core and a browser: ${R.SETUP_HINT}`);
+    if (!pw) throw new Error(`morshed capture needs playwright-core and a browser: ${R.SETUP_HINT}`);
     const { chromium } = require(pw);
     const L = await R.launch(chromium);
     browser = L.browser;
@@ -127,7 +127,7 @@ async function capture(video, { out = null, from = null, to = null, crop = null,
       return { frames: out, W, H };
     }, { origin: ORIGIN, names: frames, fps, face });
     if (errors.length && !res.frames.length) throw new Error(errors[0]);
-    const take = { 'rigkit-pose': 1, fps, width: res.W, height: res.H, source: 'video', name: path.basename(video).replace(/\.[^.]+$/, ''), frames: res.frames };
+    const take = { 'morshed-pose': 1, fps, width: res.W, height: res.H, source: 'video', name: path.basename(video).replace(/\.[^.]+$/, ''), frames: res.frames };
     if (crop) take.crop = box;
     const body = res.frames.filter((f) => f.w).length, faces = res.frames.filter((f) => f.f).length;
     const file = out || path.join(path.dirname(path.resolve(video)), `${take.name}.pose.json`);

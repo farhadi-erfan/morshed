@@ -1,4 +1,4 @@
-// A project's own views (rigkit.project.json "views.drawn"): new characters
+// A project's own views (morshed.project.json "views.drawn"): new characters
 // are drawn in them, and an animation made for a view a character lacks plays
 // on the nearest one it has, with its keys renamed into that view's parts.
 'use strict';
@@ -28,8 +28,8 @@ assert.match(G.turnaround('a cat', VK.SETS['front-quarter-side'].views), /three 
 
 // A scratch project: a side-only character and a front, quarter and side one.
 const K = path.resolve(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-views-'));
-const cfgFile = path.join(tmp, 'rigkit.config.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-views-'));
+const cfgFile = path.join(tmp, 'morshed.config.js');
 fs.writeFileSync(cfgFile, `module.exports = { ...require(${JSON.stringify(path.join(K, 'js/presets/biped'))}), characters: [], out: 'build' };\n`);
 const N = require('../js/lib/newchar');
 const setViews = (set) => P.write(cfgFile, { views: { drawn: VK.SETS[set].views } });

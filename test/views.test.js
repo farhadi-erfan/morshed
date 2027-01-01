@@ -1,4 +1,4 @@
-// Cloned views for more facing directions (issue #56): rigkit rig <char> view.
+// Cloned views for more facing directions (issue #56): morshed rig <char> view.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -6,13 +6,13 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-views-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-views-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
-const rk = (...a) => execFileSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const rk = (...a) => execFileSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const fails = (...a) => { try { rk(...a); return ''; } catch (e) { return e.stderr; } };
 const C = require(path.join(tmp, 'js/lib/config'));
-const cfg = () => C.load(path.join(tmp, 'rigkit.config.js'));
+const cfg = () => C.load(path.join(tmp, 'morshed.config.js'));
 const scout = () => cfg().characters.find((c) => c.name === 'scout');
 
 const before = JSON.parse(rk('rig', 'scout', 'view', 'list', '--json'));

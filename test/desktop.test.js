@@ -1,6 +1,6 @@
 // The desktop app's decisions (desktop/lib.js), without Electron: what a path
-// opens, version checks (a project's own newer rigkit, a project file saved by
-// a newer rigkit), the update plan and the menu's shape; and the home server
+// opens, version checks (a project's own newer morshed, a project file saved by
+// a newer morshed), the update plan and the menu's shape; and the home server
 // starting the studios with the extra environment the app gives them.
 'use strict';
 const assert = require('assert');
@@ -8,8 +8,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-desktop-'));
-process.env.RIGKIT_CONFIG_DIR = path.join(tmp, 'cfg');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-desktop-'));
+process.env.MORSHED_CONFIG_DIR = path.join(tmp, 'cfg');
 const L = require(path.join(ROOT, 'desktop', 'lib'));
 const H = require(path.join(ROOT, 'js', 'lib', 'home'));
 const B = require(path.join(ROOT, 'js', 'lib', 'barare'));
@@ -41,19 +41,19 @@ assert.strictEqual(L.cmpVersion('1.0.0', '0.99.9'), 1);
 assert.strictEqual(L.cmpVersion('0.21.0-beta', '0.21'), 0);
 const app = require(path.join(ROOT, 'package.json')).version;
 assert.deepStrictEqual(L.versionCheck(proj), { runs: 'app', app });
-// A project file saved by a newer rigkit: blocked, with words to say why.
+// A project file saved by a newer morshed: blocked, with words to say why.
 { const q = B.open(path.join(proj, 'pip.barare')); q.meta('format', B.FORMAT + 1); q.close(); }
 const v = L.versionCheck(proj);
 assert.ok(v.blocked && v.newer && /newer Morshed/.test(v.blocked) && !/\.barare|JSON/i.test(v.blocked.replace('pip.barare', '')), JSON.stringify(v));
 { const q = require(path.join(ROOT, 'js', 'lib', 'state')).sqlite(); const d = new q(path.join(proj, 'pip.barare')); d.prepare("UPDATE meta SET value = ? WHERE key = 'format'").run(JSON.stringify(B.FORMAT)); d.close(); }
-// A project with its own rigkit runs it; a newer one is said, not blocked.
-const own = path.join(proj, 'node_modules', 'rigkit');
+// A project with its own morshed runs it; a newer one is said, not blocked.
+const own = path.join(proj, 'node_modules', 'morshed');
 fs.mkdirSync(path.join(own, 'bin'), { recursive: true });
-fs.writeFileSync(path.join(own, 'bin', 'rigkit.js'), '');
+fs.writeFileSync(path.join(own, 'bin', 'morshed.js'), '');
 fs.writeFileSync(path.join(own, 'package.json'), JSON.stringify({ version: '99.0.0' }));
 const v2 = L.versionCheck(proj);
 assert.deepStrictEqual(v2, { runs: 'project', app, project: '99.0.0', newer: true });
-assert.strictEqual(H.rigkitFor(proj), path.join(own, 'bin', 'rigkit.js'));
+assert.strictEqual(H.morshedFor(proj), path.join(own, 'bin', 'morshed.js'));
 fs.writeFileSync(path.join(own, 'package.json'), JSON.stringify({ version: app }));
 assert.ok(!L.versionCheck(proj).newer);
 
@@ -64,7 +64,7 @@ assert.ok(!L.versionCheck(proj).newer);
   assert.strictEqual(L.shellPath(say('')), null);
   assert.strictEqual(L.shellPath({ ...say(''), platform: 'win32' }), null);
 }
-// The packaged app carries what rigkit needs, opens project files, and isn't set to publish or sign with an account.
+// The packaged app carries what morshed needs, opens project files, and isn't set to publish or sign with an account.
 {
   const pk = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8')), b = pk.build, root = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const inside = b.extraResources[0].filter;
@@ -85,12 +85,12 @@ const updates = (async () => {
   const U = require(path.join(ROOT, 'desktop', 'update')), cp = require('child_process');
   const make = (dir, version, home = 'module.exports = {};') => {
     for (const d of ['bin', 'js/lib', 'editor', 'test']) fs.mkdirSync(path.join(dir, d), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'bin/rigkit.js'), ''); fs.writeFileSync(path.join(dir, 'js/lib/home.js'), home); fs.writeFileSync(path.join(dir, 'js/lib/serve.js'), ''); fs.writeFileSync(path.join(dir, 'editor/studio.html'), ''); fs.writeFileSync(path.join(dir, 'test/x.js'), '');
+    fs.writeFileSync(path.join(dir, 'bin/morshed.js'), ''); fs.writeFileSync(path.join(dir, 'js/lib/home.js'), home); fs.writeFileSync(path.join(dir, 'js/lib/serve.js'), ''); fs.writeFileSync(path.join(dir, 'editor/studio.html'), ''); fs.writeFileSync(path.join(dir, 'test/x.js'), '');
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version }));
     return dir;
   };
-  const own = make(path.join(tmp, 'app', 'rigkit'), '1.0.0');
-  const github = (version, home) => { const d = make(path.join(tmp, 'gh', version, 'rigkit-main'), version, home), t = path.join(tmp, `${version}.tgz`); cp.execFileSync('tar', ['-czf', t, '-C', path.dirname(d), 'rigkit-main']); return async (u) => ({ ok: true, status: 200, json: async () => ({ version }), arrayBuffer: async () => fs.readFileSync(t) }); };
+  const own = make(path.join(tmp, 'app', 'morshed'), '1.0.0');
+  const github = (version, home) => { const d = make(path.join(tmp, 'gh', version, 'morshed-main'), version, home), t = path.join(tmp, `${version}.tgz`); cp.execFileSync('tar', ['-czf', t, '-C', path.dirname(d), 'morshed-main']); return async (u) => ({ ok: true, status: 200, json: async () => ({ version }), arrayBuffer: async () => fs.readFileSync(t) }); };
   assert.strictEqual(U.choose(own), own);
   assert.strictEqual(await U.latest({ fetcher: github('1.1.0') }), '1.1.0');
   const got = await U.download({ fetcher: github('1.1.0') });
@@ -103,7 +103,7 @@ const updates = (async () => {
   { const asked = [], f = github('1.2.0'); await U.latest({ fetcher: async (u) => { asked.push(u); return /morshed/.test(u) ? { ok: false, status: 404 } : f(u); } }); assert.strictEqual(asked.length, 2, 'the old address when the new one has nothing'); }
   await assert.rejects(U.download({ fetcher: async () => ({ ok: false, status: 503 }) }), /503/);
   assert.deepStrictEqual(fs.readdirSync(U.kitsDir()), ['1.2.0']);
-  assert.strictEqual(U.choose(make(path.join(tmp, 'app2', 'rigkit'), '2.0.0')), path.join(tmp, 'app2', 'rigkit'), 'a newer app uses its own');
+  assert.strictEqual(U.choose(make(path.join(tmp, 'app2', 'morshed'), '2.0.0')), path.join(tmp, 'app2', 'morshed'), 'a newer app uses its own');
   assert.ok(U.reject(U.choose(own)) && !U.reject(own)); assert.strictEqual(U.choose(own), own);
   // "Not now" holds for that version, and a newer one is offered again.
   assert.ok(!U.skipped('1.2.0')); U.skip('1.2.0'); assert.ok(U.skipped('1.2.0') && !U.skipped('1.3.0'));
@@ -126,6 +126,6 @@ assert.ok(/nodeEnv: \{ ELECTRON_RUN_AS_NODE: '1' \}/.test(main));
 
 // The home server passes nodeEnv to the studios it starts.
 const homeSrc = fs.readFileSync(path.join(ROOT, 'js', 'lib', 'home.js'), 'utf8');
-assert.ok(/\.\.\.nodeEnv, RIGKIT_HOME_URL/.test(homeSrc) && /encoding: 'utf8', env: \{ \.\.\.process\.env, \.\.\.nodeEnv \}/.test(homeSrc));
+assert.ok(/\.\.\.nodeEnv, MORSHED_HOME_URL/.test(homeSrc) && /encoding: 'utf8', env: \{ \.\.\.process\.env, \.\.\.nodeEnv \}/.test(homeSrc));
 
 updates.then(() => { H.close(); fs.rmSync(tmp, { recursive: true, force: true }); console.log('desktop: ok'); }).catch((e) => { console.error(e); process.exit(1); });

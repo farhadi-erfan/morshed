@@ -1,4 +1,4 @@
-// Parents (edits/parts.json "parents"): `rigkit parts <char> parent <part> <new>`
+// Parents (edits/parts.json "parents"): `morshed parts <char> parent <part> <new>`
 // moves a part, with its subtree, under another part of its view. Its rest
 // placement and pivot stay, it moves with its new parent, and it keeps its old
 // drawing slot (a draw rule the build makes). The case: the cat's side tail,
@@ -13,11 +13,11 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-parent-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-parent-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
 const rk = (...args) => {
-  const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...args], { cwd: tmp, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' });
   return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') };
 };
 const C = require(path.join(tmp, 'js/lib/config'));
@@ -26,7 +26,7 @@ const SVG = require(path.join(tmp, 'js/lib/svg'));
 const OPS = require(path.join(tmp, 'js/lib/ops'));
 const PE = require(path.join(tmp, 'js/lib/partedits'));
 const charDir = path.join(tmp, 'examples', 'cat');
-const load = () => { const cfg = C.load(path.join(tmp, 'rigkit.config.js')); const ch = cfg.characters.find((c) => c.name === 'cat'); return { cfg, ch, rig: C.readRig(ch) }; };
+const load = () => { const cfg = C.load(path.join(tmp, 'morshed.config.js')); const ch = cfg.characters.find((c) => c.name === 'cat'); return { cfg, ch, rig: C.readRig(ch) }; };
 const kids = (n) => n.children.filter((c) => c.kind === 'part').map((c) => c.name);
 const find = (root, name) => { if (root.name === name) return root; for (const c of root.children) if (c.kind === 'part') { const h = find(c, name); if (h) return h; } return null; };
 

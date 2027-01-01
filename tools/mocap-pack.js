@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds rigkit's embedded motion library (mocap/) from downloaded clips:
+// Builds morshed's embedded motion library (mocap/) from downloaded clips:
 // each clip trimmed (a loop to one cycle, an action to its first seconds),
 // resampled and rounded, written as a small BVH, and listed in
 // mocap/index.json with its source and credit.

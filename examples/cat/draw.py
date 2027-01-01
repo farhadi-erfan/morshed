@@ -3,15 +3,15 @@
 #
 #   python3 draw.py              write cat.rig.json
 #   python3 draw.py --preview    also preview-front.png / preview-side.png
-#   python3 draw.py --parts      also parts/ for the editor (rigkit editor)
+#   python3 draw.py --parts      also parts/ for the editor (morshed editor)
 #
 # Limbs are capsules with round ends, so they overlap cleanly at the joints
-# when rotated. The tree of parts comes from rigkit.biped.
+# when rotated. The tree of parts comes from morshed.biped.
 import os, sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'python'))  # rigkit, without installing
-from rigkit import Character, biped  # noqa: E402
-from rigkit.vec import capsule, capsule_open, ellipse, fill, line, sample, poly_d, band, set_style  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'python'))  # morshed, without installing
+from morshed import Character, biped  # noqa: E402
+from morshed.vec import capsule, capsule_open, ellipse, fill, line, sample, poly_d, band, set_style  # noqa: E402
 
 COAT = '#7C7993'
 STRIPE = '#454761'

@@ -7,10 +7,10 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-flags-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render|mocap)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-flags-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render|mocap)([/\\]|$)/.test(f) });
 const CLI = require('../js/lib/cli');
-const cfg = ['--config', path.join(tmp, 'rigkit.config.js')];
+const cfg = ['--config', path.join(tmp, 'morshed.config.js')];
 const poses = path.join(tmp, 'examples', 'scout', 'edits', 'poses.json');
 const before = fs.existsSync(poses) ? fs.readFileSync(poses, 'utf8') : null;
 
@@ -23,7 +23,7 @@ assert.throws(() => CLI.mocapCmd(['list', '--zzz']), /mocap: unknown flag --zzz\
 const log = console.log; console.log = () => {};
 try { CLI.animCmd(['scout', 'states', '--json', ...cfg]); CLI.animCmd(['scout', 'key', 'walk', 'sEyes', '--at', '0', '--x', '1', ...cfg]); } finally { console.log = log; }
 // The top-level commands too.
-const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'rigkit.js'), 'check', '--strcit', ...cfg], { cwd: tmp, encoding: 'utf8' });
+const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'morshed.js'), 'check', '--strcit', ...cfg], { cwd: tmp, encoding: 'utf8' });
 assert.strictEqual(r.status, 1);
 assert.match(r.stderr, /check: unknown flag --strcit \(did you mean --strict\?\)/);
 console.log('unknown flags: ok');

@@ -1,17 +1,17 @@
 // The desktop app's decisions, kept apart from Electron so they can be tested
 // with plain Node: what a path the app is asked to open means, whether a
-// project needs a newer rigkit than the app's, and the app menu's shape.
+// project needs a newer morshed than the app's, and the app menu's shape.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const U = require('./update');
 const { cmpVersion, versionAt } = U;
 
-// rigkit itself: beside this folder when the app runs from rigkit's source, or
-// inside the packaged app (Contents/Resources/rigkit), unless the app has downloaded a newer one.
+// morshed itself: beside this folder when the app runs from morshed's source, or
+// inside the packaged app (Contents/Resources/morshed), unless the app has downloaded a newer one.
 const OWN = (() => {
-  const inside = process.resourcesPath && path.join(process.resourcesPath, 'rigkit');
-  if (inside && fs.existsSync(path.join(inside, 'bin', 'rigkit.js'))) return inside;
+  const inside = process.resourcesPath && path.join(process.resourcesPath, 'morshed');
+  if (inside && fs.existsSync(path.join(inside, 'bin', 'morshed.js'))) return inside;
   return path.join(__dirname, '..');
 })();
 const packaged = OWN !== path.join(__dirname, '..');
@@ -65,13 +65,13 @@ function projectDir(p, home) {
 
 // What opening a project with this app means for versions:
 // {runs: 'project'|'app', app, project?, newer?: true, blocked?: message}.
-// A project with its own rigkit runs that one (newer: the app is behind it, so
+// A project with its own morshed runs that one (newer: the app is behind it, so
 // offer to update). A project without one runs the app's; a project file saved
-// by a newer rigkit than the app's can't be opened until the app is updated.
+// by a newer morshed than the app's can't be opened until the app is updated.
 function versionCheck(dir, { kit = KIT } = {}) {
   const app = versionAt(kit);
-  const own = path.join(dir, 'node_modules', 'rigkit');
-  if (fs.existsSync(path.join(own, 'bin', 'rigkit.js'))) {
+  const own = ['morshed', 'rigkit'].map((n) => path.join(dir, 'node_modules', n)).find((d) => fs.existsSync(path.join(d, 'bin', 'morshed.js')) || fs.existsSync(path.join(d, 'bin', 'rigkit.js')));
+  if (own) {
     const project = versionAt(own);
     return { runs: 'project', app, project, ...(cmpVersion(project, app) > 0 ? { newer: true } : {}) };
   }
@@ -84,11 +84,11 @@ function versionCheck(dir, { kit = KIT } = {}) {
   return { runs: 'app', app };
 }
 
-// How the app updates itself: the installed app downloads the newest rigkit (update.js); a git checkout pulls and reinstalls; otherwise the command to run.
+// How the app updates itself: the installed app downloads the newest morshed (update.js); a git checkout pulls and reinstalls; otherwise the command to run.
 function updatePlan(kit = KIT, { installed = packaged && kit === KIT } = {}) {
   if (installed) return { how: 'download' };
   if (fs.existsSync(path.join(kit, '.git'))) return { how: 'git', steps: [['git', ['pull', '--ff-only']], ['npm', ['install', '--no-audit', '--no-fund']]], cwd: kit };
-  return { how: 'manual', text: 'Install the newest rigkit (npm install -g github:farhadi-erfan/rigkit), then open the app again.' };
+  return { how: 'manual', text: 'Install the newest Morshed (npm install -g github:farhadi-erfan/morshed), then open the app again.' };
 }
 
 // The app menu: plain data, turned into Electron's menu in main.js. Actions are names.

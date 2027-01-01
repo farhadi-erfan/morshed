@@ -9,9 +9,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-hatami-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render|mocap|scenarios)([/\\]|$)/.test(f) });
-const cfgFile = path.join(tmp, 'rigkit.config.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-hatami-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render|mocap|scenarios)([/\\]|$)/.test(f) });
+const cfgFile = path.join(tmp, 'morshed.config.js');
 const SC = require(path.join(tmp, 'js/lib/scenario'));
 const G = require(path.join(tmp, 'js/lib/golzar'));
 global.window = global;
@@ -39,11 +39,11 @@ const fails = async (re, ...a) => { try { await run(...a); } catch (e) { assert.
 
   // What the player makes of it.
   const outer = SC.read(cfgFile, 'outer');
-  const flat = rigkit.scenario.expand({ ...outer, nested: SC.nestedOf(cfgFile, outer) });
+  const flat = morshed.scenario.expand({ ...outer, nested: SC.nestedOf(cfgFile, outer) });
   const a = flat.actors.find((x) => x.id === 'inner/scout');
   assert.deepStrictEqual(a.span, [5, 7], 'shown from 5s for two seconds');
   assert.strictEqual(a.scale, 2);
-  const xAt6 = rigkit.scenario.sample(a.keys.x, 6, a.x);   // the inner's 2s: x 700 there, so 1000 + 2*(700-500)
+  const xAt6 = morshed.scenario.sample(a.keys.x, 6, a.x);   // the inner's 2s: x 700 there, so 1000 + 2*(700-500)
   assert.ok(Math.abs(xAt6 - 1400) < 1e-6, `x at 6s is ${xAt6}`);
   assert.deepStrictEqual(flat.captions.map((c) => [c.t, c.dur, c.text]), [[5, 2, 'hello']], 'the caption cut to the stretch');
   assert.ok(!flat.nested && !flat.nests.length);
@@ -52,7 +52,7 @@ const fails = async (re, ...a) => { try { await run(...a); } catch (e) { assert.
   SC.write(cfgFile, { ...outer, nested: { inner: SC.read(cfgFile, 'inner') } });
   assert.ok(!('nested' in JSON.parse(fs.readFileSync(SC.fileOf(cfgFile, 'outer'), 'utf8'))));
   // The exported page carries them (it inlines the built art: a stand-in where nothing is built, as on CI).
-  { const out = require(path.join(tmp, 'js/lib/config')).load(cfgFile).out, f = path.join(out, 'scout.rigkit.js');
+  { const out = require(path.join(tmp, 'js/lib/config')).load(cfgFile).out, f = path.join(out, 'scout.morshed.js');
     if (!fs.existsSync(f)) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(f, '/* stand-in */'); } }
   assert.match(SC.html(cfgFile, SC.read(cfgFile, 'outer'), { embed: true }), /"nested":\{"inner":/);
 
@@ -78,7 +78,7 @@ const fails = async (re, ...a) => { try { await run(...a); } catch (e) { assert.
   fs.writeFileSync(path.join(tmp, 'x.hatami'), G.pack([{ name: 'a.json', data: '{}' }], { kind: 'ezati' }));
   await fails(/\.ezati file, not a scenario/, 'import', path.join(tmp, 'x.hatami'));
   fs.writeFileSync(path.join(tmp, 'n.hatami'), G.pack([{ name: 'hatami.json', data: JSON.stringify({ hatami: 99 }) }], { kind: 'hatami' }));
-  await fails(/newer rigkit/, 'import', path.join(tmp, 'n.hatami'));
+  await fails(/newer morshed/, 'import', path.join(tmp, 'n.hatami'));
 
   // Removing the placed one.
   await run('nest', 'outer', 'rm', 'inner');
@@ -102,7 +102,7 @@ const fails = async (re, ...a) => { try { await run(...a); } catch (e) { assert.
   assert.ok(li.notes.some((n) => /stand-in/.test(n)));
 
   // Replaced everywhere it plays, the stand-in goes; until then, and once drawn on, it stays.
-  const sc = require('child_process'), cli = (...a) => sc.spawnSync(process.execPath, [path.join(tmp, 'bin/rigkit.js'), 'scenario', ...a, '--config', cfgFile], { encoding: 'utf8' });
+  const sc = require('child_process'), cli = (...a) => sc.spawnSync(process.execPath, [path.join(tmp, 'bin/morshed.js'), 'scenario', ...a, '--config', cfgFile], { encoding: 'utf8' });
   assert.strictEqual(SC.spareStandIn(cfgFile, 'scout'), null, 'still playing');
   assert.strictEqual(SC.spareStandIn(cfgFile, 'cat'), null, 'not a stand-in');
   const slots = SC.list(cfgFile).flatMap((x) => SC.read(cfgFile, x.name).actors.filter((a) => a.character === 'scout').map((a) => [x.name, a.id]));

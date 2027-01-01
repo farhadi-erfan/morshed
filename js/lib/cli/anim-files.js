@@ -1,4 +1,4 @@
-// rigkit anim: animations as files (.ezati, BVH), carried to other characters by body part.
+// morshed anim: animations as files (.ezati, BVH), carried to other characters by body part.
 'use strict';
 const { load, readRig, setupFor } = require('../config');
 const fs = require('fs');
@@ -71,7 +71,7 @@ function placeState(cfg, n, from, { as = from.state, only = null, scale = 1, rep
       for (const [c, keys] of Object.entries(chs)) parts[to][c] = (c === 'x' || c === 'y') && scale !== 1 ? (Array.isArray(keys) ? keys.map((k) => (k && typeof k === 'object' ? { ...k, v: sc(k.v) } : sc(k))) : sc(keys)) : keys;
     }
     if (!Object.keys(parts).length) return { character: n, skipped: `shares no parts with ${from.from}'s ${from.state}${missing.length ? ` (it has none of ${missing.join(', ')})` : ''}` };
-    const before = V.save(root, t, { note: `before copying ${from.from}'s ${from.state}`, by: 'rigkit', auto: true });
+    const before = V.save(root, t, { note: `before copying ${from.from}'s ${from.state}`, by: 'morshed', auto: true });
     const poses = JSON.parse(JSON.stringify(tEdits));
     const view = from.view;
     poses[as] = { ...(poses[as] || {}), frames: src.frames, loop: !!src.loop, ...(view && !exists ? { view } : {}), parts: { ...((exists && poses[as] && poses[as].parts) || {}), ...parts } };
@@ -90,7 +90,7 @@ function placeState(cfg, n, from, { as = from.state, only = null, scale = 1, rep
 function ezatiPack(cfg, ch, names) {
   const { setup, table } = stateTable(cfg, ch);
   if (names === 'all') names = Object.keys(table).filter((n) => table[n] && Object.keys(table[n].parts || {}).length);
-  for (const n of names) if (!table[n]) throw new Error(`no state "${n}" (rigkit anim ${ch.name} states)`);
+  for (const n of names) if (!table[n]) throw new Error(`no state "${n}" (morshed anim ${ch.name} states)`);
   const R = rolesOf(ch), VKc = require('../viewkinds');
   let kinds = ''; try { const k = setupFor(cfg, ch).viewKinds || {}; kinds = [...new Set(Object.keys(readRig(ch).views || {}).map((v) => VKc.kindOf(v, k)))].sort().join(', '); } catch (e) { /* unknown */ }
   const files = [{ name: 'ezati.json', data: JSON.stringify({ ezati: EZATI_FORMAT, from: ch.name, kinds, states: names }, null, 2) + '\n' }];
@@ -107,7 +107,7 @@ function ezatiApply(cfg, chName, buf, { states = null, as = null, only = null, s
   if (pk.kind !== 'ezati') throw new Error(`this is a ${pk.kind === 'project' ? 'whole project (.barare)' : `.${pk.kind}`} file, not animations (.ezati)`);
   const get = (n) => { const f = pk.files.find((x) => x.name === n); return f ? JSON.parse(f.data.toString('utf8')) : null; };
   const man = get('ezati.json') || {};
-  if (!man.ezati || man.ezati > EZATI_FORMAT) throw new Error(`animations from a newer rigkit (format ${man.ezati}): update rigkit`);
+  if (!man.ezati || man.ezati > EZATI_FORMAT) throw new Error(`animations from a newer morshed (format ${man.ezati}): update morshed`);
   const pick = states || man.states || [];
   if (as && pick.length !== 1) throw new Error('--as names one animation: pick it with --state');
   const results = [];
@@ -143,7 +143,7 @@ function exportStates({ cfg, ch, opt, pos, say }) {
   const { names, data } = ezatiPack(cfg, ch, want === 'all' ? 'all' : want.split(',').map((x) => x.trim()).filter(Boolean));
   const outFile = path.resolve(String(opt.out || `${ch.name}-${names.length === 1 ? names[0] : 'animations'}.ezati`));
   fs.writeFileSync(outFile, data);
-  return say(`${names.length} animation${names.length > 1 ? 's' : ''} (${names.join(', ')}) saved to ${rel(outFile)}; rigkit anim <character> import ${path.basename(outFile)} puts them on another character`);
+  return say(`${names.length} animation${names.length > 1 ? 's' : ''} (${names.join(', ')}) saved to ${rel(outFile)}; morshed anim <character> import ${path.basename(outFile)} puts them on another character`);
 }
 
 function importStates({ cfg, ch, opt, pos }) {
@@ -158,7 +158,7 @@ function importStates({ cfg, ch, opt, pos }) {
 // (default 1). Each target is saved as a version first.
 function copyState({ cfg, ch, opt, pos, table }) {
   const st = pos[2], src = table[st];
-  if (!src) throw new Error(`no state "${st}" (rigkit anim ${ch.name} states)`);
+  if (!src) throw new Error(`no state "${st}" (morshed anim ${ch.name} states)`);
   if (!opt.to) throw new Error('copy <state> --to <char,char|all> [--as name] [--parts a,b] [--scale 0.8] [--replace]');
   const as = opt.as || st;
   if (!/^[\w-]+$/.test(as)) throw new Error('--as: letters, digits, - and _');
@@ -171,7 +171,7 @@ function copyState({ cfg, ch, opt, pos, table }) {
   return out({ from: ch.name, state: st, as, results }, opt.json, () => [
     `${ch.name}'s ${st}${as !== st ? ` as ${as}` : ''}${scale !== 1 ? ` (moves x${scale})` : ''}:`,
     ...results.map((r) => r.skipped ? `  ${r.character}: skipped: ${r.skipped}` : `  ${r.character}: ${r.replaced ? 'replaced the keys of' : 'new state'} ${r.state} (${r.parts.length} parts${r.missing.length ? `; it has no ${r.missing.join(', ')}` : ''})${r.version ? `; its previous version is ${r.version}` : ''}${r.note ? `\n    note: ${r.note}` : ''}`),
-    results.some((r) => !r.skipped) ? 'Rebuild each to see it (rigkit build); if their sizes differ a lot, check the moves (--scale) and the feet (rigkit gait).' : '',
+    results.some((r) => !r.skipped) ? 'Rebuild each to see it (morshed build); if their sizes differ a lot, check the moves (--scale) and the feet (morshed gait).' : '',
   ].filter(Boolean).join('\n'));
 }
 

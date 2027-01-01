@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Morshed</title>
-<link rel="icon" href="/rigkit/editor/morshed.png">
-<link rel="stylesheet" href="/rigkit/editor/theme.css">
-<script src="/rigkit/editor/theme.js"></script>
-<link rel="stylesheet" href="/rigkit/editor/ui.css">
-<script src="/rigkit/editor/ui.js"></script>
+<link rel="icon" href="/morshed/editor/morshed.png">
+<link rel="stylesheet" href="/morshed/editor/theme.css">
+<script src="/morshed/editor/theme.js"></script>
+<link rel="stylesheet" href="/morshed/editor/ui.css">
+<script src="/morshed/editor/ui.js"></script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
@@ -43,10 +43,10 @@
 </head>
 <body>
 <header>
-  <h1><img src="/rigkit/editor/morshed.png" alt="" width="26" height="26">Morshed</h1>
+  <h1><img src="/morshed/editor/morshed.png" alt="" width="26" height="26">Morshed</h1>
   <button class="b primary" id="newBtn" title="Start a project in a new folder">New project</button>
   <button class="b" id="openBtn" title="Open a project folder on this computer">Open…</button>
-  <button class="b" id="findBtn" title="Look for rigkit projects in a folder and the folders inside it, and add them here">Find projects…</button>
+  <button class="b" id="findBtn" title="Look for Morshed projects in a folder and the folders inside it, and add them here">Find projects…</button>
   <span class="grow"></span>
   <input id="q" type="search" placeholder="Filter projects" aria-label="Filter projects">
 </header>
@@ -55,6 +55,7 @@
   <section><h2 id="recentTitle">Recent</h2><div class="grid" id="recent"></div></section>
 </main>
 <script>
+const DESKTOP = window.morshedDesktop || window.rigkitDesktop;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let DATA = { projects: [] };
@@ -80,7 +81,7 @@ function card(p) {
   d.className = 'card' + (gone ? ' gone' : '');
   d.tabIndex = 0;
   d.innerHTML = `<div class="name"><span>${esc(p.name)}</span><button class="b sm pin" title="${p.pinned ? 'Unpin' : 'Pin to the top'}" aria-label="${p.pinned ? 'Unpin' : 'Pin'} ${esc(p.name)}">${p.pinned ? '\u2605' : '\u2606'}</button></div>
-    <div class="where">${esc(p.shown)}${gone ? (p.exists ? ' \u00b7 not a rigkit project any more' : ' \u00b7 not found') : p.kind === 'file' ? ' \u00b7 one project file' : ''}</div>
+    <div class="where">${esc(p.shown)}${gone ? (p.exists ? ' \u00b7 not a Morshed project any more' : ' \u00b7 not found') : p.kind === 'file' ? ' \u00b7 one project file' : ''}</div>
     <div class="chars">${(p.characters || []).slice(0, 8).map((c) => `<span class="chip">${esc(c)}</span>`).join('')}${(p.characters || []).length > 8 ? `<span class="chip">+${p.characters.length - 8}</span>` : ''}</div>
     <div class="foot"><span>${p.running ? '<span class="live">\u25cf open</span> \u00b7 ' : ''}${ago(p.opened)}</span><span class="grow"></span>${p.running ? '<button class="b sm stop" title="Stop this project\u2019s studio">Close</button>' : ''}<button class="b sm forget" title="Take it off this list (the project itself stays where it is)">Remove</button></div>`;
   const open = () => { if (!gone) location.href = `/p/${p.id}/`; };
@@ -108,7 +109,7 @@ $('q').oninput = render;
 $('newBtn').onclick = async () => {
   const v = await UI.form({ title: 'New project', intro: 'A new folder with a starter character. The studio opens on it and asks for the project\u2019s settings.', fields: [
     { k: 'name', label: 'Name', placeholder: 'my-project' },
-    { k: 'in', label: 'In folder', value: DATA.suggest || '~/Documents', ...(window.rigkitDesktop ? { pick: (now) => window.rigkitDesktop.pickFolder(now) } : {}) },
+    { k: 'in', label: 'In folder', value: DATA.suggest || '~/Documents', ...(DESKTOP ? { pick: (now) => DESKTOP.pickFolder(now) } : {}) },
     { k: 'character', label: 'First character', placeholder: 'hero (optional)' },
   ], ok: 'Create', check: (v) => (!v.name ? 'Give the project a name.' : /[\/\\]/.test(v.name) ? 'No slashes in the name.' : null) });
   if (!v) return;
@@ -118,8 +119,8 @@ $('newBtn').onclick = async () => {
 };
 $('openBtn').onclick = async () => {
   // In the desktop app: the system's Open dialog (a project folder or its project file).
-  if (window.rigkitDesktop) {
-    const dir = await window.rigkitDesktop.pickProject();
+  if (DESKTOP) {
+    const dir = await DESKTOP.pickProject();
     if (!dir) return;
     try { const r = await post({ open: dir }); location.href = `/p/${r.id}/`; } catch (e) { UI.toast(e.message); }
     return;
@@ -130,9 +131,9 @@ $('openBtn').onclick = async () => {
   catch (e) { UI.toast(e.message); }
 };
 $('findBtn').onclick = async () => {
-  const v = await UI.form({ title: 'Find projects', intro: 'Looks a few folders deep for rigkit projects and adds them to this list.', fields: [{ k: 'dir', label: 'Look in', value: DATA.suggest || '~/Documents', ...(window.rigkitDesktop ? { pick: (now) => window.rigkitDesktop.pickFolder(now) } : {}) }], ok: 'Find', wide: true });
+  const v = await UI.form({ title: 'Find projects', intro: 'Looks a few folders deep for Morshed projects and adds them to this list.', fields: [{ k: 'dir', label: 'Look in', value: DATA.suggest || '~/Documents', ...(DESKTOP ? { pick: (now) => DESKTOP.pickFolder(now) } : {}) }], ok: 'Find', wide: true });
   if (!v || !v.dir) return;
-  try { const r = await post({ find: v.dir }); UI.toast(r.found ? `Found ${r.found} project${r.found === 1 ? '' : 's'}.` : 'No rigkit projects there.'); load(); }
+  try { const r = await post({ find: v.dir }); UI.toast(r.found ? `Found ${r.found} project${r.found === 1 ? '' : 's'}.` : 'No Morshed projects there.'); load(); }
   catch (e) { UI.toast(e.message); }
 };
 load();

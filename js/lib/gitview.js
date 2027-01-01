@@ -1,19 +1,19 @@
-// Git and project files. A .barare is binary to git; rigkit gives git:
+// Git and project files. A .barare is binary to git; morshed gives git:
 //
 // - a text view (textconv) so `git diff`, `git log -p` and `git show` print the
 //   changed documents as readable text and media by name, size and hash;
 // - a merge step, document by document: a document only one side changed is
 //   taken from that side; JSON both changed is merged field by field (the same
 //   rule as saves). A field both changed, or a picture or script both changed,
-//   keeps your version and is listed as a clash to choose (`rigkit git clashes`,
-//   `rigkit git take <path> mine|theirs`), and git reports the file in conflict
+//   keeps your version and is listed as a clash to choose (`morshed git clashes`,
+//   `morshed git take <path> mine|theirs`), and git reports the file in conflict
 //   until they're all chosen.
 //
-//   rigkit git setup            once per clone: .gitattributes (committed) + this clone's git config
-//   rigkit git textconv <file>  what git calls for diffs
-//   rigkit git merge %O %A %B %P   what git calls for merges
-//   rigkit git clashes [file]   what a merge left to choose
-//   rigkit git take <path> mine|theirs [--project f]
+//   morshed git setup            once per clone: .gitattributes (committed) + this clone's git config
+//   morshed git textconv <file>  what git calls for diffs
+//   morshed git merge %O %A %B %P   what git calls for merges
+//   morshed git clashes [file]   what a merge left to choose
+//   morshed git take <path> mine|theirs [--project f]
 //
 // The working copy's bookkeeping (the copies table) is per machine and never
 // shown or merged. Each side's history stays; the merge is a new edit "by merge".
@@ -29,7 +29,7 @@ const kb = (n) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed
 
 // A copy to read from (git's temp files, or another side of a merge): opening adds SQLite's side files, so not in place.
 function readCopy(file) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-git-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-git-'));
   const f = path.join(tmp, 'side.barare');
   fs.copyFileSync(file, f);
   const p = B.open(f);
@@ -44,7 +44,7 @@ function textconv(file) {
   if (!B.isProjectFile(file)) return fs.readFileSync(file, 'utf8');
   const { p, done } = readCopy(file);
   try {
-    const out = [`rigkit project file: ${p.meta('name') || ''} (format ${p.meta('format')})`];
+    const out = [`morshed project file: ${p.meta('name') || ''} (format ${p.meta('format')})`];
     for (const e of p.list()) {
       if (e.kind === 'bin') { out.push('', `== ${e.path}  (${kb(e.size)}, ${e.hash.slice(0, 12)})`); continue; }
       let t = textOf(p, e);
@@ -130,7 +130,7 @@ function ignoreOpenFiles(dir) {
     const f = path.resolve(dir, r.stdout.trim()), had = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
     if (/^\*\.barare-\*$/m.test(had)) return false;
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, `${had}${had && !had.endsWith('\n') ? '\n' : ''}# rigkit: files beside a project file while it's open\n*.barare-*\n`);
+    fs.writeFileSync(f, `${had}${had && !had.endsWith('\n') ? '\n' : ''}# morshed: files beside a project file while it's open\n*.barare-*\n`);
     return true;
   } catch (e) { return false; }
 }
@@ -145,17 +145,17 @@ function setup(dir = process.cwd()) {
   const had = fs.existsSync(attrs) ? fs.readFileSync(attrs, 'utf8') : '';
   if (!had.split('\n').some((l) => l.trim() === line)) fs.writeFileSync(attrs, had + (had && !had.endsWith('\n') ? '\n' : '') + line + '\n');
   ignoreOpenFiles(root);
-  const run = `"${process.execPath}" "${path.join(KIT, 'bin', 'rigkit.js')}" git`;
+  const run = `"${process.execPath}" "${path.join(KIT, 'bin', 'morshed.js')}" git`;
   git('config', 'diff.barare.textconv', `${run} textconv`);
   git('config', 'diff.barare.binary', 'true');
-  git('config', 'merge.barare.name', 'rigkit project file merge');
+  git('config', 'merge.barare.name', 'morshed project file merge');
   git('config', 'merge.barare.driver', `${run} merge %O %A %B %P`);
   return { root, attributes: path.relative(dir, attrs) || '.gitattributes', added: !had.includes(line) };
 }
 
-const USAGE = `rigkit git setup                 readable diffs and merges for project files in this clone
-rigkit git clashes [file]        what a merge left to choose
-rigkit git take <path> mine|theirs [file]   choose one`;
+const USAGE = `morshed git setup                 readable diffs and merges for project files in this clone
+morshed git clashes [file]        what a merge left to choose
+morshed git take <path> mine|theirs [file]   choose one`;
 
 // For the CLI. Exit codes matter to git: merge exits 1 when clashes are left.
 function cmd(argv, { file: projectFile } = {}) {
@@ -166,12 +166,12 @@ function cmd(argv, { file: projectFile } = {}) {
     const r = merge(base, ours, theirs, { label });
     const name = label || path.basename(ours);
     if (r.clashes.length) {
-      console.error(`rigkit: ${name}: merged ${r.merged.length + r.taken.length} document${r.merged.length + r.taken.length === 1 ? '' : 's'}; ${r.clashes.length} need${r.clashes.length === 1 ? 's' : ''} you to choose (your version is in for now):`);
+      console.error(`morshed: ${name}: merged ${r.merged.length + r.taken.length} document${r.merged.length + r.taken.length === 1 ? '' : 's'}; ${r.clashes.length} need${r.clashes.length === 1 ? 's' : ''} you to choose (your version is in for now):`);
       for (const c of r.clashes) console.error(`  ${c.path}${c.fields.length ? `: ${c.fields.slice(0, 6).join(', ')}` : c.removed === 'theirs' ? ': they removed it, you changed it' : c.removed === 'mine' ? ': you removed it, they changed it' : ': both changed it'}`);
-      console.error(`rigkit: choose with rigkit git take <path> mine|theirs, then git add ${name}`);
+      console.error(`morshed: choose with morshed git take <path> mine|theirs, then git add ${name}`);
       return 1;
     }
-    console.error(`rigkit: ${name}: merged (${r.taken.length} taken from theirs, ${r.merged.length} merged field by field)`);
+    console.error(`morshed: ${name}: merged (${r.taken.length} taken from theirs, ${r.merged.length} merged field by field)`);
     return 0;
   }
   if (what === 'setup') { const r = setup(); console.log(`readable diffs and merges for project files are on in this clone${r.added ? `; ${r.attributes} names them (commit it)` : ''}`); return 0; }
@@ -179,12 +179,12 @@ function cmd(argv, { file: projectFile } = {}) {
   if (!file) throw new Error('name the project file');
   if (what === 'clashes') {
     const l = clashes(file);
-    console.log(l.length ? l.map((c) => `${c.path}${c.fields.length ? `: ${c.fields.join(', ')}` : c.removed ? `: removed by ${c.removed === 'mine' ? 'you' : 'them'}` : ''}`).join('\n') + `\nchoose with rigkit git take <path> mine|theirs` : 'nothing to choose');
+    console.log(l.length ? l.map((c) => `${c.path}${c.fields.length ? `: ${c.fields.join(', ')}` : c.removed ? `: removed by ${c.removed === 'mine' ? 'you' : 'them'}` : ''}`).join('\n') + `\nchoose with morshed git take <path> mine|theirs` : 'nothing to choose');
     return 0;
   }
   if (what === 'take') {
     const r = take(file, rest[0], rest[1]);
-    console.log(r.left ? `${r.left} left to choose (rigkit git clashes)` : `all chosen: git add ${path.relative(process.cwd(), file)} and finish the merge`);
+    console.log(r.left ? `${r.left} left to choose (morshed git clashes)` : `all chosen: git add ${path.relative(process.cwd(), file)} and finish the merge`);
     return 0;
   }
   console.log(USAGE);

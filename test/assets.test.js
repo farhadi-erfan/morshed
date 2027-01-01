@@ -9,11 +9,11 @@ const { spawnSync } = require('child_process');
 
 const KIT = path.join(__dirname, '..');
 const A = require('../js/lib/assets'), ML = require('../js/lib/medialib'), SC = require('../js/lib/scenario'), C = require('../js/lib/config'), G = require('../js/lib/golzar');
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-assets-')));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-assets-')));
 const project = (name) => {
   const d = path.join(tmp, name); fs.mkdirSync(d);
-  fs.writeFileSync(path.join(d, 'rigkit.config.js'), `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
-  return path.join(d, 'rigkit.config.js');
+  fs.writeFileSync(path.join(d, 'morshed.config.js'), `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
+  return path.join(d, 'morshed.config.js');
 };
 // A 2x4 PNG, and an SVG of plain paths.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAAECAIAAAArjXluAAAAEElEQVR4nGP40KAARAzYKAC1nAyBuxnhNwAAAABJRU5ErkJggg==', 'base64');
@@ -74,7 +74,7 @@ try {
   assert.ok(!SC.apply(s, { do: 'actor-rm', id: 'pip' }).actors[0].holds);
   // Placed inside another scenario, its holder and times follow.
   require('../js/runtime/scenario.js');
-  const ex = globalThis.rigkit.scenario.expand({ width: 1920, height: 1080, duration: 20, nests: [{ id: 'n', scenario: 'show', t: 5 }], nested: { show: s } });
+  const ex = globalThis.morshed.scenario.expand({ width: 1920, height: 1080, duration: 20, nests: [{ id: 'n', scenario: 'show', t: 5 }], nested: { show: s } });
   assert.deepStrictEqual([ex.actors[1].holds[0].by, ex.actors[1].holds[0].t], ['n/pip', 6]);
   // The assistant: tags in its prompt, and a hold without a part finds the hand.
   const SA = require('../js/lib/scenarioassist'), items = A.list(cf);
@@ -105,7 +105,7 @@ try {
   assert.ok(!Object.keys(A.read(cf)).some((k) => k.startsWith('file:lamp')));
 
   // ---- the command
-  const run = (...a) => { const x = spawnSync(process.execPath, [path.join(KIT, 'bin/rigkit.js'), ...a], { cwd: path.dirname(cf), encoding: 'utf8' }); return { ok: x.status === 0, out: x.stdout + x.stderr }; };
+  const run = (...a) => { const x = spawnSync(process.execPath, [path.join(KIT, 'bin/morshed.js'), ...a], { cwd: path.dirname(cf), encoding: 'utf8' }); return { ok: x.status === 0, out: x.stdout + x.stderr }; };
   assert.match(run('assets', 'outside').out, /backdrop +night-sky.svg/);
   assert.match(run('assets', 'tag', 'sign', 'street').out, /\[.*street.*\]/);
   assert.ok(JSON.parse(run('assets', 'list', '--kind', 'prop', '--json').out).every((a) => a.kind === 'prop'));

@@ -1,12 +1,12 @@
 // Repeatable frame rendering and comparison: the animated SVG (and the Rive
 // export, when there is one) drawn in headless Chromium on a virtual clock, so
-// a state's frame comes out pixel-identical every time. rigkit render and
-// rigkit verify use it; nothing else in rigkit needs it.
+// a state's frame comes out pixel-identical every time. morshed render and
+// morshed verify use it; nothing else in morshed needs it.
 //
 // It needs playwright-core (and, for the optional Rive export, the @rive-app/canvas runtime),
-// which rigkit doesn't install by default: `rigkit render --setup` puts them
-// in a cache outside the project (RIGKIT_RENDER_CACHE, default
-// ~/.cache/rigkit/render) and downloads Chromium's headless shell once
+// which morshed doesn't install by default: `morshed render --setup` puts them
+// in a cache outside the project (MORSHED_RENDER_CACHE, default
+// ~/.cache/morshed/render) and downloads Chromium's headless shell once
 // (Playwright's own cache). A project's own node_modules are used first.
 //
 // The clock: requestAnimationFrame, performance.now and Date.now are the
@@ -20,19 +20,19 @@ const path = require('path');
 
 const KIT = path.join(__dirname, '..', '..');
 const PINS = { 'playwright-core': '1.65.2', '@rive-app/canvas': '2.57.1', '@resvg/resvg-js': '2.6.2' };
-const cacheDir = () => process.env.RIGKIT_RENDER_CACHE || path.join(os.homedir(), '.cache', 'rigkit', 'render');
+const cacheDir = () => process.env.MORSHED_RENDER_CACHE || path.join(require('./oldname').home('.cache'), 'render');
 
-// A module from the project, rigkit's own node_modules, or the render cache.
+// A module from the project, morshed's own node_modules, or the render cache.
 function find(name, from) {
   for (const base of [from, KIT, cacheDir()].filter(Boolean)) {
     try { return require.resolve(name, { paths: [base] }); } catch (e) { /* next */ }
   }
   return null;
 }
-const SETUP_HINT = 'run `rigkit render --setup` once: it installs playwright-core (~14 MB) and resvg (~4 MB, the browserless fallback) into ~/.cache/rigkit/render, and uses an installed Chrome or Edge (downloading Chromium\'s headless shell, ~100 MB, only without one)';
-const RIVE_HINT = 'run `rigkit render --setup --rive` once: it adds the Rive web runtime (~6 MB), for comparing with the optional Rive export';
+const SETUP_HINT = 'run `morshed render --setup` once: it installs playwright-core (~14 MB) and resvg (~4 MB, the browserless fallback) into ~/.cache/morshed/render, and uses an installed Chrome or Edge (downloading Chromium\'s headless shell, ~100 MB, only without one)';
+const RIVE_HINT = 'run `morshed render --setup --rive` once: it adds the Rive web runtime (~6 MB), for comparing with the optional Rive export';
 
-// rigkit render --setup: the optional pieces, outside the project.
+// morshed render --setup: the optional pieces, outside the project.
 // What --setup installs: the Rive web runtime only with rive (the optional Rive export's frames).
 const pinsFor = (rive) => Object.entries(PINS).filter(([k]) => rive || k !== '@rive-app/canvas');
 function setup({ log = console.log, download = false, rive = false } = {}) {
@@ -40,7 +40,7 @@ function setup({ log = console.log, download = false, rive = false } = {}) {
   const { spawnSync } = require('child_process');
   const dir = cacheDir();
   fs.mkdirSync(dir, { recursive: true });
-  if (!fs.existsSync(path.join(dir, 'package.json'))) fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'rigkit-render-cache', private: true }) + '\n');
+  if (!fs.existsSync(path.join(dir, 'package.json'))) fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'morshed-render-cache', private: true }) + '\n');
   log(`installing ${pins.map(([k, v]) => `${k}@${v}`).join(', ')} into ${dir}`);
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   let r = spawnSync(npm, ['install', '--no-audit', '--no-fund', '--silent', ...pins.map(([k, v]) => `${k}@${v}`)], { cwd: dir, stdio: 'inherit' });
@@ -54,12 +54,12 @@ function setup({ log = console.log, download = false, rive = false } = {}) {
     r = spawnSync(process.execPath, [path.join(dir, 'node_modules', 'playwright-core', 'cli.js'), 'install', 'chromium-headless-shell'], { stdio: 'inherit' });
     if (r.status !== 0) throw new Error('the Chromium download failed');
   }
-  log('rigkit render is ready (the resvg fallback too)');
+  log('morshed render is ready (the resvg fallback too)');
 }
 
-// The page: rigkit's runtime, the virtual clock, and helpers. Served from a
+// The page: morshed's runtime, the virtual clock, and helpers. Served from a
 // made-up origin through Playwright's routing (no server, no network).
-const ORIGIN = 'http://rigkit.render';
+const ORIGIN = 'http://morshed.render';
 const CLOCK = `(() => {
   let now = 0, id = 0, q = [];
   const realRaf = window.requestAnimationFrame;
@@ -81,7 +81,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
 
 async function openChromium({ root, size = 240, clear = false, virtual = true, browser: browserPref }) {
   const pw = find('playwright-core', root);
-  if (!pw) throw new Error(`rigkit render needs playwright-core: ${SETUP_HINT}`);
+  if (!pw) throw new Error(`morshed render needs playwright-core: ${SETUP_HINT}`);
   const { chromium } = require(pw);
   const { browser, browserName } = await launch(chromium, browserPref);
   const ctx = await browser.newContext({ viewport: { width: Math.max(320, size * 2), height: Math.max(320, size * 2) }, deviceScaleFactor: 1, colorScheme: 'light', reducedMotion: 'no-preference' });
@@ -95,24 +95,24 @@ async function openChromium({ root, size = 240, clear = false, virtual = true, b
   if (virtual) await ctx.addInitScript(CLOCK);
   const add = (p, file, type) => files.set(p, { body: fs.readFileSync(file), type });
   files.set('/index.html', { body: Buffer.from(clear ? PAGE.replace(/background: #fff/g, 'background: transparent') : PAGE), type: 'text/html' });
-  add('/rigkit.js', path.join(KIT, 'js', 'runtime', 'rigkit.js'), 'text/javascript');
+  add('/morshed.js', path.join(KIT, 'js', 'runtime', 'morshed.js'), 'text/javascript');
   const rivejs = find('@rive-app/canvas/rive.js', root);
   if (rivejs) { add('/rive.js', rivejs, 'text/javascript'); add('/rive.wasm', path.join(path.dirname(rivejs), 'rive.wasm'), 'application/wasm'); add('/rive_fallback.wasm', path.join(path.dirname(rivejs), 'rive_fallback.wasm'), 'application/wasm'); }
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${ORIGIN}/index.html`);
-  await page.addScriptTag({ url: `${ORIGIN}/rigkit.js` });
+  await page.addScriptTag({ url: `${ORIGIN}/morshed.js` });
   let riveReady = false;
   const s = {
     engine: 'chromium', browserName,
     label: `${browserName}: the animated SVG's CSS animation (and the Rive export) on a virtual clock`,
     browser, page, size, errors,
     hasRive: !!rivejs,
-    // An art module (<name>.rigkit.js) and, optionally, its .riv.
+    // An art module (<name>.morshed.js) and, optionally, its .riv.
     async load(name, artFile, rivFile /* , {cfg, ch}: unused here */) {
-      add(`/${name}.rigkit.js`, artFile, 'text/javascript');
-      await page.addScriptTag({ url: `${ORIGIN}/${name}.rigkit.js` });
+      add(`/${name}.morshed.js`, artFile, 'text/javascript');
+      await page.addScriptTag({ url: `${ORIGIN}/${name}.morshed.js` });
       if (rivFile) {
         if (!rivejs) throw new Error(`comparing with Rive needs the Rive web runtime: ${RIVE_HINT}`);
         add(`/${name}.riv`, rivFile, 'application/octet-stream');
@@ -120,7 +120,7 @@ async function openChromium({ root, size = 240, clear = false, virtual = true, b
       }
     },
     // PNG (Buffer) of a state's frame. kind: 'svg' | 'rive'.
-    // css: extra rules for this frame (rigkit project eyes tints a part, hides another).
+    // css: extra rules for this frame (morshed project eyes tints a part, hides another).
     async frame(name, state, f, { kind = 'svg', inputs = {}, css = '' } = {}) {
       const ok = await page.evaluate(async ({ name, state, f, kind, inputs, size, origin, css }) => {
         const stage = document.getElementById('stage');
@@ -129,14 +129,14 @@ async function openChromium({ root, size = 240, clear = false, virtual = true, b
         if (window.__rkP) { try { window.__rkP.destroy(); } catch (e) { /* gone */ } }
         stage.innerHTML = '';
         stage.style.width = size + 'px';
-        const art = rigkit.art[name];
+        const art = morshed.art[name];
         if (!art) return `no art "${name}"`;
         if (!art.meta.states.includes(state)) return `${name} has no state "${state}"`;
         const opts = { blendMs: 0 };
         if (kind === 'rive') {
           let loaded, failed;
           const p = new Promise((ok, no) => { loaded = ok; failed = no; });
-          window.__rkP = rigkit.puppet(stage, art, { ...opts, riv: `${origin}/${name}.riv`, onLoad: () => loaded(), onError: (e) => failed(e) });
+          window.__rkP = morshed.puppet(stage, art, { ...opts, riv: `${origin}/${name}.riv`, onLoad: () => loaded(), onError: (e) => failed(e) });
           // Rive loads on the real clock; its frames then run on the virtual one.
           const t = setTimeout(() => failed(new Error('the .riv did not load in 15 s')), 15000);
           try { await p; } catch (e) { clearTimeout(t); return String(e.message || e); }
@@ -148,7 +148,7 @@ async function openChromium({ root, size = 240, clear = false, virtual = true, b
           for (let i = 0; i < 1200 && (i < 6 || splash()); i++) window.__rkStep(1000 / 60);
           if (splash()) return 'the .riv still shows Rive\'s splash after 20 s of virtual time';
           for (let i = 0; i < 30; i++) window.__rkStep(1000 / 60); // and settle in the first state
-        } else window.__rkP = rigkit.puppet(stage, art, opts);
+        } else window.__rkP = morshed.puppet(stage, art, opts);
         const P = window.__rkP;
         for (const [k, v] of Object.entries(inputs)) P.set(k, v);
         const ms = (f * 1000) / 60;
@@ -166,7 +166,7 @@ async function openChromium({ root, size = 240, clear = false, virtual = true, b
           // The art's CSS animations, paused at the frame's time.
           await new Promise((r) => setTimeout(r, 0));
           for (const a of document.getAnimations()) { a.pause(); a.currentTime = ms; }
-          if (window.rigkit.reshapeAll) window.rigkit.reshapeAll(); // dynamic layers: shaped for this moment
+          if (window.morshed.reshapeAll) window.morshed.reshapeAll(); // dynamic layers: shaped for this moment
         }
         await new Promise((r) => setTimeout(r, 30));
         return true;
@@ -236,10 +236,10 @@ async function openChromium({ root, size = 240, clear = false, virtual = true, b
 
 const ARGS = ['--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb', '--disable-gpu', '--disable-skia-runtime-opts'];
 // The browser: an installed Chrome, then Edge, then Playwright's own Chromium
-// (downloaded only by `rigkit render --setup` when neither is installed).
-// pref (or RIGKIT_RENDER_BROWSER): chrome | msedge | chromium.
+// (downloaded only by `morshed render --setup` when neither is installed).
+// pref (or MORSHED_RENDER_BROWSER): chrome | msedge | chromium.
 async function launch(chromium, pref) {
-  const want = pref || process.env.RIGKIT_RENDER_BROWSER;
+  const want = pref || process.env.MORSHED_RENDER_BROWSER;
   const order = want ? [want] : ['chrome', 'msedge', 'chromium'];
   const tried = [];
   for (const ch of order) {
@@ -251,7 +251,7 @@ async function launch(chromium, pref) {
   throw new Error(`no browser started (${tried.join('; ')}): ${SETUP_HINT}`);
 }
 
-// The fallback renderer: resvg (@resvg/resvg-js, a few MB, no browser). rigkit
+// The fallback renderer: resvg (@resvg/resvg-js, a few MB, no browser). morshed
 // poses each frame itself (svg.js poseFrame: the same keys and easings, inputs
 // at rest), so there is no CSS animation and no Rive; reports say so. Pixel
 // work happens in Node (png.js).
@@ -270,7 +270,7 @@ async function openResvg({ root, size = 240, clear = false }) {
   const toRGBA = (png) => PNG.decode(png);
   return {
     engine: 'resvg', browserName: null,
-    label: 'resvg: frames posed by rigkit from the pose table (no CSS animation, no Rive; inputs at rest)',
+    label: 'resvg: frames posed by morshed from the pose table (no CSS animation, no Rive; inputs at rest)',
     size, errors: [], hasRive: false,
     async load(name, artFile, rivFile, ctx = {}) {
       if (rivFile) throw new Error('the resvg fallback draws the SVG only: no Rive comparison (use the Chromium renderer)');
@@ -325,9 +325,9 @@ async function openResvg({ root, size = 240, clear = false }) {
 }
 
 // The renderer: engine 'chromium' (the main one), 'resvg' (the fallback), or
-// 'auto' (Chromium when playwright-core is there, else resvg; RIGKIT_RENDER_ENGINE).
+// 'auto' (Chromium when playwright-core is there, else resvg; MORSHED_RENDER_ENGINE).
 async function open(opts = {}) {
-  const engine = opts.engine || process.env.RIGKIT_RENDER_ENGINE || 'auto';
+  const engine = opts.engine || process.env.MORSHED_RENDER_ENGINE || 'auto';
   if (engine === 'resvg') return openResvg(opts);
   if (engine === 'chromium') return openChromium(opts);
   if (engine !== 'auto') throw new Error(`unknown render engine "${engine}" (chromium, resvg, auto)`);
@@ -371,8 +371,8 @@ function forView(cfg, ch, view, art) {
   const rive = require('./rive'), svg = require('./svg'), stamp = require('./stamp');
   const { rml, frame } = rive.scene(rig, s2, ch);
   const built = svg.build(rig, s2, ch, frame, stamp.sha(rml));
-  const file = path.join(require('os').tmpdir(), `rigkit-view-${process.pid}-${ch.name}-${view}.rigkit.js`);
-  fs.writeFileSync(file, `(function (g) {\n  const art = ${JSON.stringify(built)};\n  ((g.rigkit = g.rigkit || {}).art = g.rigkit.art || {})[${JSON.stringify(ch.name)}] = art;\n  if (typeof module === 'object' && module.exports) module.exports = art;\n})(typeof globalThis !== 'undefined' ? globalThis : this);\n`);
+  const file = path.join(require('os').tmpdir(), `morshed-view-${process.pid}-${ch.name}-${view}.morshed.js`);
+  fs.writeFileSync(file, `(function (g) {\n  const art = ${JSON.stringify(built)};\n  ((g.morshed = g.rigkit = g.morshed || g.rigkit || {}).art = g.morshed.art || {})[${JSON.stringify(ch.name)}] = art;\n  if (typeof module === 'object' && module.exports) module.exports = art;\n})(typeof globalThis !== 'undefined' ? globalThis : this);\n`);
   return { art: file, inputs: {}, temp: true };
 }
 function inputsFor(cfg, ch, raw) {
@@ -397,6 +397,6 @@ function inputsFor(cfg, ch, raw) {
   }
   return out;
 }
-const RESVG_INPUTS = 'the resvg renderer draws inputs at their defaults; for an input override use the chromium engine (rigkit render --engine chromium, or engine "chromium")';
+const RESVG_INPUTS = 'the resvg renderer draws inputs at their defaults; for an input override use the chromium engine (morshed render --engine chromium, or engine "chromium")';
 
 module.exports = { launch, forView, open, openChromium, openResvg, setup, pinsFor, find, framesOf, cacheDir, inputsFor, RESVG_INPUTS, SETUP_HINT, PINS };

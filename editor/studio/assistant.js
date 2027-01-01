@@ -14,12 +14,12 @@ function aiLabel() {
   const c = AI && AI.chat, who = $('asstWho');
   if (who.classList.contains('busy')) return;
   who.textContent = !c ? '' : c.kind === 'agent' ? 'your agent' : c.kind === 'command' ? 'project command' : c.ready ? (c.provider === 'openai' ? 'OpenAI' : c.provider === 'gemini' ? 'Gemini' : c.label) : `needs ${keyWords(c.needs)}`;
-  if (!AGENT) $('asstBtn').title = c ? `The assistant, for every step (generate, parts, animation, behavior). It uses ${c.label}${c.kind === 'provider' && !c.ready ? ` (needs ${keyWords(c.needs)})` : ''}.` : 'The assistant needs a rigkit project.';
+  if (!AGENT) $('asstBtn').title = c ? `The assistant, for every step (generate, parts, animation, behavior). It uses ${c.label}${c.kind === 'provider' && !c.ready ? ` (needs ${keyWords(c.needs)})` : ''}.` : 'The assistant needs a Morshed project.';
 }
 function chatHeader() {
   saveChats();
   const c = AI && AI.chat;
-  $('chatWho').innerHTML = !c ? 'The assistant needs a rigkit project.'
+  $('chatWho').innerHTML = !c ? 'The assistant needs a Morshed project.'
     : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
     : c.kind === 'command' ? 'Uses your project\'s own chat command (set in the project\'s settings).'
     : c.ready ? `${esc(c.label)}. Each message is one paid request to your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account; nothing changes until you Apply.`
@@ -73,7 +73,7 @@ async function askServer(url, body) {
   const c = AI && AI.chat;
   let expect = c ? c.kind : undefined, use = null;
   for (;;) {
-    const r = await fetch(url, { method: 'POST', headers: { 'X-Rigkit-Effort': effortOf(AREA), ...(use ? { 'X-Rigkit-Use': use } : {}) }, body: JSON.stringify({ ...body, expect }) });
+    const r = await fetch(url, { method: 'POST', headers: { 'X-Morshed-Effort': effortOf(AREA), ...(use ? { 'X-Morshed-Use': use } : {}) }, body: JSON.stringify({ ...body, expect }) });
     if (!r.ok && r.status !== 409 && KEYS_ONCE) { KEYS_ONCE = false; use = 'keys'; expect = 'provider'; continue; }
     if (r.status === 409) {
       const j = await r.json();
@@ -89,7 +89,7 @@ window.studioAI = () => AI; // the Scenarios tab (a frame) asks who answers
 
 // ---- one assistant for the whole pipeline: a drawer on the right, opened from the header ----
 // Areas: Generate (images), Parts, Animate, Behavior, and Anything (only with a
-// connected agent: it does the work with rigkit's MCP tools across every step).
+// connected agent: it does the work with morshed's MCP tools across every step).
 // The area follows the tab; picking an area goes to its tab, where its
 // proposals show.
 const AREA_OF = { generate: 'generate', parts: 'parts', rig: 'parts', animate: 'animate', behavior: 'behavior', build: 'any' };
@@ -145,10 +145,10 @@ $('gChatSend').onclick = async () => {
   if (tab !== 'generate') await show('generate');
   $('gChatSend').disabled = true; say('Generating…');
   const done = new Promise((ok) => {
-    const on = (ev) => { if (ev.source === $('genFrame').contentWindow && ev.data && ev.data.rigkit === 'gen-done') { removeEventListener('message', on); ok(ev.data); } };
+    const on = (ev) => { if (ev.source === $('genFrame').contentWindow && ev.data && ev.data.morshed === 'gen-done') { removeEventListener('message', on); ok(ev.data); } };
     addEventListener('message', on);
   });
-  $('genFrame').contentWindow.postMessage({ rigkit: 'gen-run', prompt: text, count: +$('gCount').value || 2, useRef: $('gRef').checked }, location.origin);
+  $('genFrame').contentWindow.postMessage({ morshed: 'gen-run', prompt: text, count: +$('gCount').value || 2, useRef: $('gRef').checked }, location.origin);
   const r = await done;
   log.push(r.ok ? { role: 'ai', text: `Made ${r.count} image${r.count === 1 ? '' : 's'} (${r.id}): they're in the gallery. Click one to choose it; "Build on it" starts the next round from it.` } : { role: 'err', text: r.error || 'Nothing was made.' });
   $('gChatSend').disabled = false; say(''); gHeader();
@@ -211,10 +211,10 @@ async function inScope(area, text) {
 // It answers with steps (a new character, images from the image provider, a
 // message for an area's assistant) that run here one by one, each shown above
 // and in its area's tab; a connected agent may also do work itself with
-// rigkit's tools, which the studio follows as it happens.
+// morshed's tools, which the studio follows as it happens.
 const XCHAT = [];
 // The chats are kept in the project (source/chats.json per character, the
-// coordinator's in .rigkit/), so a reload keeps them and Export carries them.
+// coordinator's in .morshed/), so a reload keeps them and Export carries them.
 let chatsLoaded = {}, chatsTimer = null, xLoaded = false;
 function saveChats() {
   if (!cur || !chatsLoaded[cur.name]) return;
@@ -248,10 +248,10 @@ $('hExport').onclick = (e) => {
   ]);
 };
 $('hImport').onclick = () => $('hImportFile').click();
-$('hImportFile').onchange = () => { const f = $('hImportFile').files[0]; $('hImportFile').value = ''; if (f) window.rigkitImport(f); };
+$('hImportFile').onchange = () => { const f = $('hImportFile').files[0]; $('hImportFile').value = ''; if (f) window.morshedImport(f); };
 // A character file into the project (Import, or dropped anywhere in the studio):
 // -> its name, or null. open: false stays on the tab you're on.
-window.rigkitImport = (f, o) => (/\.ezati$/i.test(f.name || '') ? importAnimations(f) : /\.ayish$/i.test(f.name || '') ? importLimbs(f) : /\.modiri$/i.test(f.name || '') ? importBehavior(f) : /\.hatami$/i.test(f.name || '') ? importScenario(f) : importCharacter(f, o));
+window.morshedImport = (f, o) => (/\.ezati$/i.test(f.name || '') ? importAnimations(f) : /\.ayish$/i.test(f.name || '') ? importLimbs(f) : /\.modiri$/i.test(f.name || '') ? importBehavior(f) : /\.hatami$/i.test(f.name || '') ? importScenario(f) : importCharacter(f, o));
 // A shared scenario (with what's inside it and, maybe, its characters) into the project; opens it in Scenarios.
 async function importScenario(f) {
   try {
@@ -367,7 +367,7 @@ async function importCharacter(f, { open = true } = {}) {
 function xHeader() {
   saveChats();
   const c = AI && AI.chat;
-  const who = !c ? 'nothing' : c.kind === 'agent' ? `<b>${esc(c.label)}</b>, which can also do the work itself with rigkit's tools` : c.kind === 'provider' ? (c.ready ? `<b>${esc(c.label)}</b> (each message is a paid request)` : `nothing yet: it needs ${esc(keyWords(c.needs))} (Project tab)`) : `<b>${esc(c.label)}</b>`;
+  const who = !c ? 'nothing' : c.kind === 'agent' ? `<b>${esc(c.label)}</b>, which can also do the work itself with Morshed's tools` : c.kind === 'provider' ? (c.ready ? `<b>${esc(c.label)}</b> (each message is a paid request)` : `nothing yet: it needs ${esc(keyWords(c.needs))} (Project tab)`) : `<b>${esc(c.label)}</b>`;
   $('xChatWho').innerHTML = `Across the whole project: it creates characters, asks Generate for images (your image provider, paid per image), and hands work to Parts, Animate, Behavior and Scenarios, which you can follow in their tabs. Answered by ${who}.`;
   $('xChatSend').disabled = !c || (c.kind === 'provider' && !c.ready); // open while it works: new messages reach the running task
   const log = $('xChatLog'); log.innerHTML = '';
@@ -470,8 +470,8 @@ async function runActions(actions, msg) {
         const gc = await pickByName(who, 'generate'); touch('generate');
         if (!gc) throw new Error(`no character called ${who}`);
         await frameReady($('genFrame'), gc.dir);
-        const done = new Promise((ok) => { const on = (ev) => { if (ev.source === $('genFrame').contentWindow && ev.data && ev.data.rigkit === 'gen-done') { removeEventListener('message', on); ok(ev.data); } }; addEventListener('message', on); });
-        $('genFrame').contentWindow.postMessage({ rigkit: 'gen-run', dir: gc.dir, prompt: a.prompt, count: a.count, turnaround: '', useRef: !!a.reference, references: Array.isArray(a.references) ? a.references : null }, location.origin);
+        const done = new Promise((ok) => { const on = (ev) => { if (ev.source === $('genFrame').contentWindow && ev.data && ev.data.morshed === 'gen-done') { removeEventListener('message', on); ok(ev.data); } }; addEventListener('message', on); });
+        $('genFrame').contentWindow.postMessage({ morshed: 'gen-run', dir: gc.dir, prompt: a.prompt, count: a.count, turnaround: '', useRef: !!a.reference, references: Array.isArray(a.references) ? a.references : null }, location.origin);
         const r = await done;
         (GCHATS[cur.dir] = GCHATS[cur.dir] || []).push({ role: 'you', text: `(from the coordinator) ${a.prompt}` }, r.ok ? { role: 'ai', text: `Made ${r.count} image${r.count === 1 ? '' : 's'} (${r.id}).` } : { role: 'err', text: r.error || 'Nothing was made.' });
         note(r.ok ? `✓ ${r.count} image${r.count === 1 ? '' : 's'} for ${who} (${r.id})` : `✗ images for ${who}: ${r.error || 'nothing was made'}`);
@@ -484,7 +484,7 @@ async function runActions(actions, msg) {
         const j = await r.json(), host = (() => { try { return new URL(j.ref.url).host; } catch (e) { return ''; } })();
         note(`✓ kept ${j.ref.file.split('/').pop()} as a reference for ${who} (${(j.ref.bytes / 1024).toFixed(0)} KB${host ? ', from ' + host : ''}${j.ref.licence ? ', ' + j.ref.licence : ''})`);
         const c = chars.find((x) => x.name === who); if (c) (msg.images = msg.images || []).push({ dir: c.dir, file: j.ref.file, label: j.ref.file.split('/').pop(), character: who });
-        try { if (cur && cur.name === who) $('genFrame').contentWindow.postMessage({ rigkit: 'refresh' }, location.origin); } catch (e) { /* not loaded */ }
+        try { if (cur && cur.name === who) $('genFrame').contentWindow.postMessage({ morshed: 'refresh' }, location.origin); } catch (e) { /* not loaded */ }
       } else if (a.do === 'use') {
         const who = a.character || (cur && cur.name);
         const c = await pickByName(who, 'generate');
@@ -583,7 +583,7 @@ async function previewProposal(prop) {
 }
 async function applyProposal(m) {
   m.live = false; m.applied = true;
-  // Merged and written by the server (ops.js), the same as rigkit ask animate --apply.
+  // Merged and written by the server (ops.js), the same as morshed ask animate --apply.
   hist().past.push(snapshot()); hist().future = [];
   const r = await fetch(U(`/studio/${encodeURIComponent(cur.name)}/apply-anim`), { method: 'POST', body: JSON.stringify({ proposal: m.proposal }) });
   if (!r.ok) { hist().past.pop(); say(await r.text(), true); }

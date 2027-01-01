@@ -1,5 +1,5 @@
-// A code project (an app that uses rigkit, with source of its own) moved into
-// a project file: which of its files are rigkit's to keep there (the settings
+// A code project (an app that uses morshed, with source of its own) moved into
+// a project file: which of its files are morshed's to keep there (the settings
 // and what they require, characters, scenarios, behaviors; not the app's code),
 // and where its built output goes (art, the runtime, the behavior module),
 // which the working copy links to the real places so the app gets every build.
@@ -9,16 +9,16 @@ const path = require('path');
 
 const CODE = ['src', 'app', 'lib', 'public', 'pages', 'index.html', 'vite.config.js', 'vite.config.ts', 'next.config.js', 'tsconfig.json', 'manifest.json'];
 
-// Without a package.json (a game with rigkit as a submodule, say): folders that only hold code.
+// Without a package.json (a game with morshed as a submodule, say): folders that only hold code.
 const BARE = ['src', 'app', 'game', 'vendor'];
 
 function isCodeProject(folder) {
   let pkg; try { pkg = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')); } catch (e) { return BARE.some((d) => { try { return fs.statSync(path.join(folder, d)).isDirectory(); } catch (x) { return false; } }); }
-  return pkg.name !== 'rigkit' && CODE.some((f) => fs.existsSync(path.join(folder, f)));
+  return !require('./oldname').isPkg(pkg.name) && CODE.some((f) => fs.existsSync(path.join(folder, f)));
 }
 
 // The settings and the project's own scripts they require (followed), as paths in the folder.
-function required(folder, start = 'rigkit.config.js') {
+function required(folder, start = path.basename(require('./oldname').config(folder))) {
   const out = new Set(), todo = [start];
   while (todo.length) {
     const rel = todo.pop();
@@ -29,7 +29,7 @@ function required(folder, start = 'rigkit.config.js') {
       const abs = path.resolve(folder, path.dirname(rel), m[2]);
       const hit = [abs, `${abs}.js`, `${abs}.cjs`, `${abs}.json`, path.join(abs, 'index.js')].find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
       const inside = hit && path.relative(folder, hit).split(path.sep).join('/');
-      if (hit && require('./workcopy').rigkitRoot(hit)) continue; // rigkit's own code, wherever it's installed
+      if (hit && require('./workcopy').morshedRoot(hit)) continue; // Morshed's own code, wherever it's installed
       if (inside && !inside.startsWith('..') && !/(^|\/)node_modules\//.test(inside)) todo.push(inside);
     }
   }
@@ -41,7 +41,7 @@ const APP = /^(src|app|lib|public|pages)\//; // the app's own code: used by the 
 // The app's own scripts the settings require, missing from the working copy
 // but there in the project's folder: linked, so there's one version of each.
 function borrowed(work, top) {
-  const out = new Set(), seen = new Set(), todo = ['rigkit.config.js'];
+  const out = new Set(), seen = new Set(), todo = [path.basename(require('./oldname').config(top))];
   while (todo.length) {
     const rel = todo.pop();
     const from = [work, top].map((d) => path.join(d, rel)).find((f) => fs.existsSync(f));
@@ -63,9 +63,9 @@ function borrowed(work, top) {
 function scopeOf(folder) {
   if (!isCodeProject(folder)) return null;
   let raw = {};
-  try { raw = require('./config').requireConfig(path.join(folder, 'rigkit.config.js')); } catch (e) { /* the settings say why when they're used */ }
+  try { raw = require('./config').requireConfig(require('./oldname').config(folder)); } catch (e) { /* the settings say why when they're used */ }
   const files = new Set([...required(folder)].filter((r) => !APP.test(r)));
-  files.add('rigkit.project.json');
+  files.add(path.basename(require('./oldname').settings(folder)));
   const dirs = new Set(['characters', 'scenarios']);
   const dirOf = (rel) => { const d = path.posix.dirname(String(rel).replace(/^\.\//, '')); if (d && d !== '.' && !d.startsWith('..')) dirs.add(d); };
   for (const c of raw.characters || []) if (c && c.rig) dirOf(c.rig);
@@ -77,9 +77,9 @@ function scopeOf(folder) {
 // Every place a build writes, relative to the project folder: [{dir}|{file}].
 function outputsOf(folder) {
   let raw = {};
-  try { raw = require('./config').requireConfig(path.join(folder, 'rigkit.config.js')); } catch (e) { /* the default output only */ }
+  try { raw = require('./config').requireConfig(require('./oldname').config(folder)); } catch (e) { /* the default output only */ }
   const rel = (p) => { if (!p || typeof p !== 'string' || path.isAbsolute(p)) return null; const r = path.posix.normalize(p.split(path.sep).join('/')); return r.startsWith('..') || r === '.' ? null : r; };
-  const out = [{ dir: rel(raw.out) || 'rigkit-build' }];
+  const out = [{ dir: rel(raw.out) || 'morshed-build' }];
   const file = (p) => { const r = rel(p); if (r) out.push({ file: r }); };
   file(raw.runtime);
   for (const c of raw.characters || []) { if (c) { file(c.art); file(c.riv); } }

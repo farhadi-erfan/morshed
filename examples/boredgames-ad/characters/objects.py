@@ -18,7 +18,7 @@ def clip(poly, other):
 def ball_skull(S, x, y, w, h):
     body = shape('ellipse', x, y, w, h)
     d_body = wobble(body, 51, 16, 48)              # lumpy: it's half deflated
-    from rigkit.vec import sample
+    from morshed.vec import sample
     lumpy = Polygon(sample(d_body, 3)[0]).buffer(0)
     cx, cy = x + 40, y - h * .5                    # the valve; panels fan out from it
     out = [P(d_body, WHITE, None)]

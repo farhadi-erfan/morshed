@@ -1,4 +1,4 @@
-// The chest's own animation setup (a character in rigkit.config.js can bring
+// The chest's own animation setup (a character in morshed.config.js can bring
 // its own instead of the project's preset).
 'use strict';
 const { swing, keys } = require('../../js/lib/motion');

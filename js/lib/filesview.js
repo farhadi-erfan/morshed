@@ -3,10 +3,10 @@
 // agent or a person to edit with ordinary tools, then checked and taken back.
 // Design: docs/design/project-file.md ("A files view for big edits").
 //
-//   rigkit files open <character> [--to dir]   lay it out (default .rigkit/files/<character>)
-//   rigkit files status [dir|character]        what changed there since it was laid out
-//   rigkit files save [dir|character]          check (parse, then build) and take it back
-//   rigkit files close [dir|character]         drop the folder (refuses unsaved changes without --force)
+//   morshed files open <character> [--to dir]   lay it out (default .morshed/files/<character>)
+//   morshed files status [dir|character]        what changed there since it was laid out
+//   morshed files save [dir|character]          check (parse, then build) and take it back
+//   morshed files close [dir|character]         drop the folder (refuses unsaved changes without --force)
 //
 // Each file remembers the revision it came from (the project file's copies
 // table, keyed by the folder), so saving a stale copy merges edits to other
@@ -20,8 +20,9 @@ const { spawnSync } = require('child_process');
 const B = require('./barare');
 const W = require('./workcopy');
 
-const STAMP = '.rigkit-files.json';
-const KEPT = /(^|\/)(\.rigkit-files\.json|[^/]*\.(mine|bak|orig|swp|tmp|pyc)|[^/]*~|\.DS_Store|__pycache__\/.*)$/; // never taken in
+const STAMP = '.morshed-files.json';
+const stampFile = (dir) => { const old = path.join(dir, '.rigkit-files.json'), f = path.join(dir, STAMP); return !fs.existsSync(f) && fs.existsSync(old) ? old : f; };
+const KEPT = /(^|\/)(\.(?:morshed|rigkit)-files\.json|[^/]*\.(mine|bak|orig|swp|tmp|pyc)|[^/]*~|\.DS_Store|__pycache__\/.*)$/; // never taken in
 
 // What's laid out where: kept beside the project file, per machine (workcopy.js).
 const seen = (p, dir) => W.seen(p, dir), mark = (p, dir, rel, rev, hash, ehash) => W.mark(p, dir, rel, rev, hash, ehash);
@@ -29,7 +30,7 @@ const seen = (p, dir) => W.seen(p, dir), mark = (p, dir, rel, rev, hash, ehash) 
 // The character's folder inside the project file (from its config entry).
 function prefixOf(file, name) {
   const work = W.workOf(file);
-  const cfg = require('./config').load(path.join(work, 'rigkit.config.js'));
+  const cfg = require('./config').load(require('./oldname').config(work));
   const ch = cfg.characters.find((c) => c.name === name);
   if (!ch) throw new Error(`no character called ${name} (there are ${cfg.characters.map((c) => c.name).join(', ') || 'none'})`);
   const rel = path.relative(fs.realpathSync(work), fs.realpathSync(path.dirname(ch.rig))).split(path.sep).join('/');
@@ -38,19 +39,19 @@ function prefixOf(file, name) {
 }
 
 function stampOf(dir) {
-  const f = path.join(dir, STAMP);
-  if (!fs.existsSync(f)) throw new Error(`${dir} isn't a files view (no ${STAMP}): lay one out with rigkit files open <character>`);
+  const f = stampFile(dir);
+  if (!fs.existsSync(f)) throw new Error(`${dir} isn't a files view (no ${STAMP}): lay one out with morshed files open <character>`);
   return JSON.parse(fs.readFileSync(f, 'utf8'));
 }
 // A folder given, or a character's default folder.
 function dirFor(file, what) {
-  if (what && fs.existsSync(path.join(path.resolve(what), STAMP))) return path.resolve(what);
-  if (what && !/[/\\]/.test(what)) return path.join(path.dirname(path.resolve(file)), '.rigkit', 'files', what);
+  if (what && fs.existsSync(stampFile(path.resolve(what)))) return path.resolve(what);
+  if (what && !/[/\\]/.test(what)) return path.join(require('./oldname').state(path.dirname(path.resolve(file))), 'files', what);
   if (what) return path.resolve(what);
-  const base = path.join(path.dirname(path.resolve(file)), '.rigkit', 'files');
-  const open = fs.existsSync(base) ? fs.readdirSync(base).filter((d) => fs.existsSync(path.join(base, d, STAMP))) : [];
+  const base = path.join(require('./oldname').state(path.dirname(path.resolve(file))), 'files');
+  const open = fs.existsSync(base) ? fs.readdirSync(base).filter((d) => fs.existsSync(stampFile(path.join(base, d)))) : [];
   if (open.length === 1) return path.join(base, open[0]);
-  throw new Error(open.length ? `several files views are open (${open.join(', ')}): name one` : 'no files view is open: rigkit files open <character>');
+  throw new Error(open.length ? `several files views are open (${open.join(', ')}): name one` : 'no files view is open: morshed files open <character>');
 }
 
 const filesIn = (dir) => B.contentOf(dir).filter((r) => !KEPT.test(r));
@@ -59,11 +60,11 @@ const filesIn = (dir) => B.contentOf(dir).filter((r) => !KEPT.test(r));
 function open(file, name, { to } = {}) {
   W.sync(file, { by: 'files' });
   const prefix = prefixOf(file, name);
-  const dir = path.resolve(to || path.join(path.dirname(path.resolve(file)), '.rigkit', 'files', name));
-  if (fs.existsSync(path.join(dir, STAMP))) {
+  const dir = path.resolve(to || path.join(require('./oldname').state(path.dirname(path.resolve(file))), 'files', name));
+  if (fs.existsSync(stampFile(dir))) {
     const st = stampOf(dir);
     if (st.prefix !== prefix || path.resolve(st.project) !== path.resolve(file)) throw new Error(`${dir} holds another files view (${st.character})`);
-    if (changes(file, dir).changed.length) throw new Error(`${path.relative(process.cwd(), dir)} has unsaved changes: save them (rigkit files save) or close it with --force first`);
+    if (changes(file, dir).changed.length) throw new Error(`${path.relative(process.cwd(), dir)} has unsaved changes: save them (morshed files save) or close it with --force first`);
   } else if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw new Error(`${dir} isn't empty: pick another folder with --to`);
   fs.mkdirSync(dir, { recursive: true });
   const p = B.open(file);
@@ -81,7 +82,7 @@ function open(file, name, { to } = {}) {
       }
     });
   } finally { p.close(); }
-  fs.writeFileSync(path.join(dir, STAMP), JSON.stringify({ 'rigkit-files': 1, project: path.resolve(file), character: name, prefix, opened: new Date().toISOString() }, null, 1) + '\n');
+  fs.writeFileSync(stampFile(dir), JSON.stringify({ 'morshed-files': 1, project: path.resolve(file), character: name, prefix, opened: new Date().toISOString() }, null, 1) + '\n');
   return { dir, files };
 }
 
@@ -108,7 +109,7 @@ function parseCheck(dir, prefix, changed) {
     const text = () => fs.readFileSync(f, 'utf8');
     if (/\.json$/i.test(f)) { try { JSON.parse(text()); } catch (e) { bad.push(`${sub}: not valid JSON (${e.message})`); } }
     else if (/\.py$/i.test(f)) {
-      const r = spawnSync(process.env.RIGKIT_PYTHON || 'python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])', f], { encoding: 'utf8' });
+      const r = spawnSync(process.env.MORSHED_PYTHON || 'python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])', f], { encoding: 'utf8' });
       if (r.error) bad.push(`${sub}: Python isn't available to check it (${r.error.message})`);
       else if (r.status !== 0) bad.push(`${sub}: ${(r.stderr || '').trim().split('\n').slice(-2).join(' ')}`);
     } else if (/\.svg$/i.test(f) && !/<svg[\s>]/.test(text())) bad.push(`${sub}: not an SVG`);
@@ -118,7 +119,7 @@ function parseCheck(dir, prefix, changed) {
 
 // The character still builds with the folder's files: in a throwaway copy of the working copy. -> problem or null
 function buildCheck(file, dir, prefix, character, drew) {
-  const work = W.workOf(file), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-files-'));
+  const work = W.workOf(file), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-files-'));
   try {
     fs.cpSync(work, tmp, { recursive: true, filter: (src) => !fs.lstatSync(src).isSymbolicLink() });
     const into = path.join(tmp, ...prefix.split('/'));
@@ -127,11 +128,11 @@ function buildCheck(file, dir, prefix, character, drew) {
     // A changed drawing is run (building alone uses the parts already drawn).
     if (drew) {
       const py = path.join(into, 'draw.py');
-      const d = spawnSync(process.env.RIGKIT_PYTHON || 'python3', [py, '--parts'], { cwd: tmp, encoding: 'utf8', timeout: 180000 });
+      const d = spawnSync(process.env.MORSHED_PYTHON || 'python3', [py, '--parts'], { cwd: tmp, encoding: 'utf8', timeout: 180000 });
       if (d.error || d.status !== 0) return `${character}'s drawing fails: ${(d.error ? d.error.message : (d.stderr || '').trim().split('\n').filter(Boolean).slice(-2).join(' ')) || `exit ${d.status}`}`;
     }
     // Builds land in the throwaway copy (its build folder was a link to the project's, left out above).
-    const r = spawnSync(process.execPath, [path.join(W.KIT, 'bin', 'rigkit.js'), 'build', '--only', character, '--config', path.join(tmp, 'rigkit.config.js')], { cwd: tmp, encoding: 'utf8', env: { ...process.env, RIGKIT_PROJECT_FILE: '' } });
+    const r = spawnSync(process.execPath, [path.join(W.KIT, 'bin', 'morshed.js'), 'build', '--only', character, '--config', require('./oldname').config(tmp)], { cwd: tmp, encoding: 'utf8', env: { ...process.env, MORSHED_PROJECT_FILE: '' } });
     if (r.status !== 0) return `${character} doesn't build with these files: ${((r.stderr || '') + (r.stdout || '')).trim().split('\n').filter(Boolean).slice(-3).join(' ')}`;
     return null;
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
@@ -172,17 +173,17 @@ function save(file, dir, { by = 'files', build = true } = {}) {
 
 function close(file, dir, { force = false } = {}) {
   const c = changes(file, dir);
-  if (c.changed.length && !force) throw new Error(`${c.changed.length} unsaved change${c.changed.length === 1 ? '' : 's'} there: rigkit files save, or close with --force to drop them`);
+  if (c.changed.length && !force) throw new Error(`${c.changed.length} unsaved change${c.changed.length === 1 ? '' : 's'} there: morshed files save, or close with --force to drop them`);
   const p = B.open(file);
   try { W.forget(p, dir); } finally { p.close(); }
   fs.rmSync(dir, { recursive: true, force: true });
   return { closed: dir, dropped: c.changed.length };
 }
 
-const USAGE = `rigkit files open <character> [--to dir]   one character as plain files to edit (default .rigkit/files/<character>)
-rigkit files status [dir|character]        what changed there
-rigkit files save [dir|character] [--no-build]   check (parse, then build) and take the changes back into the project file
-rigkit files close [dir|character] [--force]     drop the folder`;
+const USAGE = `morshed files open <character> [--to dir]   one character as plain files to edit (default .morshed/files/<character>)
+morshed files status [dir|character]        what changed there
+morshed files save [dir|character] [--no-build]   check (parse, then build) and take the changes back into the project file
+morshed files close [dir|character] [--force]     drop the folder`;
 
 // For the CLI and the agent tool. -> {text, data}
 function run(file, argv, { by = 'files', to, build = true, force = false } = {}) {
@@ -192,7 +193,7 @@ function run(file, argv, { by = 'files', to, build = true, force = false } = {})
   if (what === 'open') {
     if (!arg) throw new Error(USAGE);
     const r = open(file, arg, { to });
-    return { data: r, text: `${arg}'s ${r.files.length} file${r.files.length === 1 ? '' : 's'} are in ${rel(r.dir)}. Edit them, then rigkit files save ${arg}.` };
+    return { data: r, text: `${arg}'s ${r.files.length} file${r.files.length === 1 ? '' : 's'} are in ${rel(r.dir)}. Edit them, then morshed files save ${arg}.` };
   }
   if (what === 'status') {
     const dir = dirFor(file, arg), c = changes(file, dir);
@@ -203,8 +204,8 @@ function run(file, argv, { by = 'files', to, build = true, force = false } = {})
     if (r.problems.length) return { data: r, failed: true, text: `Nothing saved:\n${r.problems.map((x) => `  ${x}`).join('\n')}` };
     const n = r.saved.length + r.merged.length + r.removed.length;
     const lines = [n ? `saved ${n} change${n === 1 ? '' : 's'} into ${path.basename(file)}${r.merged.length ? ` (${r.merged.length} merged with newer edits: the folder has the result)` : ''}` : 'nothing to save'];
-    if (r.drew && n) lines.push(`the drawing changed: rigkit draw ${r.character || ''} (or From drawing in the studio) redraws its parts from it`.replace('  ', ' '));
-    for (const c of r.clashes) lines.push(`not saved: ${c.message.replace(/ Load it again and redo the edit\.?$/, '')}. To start from the project's version: rigkit files close --force, then open it again, and redo the edit.`.replace('..', '.'));
+    if (r.drew && n) lines.push(`the drawing changed: morshed draw ${r.character || ''} (or From drawing in the studio) redraws its parts from it`.replace('  ', ' '));
+    for (const c of r.clashes) lines.push(`not saved: ${c.message.replace(/ Load it again and redo the edit\.?$/, '')}. To start from the project's version: morshed files close --force, then open it again, and redo the edit.`.replace('..', '.'));
     return { data: r, failed: !!r.clashes.length, text: lines.join('\n') };
   }
   if (what === 'close') { const r = close(file, dirFor(file, arg), { force }); return { data: r, text: `closed ${rel(r.closed)}${r.dropped ? ` (dropped ${r.dropped} unsaved change${r.dropped === 1 ? '' : 's'})` : ''}` }; }

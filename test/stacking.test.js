@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const PE = require('../js/lib/partedits');
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-stack-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-stack-'));
 const art = (id) => ({ kind: 'svg', id, paths: [], paint: { width: 1 } });
 const part = (name, ...children) => ({ kind: 'part', name, pivot: [0, 0], children });
 const rig = () => ({ views_meta: { side: { scale: 1, feet: [0, 0], at: [0, 0] } }, views: { side: part('hips',

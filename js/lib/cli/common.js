@@ -64,7 +64,7 @@ function project(opt) {
 function charOf(cfg, name) {
   if (!name) throw new Error(`which character? (${cfg.characters.map((c) => c.name).join(', ')})`);
   const ch = cfg.characters.find((c) => c.name === name);
-  if (!ch) throw new Error(`no character "${name}" in rigkit.config.js (${cfg.characters.map((c) => c.name).join(', ')})`);
+  if (!ch) throw new Error(`no character "${name}" in morshed.config.js (${cfg.characters.map((c) => c.name).join(', ')})`);
   return ch;
 }
 const rel = (f) => path.relative(process.cwd(), f) || '.';
@@ -78,7 +78,7 @@ function findPart(cfg, ch, name, how) {
     const walk = (n, parent) => { if (!hit && (n.name === name || n.files.includes(name))) hit = { node: n, parent, view, byFile: n.name !== name }; n.children.forEach((c) => walk(c, n)); };
     walk(root, null);
   }
-  if (!hit) throw new Error(`${ch.name} has no part "${name}" (rigkit parts ${ch.name} list)`);
+  if (!hit) throw new Error(`${ch.name} has no part "${name}" (morshed parts ${ch.name} list)`);
   return { ...hit, files: hit.byFile ? [name] : hit.node.files, L };
 }
 const fileName = (e) => e[0].split('|').pop();

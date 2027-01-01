@@ -4,7 +4,7 @@
 //
 //   <character folder>/edits/labels.json   { "sArmN": "Back arm", "tail": "Tail" }
 //
-// `rigkit parts <char> label <part> <text>` (or --clear) sets one; the studio
+// `morshed parts <char> label <part> <text>` (or --clear) sets one; the studio
 // renames a layer the same way. auto() is the label a part has until then.
 'use strict';
 

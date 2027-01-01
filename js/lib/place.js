@@ -19,7 +19,7 @@ function ofLabel(kind, key, where = {}) {
   return { tab, character: kind === 'character' ? key : where.character || null, ...(kind === 'part' ? { part: key } : {}), ...(kind === 'state' ? { state: key } : {}) };
 }
 
-// Pictures (the Generate tab). dir: the character's folder, as given to `rigkit source`.
+// Pictures (the Generate tab). dir: the character's folder, as given to `morshed source`.
 function ofSource(step, dir, id, view) {
   const character = dir ? path.basename(path.resolve(dir)) : null;
   if (!character || !['import', 'frame', 'generate', 'record', 'mark', 'choose', 'use'].includes(step)) return null;
@@ -42,11 +42,11 @@ function ofCommand(cmd, args) {
   if (!TAB[cmd]) return null;
   const { isWrite } = require('./agentlive'), { pos, opt } = require('./cli').parseArgs(args);
   const s = (v) => (typeof v === 'string' ? v : null);
-  if (cmd === 'scenario' || cmd === 'scenarios') return pos[0] !== 'library' && pos[0] !== 'rm' && pos[1] && isWrite('rigkit_scenario', { args: pos }) ? { tab: 'scenarios', scenario: pos[1] } : null;
+  if (cmd === 'scenario' || cmd === 'scenarios') return pos[0] !== 'library' && pos[0] !== 'rm' && pos[1] && isWrite('morshed_scenario', { args: pos }) ? { tab: 'scenarios', scenario: pos[1] } : null;
   if (cmd === 'assets' || cmd === 'asset') return pos[0] === 'prop' && pos[1] ? { tab: 'parts', character: pos[1] } : ['tag', 'set', 'label', 'kind'].includes(pos[0]) ? { tab: 'assets' } : null;
   if (cmd === 'draw') return pos[0] ? { tab: 'parts', character: pos[0] } : null;
   const rest = pos.slice(1);
-  if (!pos[0] || !isWrite(`rigkit_${cmd}`, { args: [...rest, ...(opt.apply ? ['--apply'] : [])] })) return null;
+  if (!pos[0] || !isWrite(`morshed_${cmd}`, { args: [...rest, ...(opt.apply ? ['--apply'] : [])] })) return null;
   const at = { tab: TAB[cmd], character: pos[0], view: s(opt.view) };
   if (cmd === 'parts') at.part = rest[0] === 'expressions' ? null : rest[1] || null;
   if (cmd === 'rig') { if (rest[0] === 'view') { at.tab = 'parts'; at.view = rest[2] || null; } else at.part = rest[1] || null; }
@@ -59,7 +59,7 @@ function ofFiles(cfg, root, files) {
   const spots = [];
   for (const f of files) {
     const rel = path.relative(root, f).split(path.sep).join('/');
-    if (rel === 'rigkit.project.json') { spots.push([1, { tab: 'project' }]); continue; }
+    if (/^(morshed|rigkit)\.project\.json$/.test(rel)) { spots.push([1, { tab: 'project' }]); continue; }
     const sc = rel.match(/^scenarios\/([^/_][^/]*)\.json$/);
     if (sc) { spots.push([3, { tab: 'scenarios', scenario: sc[1] }]); continue; }
     const c = cfg.characters.find((x) => f.startsWith(path.dirname(x.rig) + path.sep));

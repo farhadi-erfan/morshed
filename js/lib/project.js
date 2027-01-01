@@ -1,8 +1,8 @@
-// The project's settings, one versioned file beside rigkit.config.js
-// (rigkit.project.json, or the file rigkit.config.js names as `project`),
+// The project's settings, one versioned file beside morshed.config.js
+// (morshed.project.json, or the file morshed.config.js names as `project`),
 // shared by the studio, the CLI and MCP:
 //
-//   { "rigkit-project": 1,
+//   { "morshed-project": 1,
 //     "name": "My game",
 //     "perspective": "side" | "topdown" | "mixed",
 //     "ai": { "mode": "harness" | "keys" | "none",       how the assistant is answered
@@ -19,7 +19,7 @@
 //
 // Everything is optional; a project without the file works as before (the
 // studio asks once).
-// The project's own copy of the settings lives beside rigkit.config.js. check() reports which required directions each
+// The project's own copy of the settings lives beside morshed.config.js. check() reports which required directions each
 // character lacks; eyes() renders the far eye with and without its occluder.
 'use strict';
 const fs = require('fs');
@@ -45,16 +45,17 @@ const viewsOf = (cfgFile) => viewsOfSettings(read(cfgFile) || {});
 const viewsOfRoot = (root) => viewsOfSettings(readRoot(root) || {});
 // Which view set a list is (its key in viewkinds SETS), or 'custom'.
 const setOf = (list) => Object.keys(VK.SETS).find((k) => JSON.stringify(VK.SETS[k].views) === JSON.stringify(list.map((v) => ({ name: v.name, kind: v.kind })))) || 'custom';
-const fileOf = (cfgFile) => path.join(path.dirname(cfgFile), 'rigkit.project.json');
+const fileOf = (cfgFile) => require('./oldname').settings(path.dirname(cfgFile));
 // The settings by project folder (the assistant and Generate know the root, not the config).
-function readRoot(root) { try { return read(path.join(root, 'rigkit.config.js')); } catch (e) { return null; } }
+function readRoot(root) { try { return read(require('./oldname').config(root)); } catch (e) { return null; } }
 const aiOf = (root) => ({ mode: null, harness: null, images: 'auto', provider: null, ...((root && (readRoot(root) || {}).ai) || {}) });
 const exists = (cfgFile) => fs.existsSync(fileOf(cfgFile));
 function read(cfgFile) {
   const f = fileOf(cfgFile);
   if (!fs.existsSync(f)) return null;
   const p = JSON.parse(fs.readFileSync(f, 'utf8'));
-  if (p['rigkit-project'] > VERSION) throw new Error(`${path.basename(f)} is version ${p['rigkit-project']}; this rigkit reads up to ${VERSION}: update rigkit`);
+  const at = require('./oldname').mark(p, 'project');
+  if (at > VERSION) throw new Error(`${path.basename(f)} is version ${at}; this morshed reads up to ${VERSION}: update morshed`);
   return p;
 }
 
@@ -94,7 +95,7 @@ function validate(p) {
     if (typeof p.inputs !== 'object' || Array.isArray(p.inputs)) throw new Error('inputs: {name: null} drops a variable the config defines');
     for (const [n, d] of Object.entries(p.inputs)) {
       if (!/^[A-Za-z_][\w]*$/.test(n)) throw new Error(`inputs: "${n}" isn't a variable name`);
-      if (d !== null) throw new Error(`inputs.${n}: null (dropped); variables with motion are defined in rigkit.config.js or a character's edits/inputs.json`);
+      if (d !== null) throw new Error(`inputs.${n}: null (dropped); variables with motion are defined in morshed.config.js or a character's edits/inputs.json`);
     }
     for (const [n, d] of Object.entries(p.inputs)) if (d === undefined) delete p.inputs[n];
   }
@@ -137,14 +138,15 @@ function warnings(cfgFile, next) {
     out.push(`The project's views become ${names.join(', ')}. New characters are drawn in these.${lack.length ? ` Drawn already, without some of them: ${lack.join('; ')}. They keep their drawings; their animations play on the nearest view they have until those are drawn.` : ''}`);
   }
   const req = (p) => JSON.stringify(((p.views || {}).required) || []);
-  if (next.views && req(next) !== req(was)) out.push('The required directions change: rigkit project check reports which characters are missing them.');
+  if (next.views && req(next) !== req(was)) out.push('The required directions change: morshed project check reports which characters are missing them.');
   return out;
 }
 
 function write(cfgFile, p) {
   validate(p);
   const f = fileOf(cfgFile);
-  const out = { 'rigkit-project': VERSION, ...p, 'rigkit-project': VERSION };
+  const out = { 'morshed-project': VERSION, ...p, 'morshed-project': VERSION };
+  delete out['rigkit-project'];
   // The perspective follows the drawn views (older readers and the setup checks use it).
   if (p.views && Array.isArray(p.views.drawn) && p.views.drawn.length) out.perspective = viewsOfSettings(p).some((v) => require('./viewkinds').TOPDOWN.includes(v.kind)) ? 'topdown' : 'side';
   fs.writeFileSync(f, JSON.stringify(out, null, 2) + '\n');
@@ -168,18 +170,18 @@ function setupOfProject(cfgFile) {
 
 // The project's own step that makes rigs from drawings (projects like that:
 // the config's rig is made from <name>.rig.json by a script). Runs in the
-// project folder with RIGKIT_CHARACTER set. -> {ran, ok, log}
+// project folder with MORSHED_CHARACTER set. -> {ran, ok, log}
 function runMake(cfgFile, name) {
   const cmd = (read(cfgFile) || {}).make;
   if (!cmd) return { ran: false, ok: true, log: '' };
-  const r = require('child_process').spawnSync(cmd, { cwd: path.dirname(cfgFile), shell: true, encoding: 'utf8', env: { ...process.env, RIGKIT_CHARACTER: name || '' }, timeout: 180000 });
+  const r = require('child_process').spawnSync(cmd, { cwd: path.dirname(cfgFile), shell: true, encoding: 'utf8', env: require('./oldname').both({ ...process.env, MORSHED_CHARACTER: name || '' }), timeout: 180000 });
   return { ran: true, ok: r.status === 0, log: ((r.stdout || '') + (r.stderr || '')).trim() };
 }
 
 // Why a character's rig isn't there, in words. w: newchar.where().
 function rigNote(cfgFile, w) {
   const root = path.dirname(cfgFile), r = (f) => path.relative(root, f).split(path.sep).join('/');
-  if (!fs.existsSync(w.py)) return `${w.ch.name} isn't drawn for this project yet: start a drawing (the studio's Parts tab, or rigkit project start ${w.ch.name}), or ask the assistant.`;
+  if (!fs.existsSync(w.py)) return `${w.ch.name} isn't drawn for this project yet: start a drawing (the studio's Parts tab, or morshed project start ${w.ch.name}), or ask the assistant.`;
   if (path.resolve(w.rig) !== path.resolve(w.drawn)) return `This project uses ${r(w.rig)} for ${w.ch.name}, which its draw.py doesn't write (it writes ${r(w.drawn)}). ${(read(cfgFile) || {}).make ? "The project's build step didn't make it: add this character to it." : "Set the project's build step (ⓘ → Build step: the command that makes it), or make it yourself."}`;
   return `${r(w.rig)} isn't there: run ${w.ch.name}'s draw.py.`;
 }
@@ -264,8 +266,8 @@ async function eyes(cfgFile, { characters = null, states = null, frames = [0, 15
       if (characters && !characters.includes(ch.name)) continue;
       const list = ((p.characters || {})[ch.name] || {}).eyes || [];
       if (!list.length) continue;
-      const art = path.join(cfg.out, `${ch.name}.rigkit.js`);
-      if (!fs.existsSync(art)) throw new Error(`${ch.name} isn't built: rigkit build ${ch.name}`);
+      const art = require('./oldname').art(cfg, ch.name);
+      if (!fs.existsSync(art)) throw new Error(`${ch.name} isn't built: morshed build ${ch.name}`);
       await page.load(ch.name, art);
       delete require.cache[path.resolve(art)];
       const meta = require(path.resolve(art)).meta || {};
@@ -329,14 +331,14 @@ async function sizes(cfgFile, { characters = null, reference = null, view = null
   const C = require('./config'), cfg = C.load(cfgFile), p = read(cfgFile) || {}, R = require('./render'), PNG = require('./png');
   const names = cfg.characters.map((c) => c.name);
   for (const n of [...(characters || []), ...(reference ? [reference] : [])]) if (!names.includes(n)) throw new Error(`no character "${n}" (${names.join(', ')})`);
-  const list = cfg.characters.filter((c) => (!characters || characters.includes(c.name) || c.name === reference) && fs.existsSync(path.join(cfg.out, `${c.name}.rigkit.js`)));
-  if (!list.length) throw new Error('nothing is built yet: rigkit build');
+  const list = cfg.characters.filter((c) => (!characters || characters.includes(c.name) || c.name === reference) && fs.existsSync(require('./oldname').art(cfg, c.name)));
+  if (!list.length) throw new Error('nothing is built yet: morshed build');
   const page = open ? await open() : await R.open({ root: path.dirname(cfgFile), size: 480 });
   const none = '[class*="shadow" i] { visibility: hidden !important; }';
   const found = [];
   try {
     for (const ch of list) {
-      const art = path.resolve(cfg.out, `${ch.name}.rigkit.js`);
+      const art = require('./oldname').art(cfg, ch.name);
       await page.load(ch.name, art);
       delete require.cache[art];
       const meta = require(art).meta || {}, box = C.readRig(ch).box;
@@ -366,7 +368,7 @@ const boxWidth = (b) => (Array.isArray(b) ? (b.length === 4 ? b[2] : b[0]) : b.w
 // Findings marked "as intended": later checks list them as such, and agents
 // leave that art alone. A mark matches by check and character, and by view and
 // kind when it names them.
-const REPORT_ONLY = 'Report only: checks don\'t decide art. Before changing art that may be deliberate (or across many characters), ask the user and save a version (rigkit versions <char> save). Mark a finding as intended: rigkit project accept <char> --check <eyes|gait> [--view v] [--kind k].';
+const REPORT_ONLY = 'Report only: checks don\'t decide art. Before changing art that may be deliberate (or across many characters), ask the user and save a version (morshed versions <char> save). Mark a finding as intended: morshed project accept <char> --check <eyes|gait> [--view v] [--kind k].';
 function isAccepted(p, { check, character, view, kind }) {
   return ((p && p.accepted) || []).find((x) => x.check === check && x.character === character && (!x.view || x.view === view || (view && String(view).includes(x.view))) && (!x.kind || x.kind === kind)) || null;
 }
@@ -379,8 +381,8 @@ function accept(cfgFile, mark, { remove = false } = {}) {
   return list;
 }
 
-// A character out of the project: its folder to .rigkit/trash (kept, to
-// restore by hand), its line out of rigkit.config.js. -> {moved, config}
+// A character out of the project: its folder to .morshed/trash (kept, to
+// restore by hand), its line out of morshed.config.js. -> {moved, config}
 // The config without one character's entry: its own object line
 // ({ rig: '…' } on one line), or its name in a list of names that the config
 // maps to entries (['a', 'b'].map(actor), as import and New character
@@ -417,7 +419,7 @@ function namesIn(cfgFile) {
 }
 
 // Take a character out of the project: its config entry, then (if no other
-// character shares it) its folder to .rigkit/trash, then its settings. The
+// character shares it) its folder to .morshed/trash, then its settings. The
 // config is changed first and checked by loading it again: if that doesn't
 // leave every other character in place, nothing is changed and nothing moves.
 function removeCharacter(cfgFile, name) {
@@ -430,7 +432,7 @@ function removeCharacter(cfgFile, name) {
   if (!path.resolve(dir).startsWith(path.resolve(root) + path.sep)) throw new Error(`${name}'s folder is outside the project; not moving it`);
   const src = fs.readFileSync(cfgFile, 'utf8');
   const next = withoutEntry(src, name, rel);
-  if (next == null) throw new Error(`${path.basename(cfgFile)} doesn't list ${name} as a one-line { rig: '${rel}' } entry or as a name in a list of names, so rigkit can't take it out safely (an entry built by other code, or over several lines). Nothing was changed: remove it there by hand.`);
+  if (next == null) throw new Error(`${path.basename(cfgFile)} doesn't list ${name} as a one-line { rig: '${rel}' } entry or as a name in a list of names, so morshed can't take it out safely (an entry built by other code, or over several lines). Nothing was changed: remove it there by hand.`);
   const before = cfg.characters.map((c) => c.name);
   fs.writeFileSync(cfgFile, next);
   let after;
@@ -444,7 +446,7 @@ function removeCharacter(cfgFile, name) {
   const shared = cfg.characters.some((c) => c !== ch && path.dirname(c.rig) === dir);
   let moved = null;
   if (!shared && fs.existsSync(dir)) {
-    const trash = path.join(root, '.rigkit', 'trash');
+    const trash = path.join(require('./oldname').state(root), 'trash');
     fs.mkdirSync(trash, { recursive: true });
     moved = path.join(trash, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
     fs.renameSync(dir, moved);
@@ -494,9 +496,9 @@ function harnesses(root) {
   return {
     connected: live ? { client: live.client } : (AG.presence(root) ? { client: AG.presence(root).client, idle: true } : null),
     list: [
-      { id: 'claude', label: 'Claude Code', installed: on('claude'), connect: `cd "${abs}" && claude mcp add rigkit -- npx rigkit mcp .`, images: false, note: 'Claude makes no images itself: Generate uses your image key.' },
-      { id: 'codex', label: 'Codex', installed: on('codex'), connect: `codex mcp add rigkit -- npx rigkit mcp "${abs}"`, images: null, note: 'If your Codex can make images it does; otherwise Generate uses your image key.' },
-      { id: 'other', label: 'Another MCP harness', installed: null, connect: `{ "mcpServers": { "rigkit": { "command": "npx", "args": ["rigkit", "mcp", "${abs}"] } } }`, images: null, note: "Add this to its MCP config. Once it's connected, ask it to watch rigkit_agent_tasks." },
+      { id: 'claude', label: 'Claude Code', installed: on('claude'), connect: `cd "${abs}" && claude mcp add morshed -- npx morshed mcp .`, images: false, note: 'Claude makes no images itself: Generate uses your image key.' },
+      { id: 'codex', label: 'Codex', installed: on('codex'), connect: `codex mcp add morshed -- npx morshed mcp "${abs}"`, images: null, note: 'If your Codex can make images it does; otherwise Generate uses your image key.' },
+      { id: 'other', label: 'Another MCP harness', installed: null, connect: `{ "mcpServers": { "morshed": { "command": "npx", "args": ["morshed", "mcp", "${abs}"] } } }`, images: null, note: "Add this to its MCP config. Once it's connected, ask it to watch morshed_agent_tasks." },
     ],
   };
 }

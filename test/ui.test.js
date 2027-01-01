@@ -29,7 +29,7 @@ const studio = require('./page-text')(), editor = read('editor.html');
 assert.ok(/const hotDown = \(ev, h\) => UI\.scrub\(ev, h, HOT\)/.test(studio), 'Animate scrubs with UI.scrub');
 assert.ok(/const toast = \(text\) => UI\.toast\(text\)/.test(studio), 'the studio toasts with UI.toast');
 assert.ok(!/function hotDown\(|function typeIn\(/.test(studio), 'no second copy of hot text in the studio');
-for (const id of ['id="left" class="panel"', 'id="right" class="panel"', 'class="tbar"', 'id="props" class="props"', 'id="help"', '/rigkit/editor/shape-editor.js']) assert.ok(editor.includes(id), `Parts: ${id}`);
+for (const id of ['id="left" class="panel"', 'id="right" class="panel"', 'class="tbar"', 'id="props" class="props"', 'id="help"', '/morshed/editor/shape-editor.js']) assert.ok(editor.includes(id), `Parts: ${id}`);
 assert.ok(/UI\.wireHot\(\$\('props'\), PHOT\)/.test(editor), 'Parts: Transform is hot text');
 assert.ok(!editor.includes('id="vhelp"') && !editor.includes('<h2>Keys</h2>'), 'Parts: the long help text moved into the "?" lists');
 assert.ok(/every state and animation/.test(editor), 'isolation mode says its edits change every state');
@@ -41,10 +41,10 @@ assert.ok(btab.includes('function nodesList') && btab.includes('function bHelp')
 assert.ok(!btab.includes("Click a node or an edge to edit it. Double-click the graph"), 'Behavior: the standing help paragraph is in the ? window');
 // Generate (source.html): Import and Generated left, the chosen image in the middle, Properties right; help behind "?".
 const source = read('source.html');
-for (const id of ['/rigkit/editor/ui.css', '/rigkit/editor/ui.js', 'id="sLeft" class="panel"', 'id="sSide" class="panel"', 'class="props"', 'class="tbar"', 'id="sHelp"', 'id="baseCap"']) assert.ok(source.includes(id), `Generate: ${id}`);
+for (const id of ['/morshed/editor/ui.css', '/morshed/editor/ui.js', 'id="sLeft" class="panel"', 'id="sSide" class="panel"', 'class="props"', 'class="tbar"', 'id="sHelp"', 'id="baseCap"']) assert.ok(source.includes(id), `Generate: ${id}`);
 for (const id of ['id="provider"', 'id="turn"', 'id="prompt"', 'id="count"', 'id="useRef"', 'id="gen"', 'id="view"', 'id="sw"', 'id="sh"', 'id="col"', 'id="use"', 'id="file"', 'id="link"', 'id="linkGo"', 'id="seek"', 'id="pick"']) assert.ok(source.includes(id), `Generate keeps ${id}`);
 assert.ok(!source.includes('<h2>1 · Image or video</h2>') && /UI\.win\(\{ title: 'Generate: how it works'/.test(source), 'Generate: the standing help text is in the ? window');
-// Build: a toolbar, Status and Log panels; "What rigkit check sees" is in the ? list.
+// Build: a toolbar, Status and Log panels; "What morshed check sees" is in the ? list.
 for (const id of ['id="buildBody"', 'id="bStatus"', 'id="bLogBox"', 'id="bSum"', 'id="tBuildAll"']) assert.ok(studio.includes(id), `Built: ${id}`);
 assert.ok(!/data-tab="build"|id="tab-build"|Build tab/.test(studio), 'no Build tab: saves build by themselves');
 assert.ok(/UI\.wireHot\(\$\('jSel'\), JHOT\)/.test(studio), 'Rig: Anchor Point and Bend are hot text');
@@ -73,9 +73,9 @@ assert.ok(studio.includes('<div class="wbar"><span class="wtitle">Timing table')
 // layers.json: a label for every part (edits/labels.json, else made from its id).
 const C = require(path.join(ROOT, 'js/lib/config'));
 const OPS = require(path.join(ROOT, 'js/lib/ops'));
-const cfg = C.load(path.join(ROOT, 'rigkit.config.js'));
+const cfg = C.load(path.join(ROOT, 'morshed.config.js'));
 const ch = (cfg.characters || []).find((c) => c.name === 'cat');
-assert.ok(ch, 'the example cat is in rigkit.config.js');
+assert.ok(ch, 'the example cat is in morshed.config.js');
 {
   const L = OPS.layers(cfg, ch);
   const all = [];

@@ -14,7 +14,7 @@ const ROOT = path.join(__dirname, '..');
 // "tilt" is a slanted quad parked diagonally; "frame" has no park.
 const py = `
 import json
-from rigkit.character import Character, Part, Mask
+from morshed.character import Character, Part, Mask
 body = Part('body', (100, 50), [
     Part('edge', (75, 50), [Mask('wall', [(-925, -50), (75, -50), (75, 150), (-925, 150)], park=(1000, 0))]),
     Part('lean', (75, 50), [Mask('tilt', [(0, 0), (60, 10), (50, 90), (-10, 80)], park=(300, 400))]),

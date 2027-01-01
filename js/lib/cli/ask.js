@@ -1,4 +1,4 @@
-// rigkit ask: the studio's assistants from the command line; and its From drawing and Previews.
+// morshed ask: the studio's assistants from the command line; and its From drawing and Previews.
 'use strict';
 const fs = require('fs');
 const OPS = require('../ops');
@@ -46,7 +46,7 @@ async function askCmd(argv, envOpts) {
   const cfg = project(opt);
   const A = require('../assistant');
   const set = A.settings(cfg.chat);
-  if (set.kind === 'provider' && !set.ready) throw new Error(`${set.needs} isn't set: give rigkit your project's key (a .env beside rigkit.config.js, env: in the config, or --env <file>)`);
+  if (set.kind === 'provider' && !set.ready) throw new Error(`${set.needs} isn't set: give morshed your project's key (a .env beside morshed.config.js, env: in the config, or --env <file>)`);
   if (set.kind === 'provider' && !opt.yes) {
     console.error(`This sends one paid request to ${set.label} on your ${set.provider === 'openai' ? 'OpenAI' : 'Gemini'} account. Run it again with --yes to go ahead (nothing is written without --apply).`);
     process.exitCode = 2;
@@ -92,7 +92,7 @@ async function askCmd(argv, envOpts) {
   const PA = require('../partassist');
   const now = PA.snapshot(charDir);
   const show = (name, a, b) => { const d = diff(a, b, name); if (d) console.log('\n' + d); };
-  show(rel(PE.fileOf(charDir)), Object.keys(now.parts.parts || {}).length ? JSON.stringify(now.parts, null, 2) : null, JSON.stringify({ 'rigkit-parts': 1, ...r.set.parts }, null, 2));
+  show(rel(PE.fileOf(charDir)), Object.keys(now.parts.parts || {}).length ? JSON.stringify(now.parts, null, 2) : null, JSON.stringify({ 'morshed-parts': 1, ...r.set.parts }, null, 2));
   for (const [f, svg] of Object.entries(r.set.svgs || {})) show(rel(PE.svgOf(charDir, f)), now.svgs[f] || null, svg);
   show(rel(path.join(charDir, 'edits', 'expressions.json')), Object.keys(now.expressions).length ? JSON.stringify(now.expressions, null, 2) : null, Object.keys(r.set.expressions || {}).length ? JSON.stringify(r.set.expressions, null, 2) : null);
   if (opt.apply) { PA.writeSet(charDir, r.set); console.log('\napplied to the parts edits'); } else console.log('\n(nothing written: --apply writes it)');

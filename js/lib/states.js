@@ -11,7 +11,7 @@
 const REST = { rot: 0, x: 0, y: 0, sx: 1, sy: 1, opacity: 1 };
 
 // The character's parts: name -> {pivot, opacity}, from the rig tree, plus the
-// view wrappers rigkit adds round each view (<view>, and <view>Flip, which
+// view wrappers morshed adds round each view (<view>, and <view>Flip, which
 // mirrors the view about the box's centre line).
 function partsOf(rig) {
   const out = {};

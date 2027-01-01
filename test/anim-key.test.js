@@ -5,10 +5,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-key-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-key-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 const CLI = require('../js/lib/cli');
-const cfg = ['--config', path.join(tmp, 'rigkit.config.js')];
+const cfg = ['--config', path.join(tmp, 'morshed.config.js')];
 const run = (...a) => { let out = ''; const log = console.log; console.log = (s) => { out += s + '\n'; }; try { CLI.animCmd(['scout', ...a, ...cfg]); } finally { console.log = log; } return out; };
 const track = (part, c) => JSON.parse(run('show', 'walk', '--json')).parts[part][c];
 for (const [flag, c, v, v2] of [['--x', 'x', '3', '7'], ['--rot', 'rot', '15', '-20'], ['--sx', 'sx', '1.2', '0.8']]) {

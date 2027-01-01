@@ -7,9 +7,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-recast-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render|mocap)([/\\]|$)/.test(f) });
-const cfgFile = path.join(tmp, 'rigkit.config.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-recast-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render|mocap)([/\\]|$)/.test(f) });
+const cfgFile = path.join(tmp, 'morshed.config.js');
 const SC = require(path.join(tmp, 'js/lib/scenario'));
 const C = require(path.join(tmp, 'js/lib/cli'));
 const cfg = require(path.join(tmp, 'js/lib/config')).load(cfgFile);
@@ -33,7 +33,7 @@ assert.strictEqual(how.action.how, 'copied', JSON.stringify(r));
 assert.ok(how.action.byRole && Object.values(how.action.byRole).includes('torso'), 'body went onto torso by role');
 const poses = JSON.parse(fs.readFileSync(path.join(tmp, 'examples/cat/edits/poses.json'), 'utf8'));
 assert.ok(poses.action && poses.action.parts.torso, 'cat has the action now, on its torso');
-assert.ok(fs.existsSync(path.join(cfg.out, 'cat.rigkit.js')), 'cat was rebuilt');
+assert.ok(fs.existsSync(path.join(cfg.out, 'cat.morshed.js')), 'cat was rebuilt');
 
 // Switching: the actor remembers who played it.
 s = SC.apply(s, { do: 'actor-set', id: 'scout', values: { character: 'cat' } });

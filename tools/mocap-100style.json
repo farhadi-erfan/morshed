@@ -3091,7 +3091,7 @@
    ]
   }
  ],
- "credit": "100STYLE by Ian Mason, Sebastian Starke and Taku Komura (2022), \"Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases\", licensed CC BY 4.0 (creativecommons.org/licenses/by/4.0); trimmed to one cycle and resampled by rigkit.",
+ "credit": "100STYLE by Ian Mason, Sebastian Starke and Taku Komura (2022), \"Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases\", licensed CC BY 4.0 (creativecommons.org/licenses/by/4.0); trimmed to one cycle and resampled by morshed.",
  "skipped": [
   "bent-forward-run",
   "bent-forward-walk",

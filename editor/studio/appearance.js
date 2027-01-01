@@ -1,7 +1,7 @@
 // The Animate tab's Appearance, keys, undo and saving.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
 // ---- Appearance: the selected layer's paths, fill, outline and outline width
-// (edits/paint.json, js/lib/paint.js; rigkit parts <char> paint | palette). The
+// (edits/paint.json, js/lib/paint.js; morshed parts <char> paint | palette). The
 // same in every state; the build puts it in the SVG and the Rive file.
 const paintEd = () => D.edits.paint || {};
 function pathPaint(file, i) {
@@ -224,12 +224,12 @@ function keyPanel() {
 }
 $('aAutokey').onclick = () => {
   A.autokey = !A.autokey;
-  try { localStorage.setItem('rigkit-autokey', A.autokey ? '1' : '0'); } catch (e) { /* this page only */ }
+  try { localStorage.setItem('morshed-autokey', A.autokey ? '1' : '0'); } catch (e) { /* this page only */ }
   autokeyButton(); timeline();
 };
 function autokeyButton() { $('aAutokey').classList.toggle('on', A.autokey); $('aAutokey').setAttribute('aria-pressed', String(A.autokey)); }
 autokeyButton();
-// After Effects' keyframe assistants (editor/props.js easeKeys; rigkit anim ease).
+// After Effects' keyframe assistants (editor/props.js easeKeys; morshed anim ease).
 const ASSISTS = [['easy', 'Easy Ease', 'F9'], ['easeIn', 'Easy Ease In', MAC ? '⇧F9' : 'Shift+F9'], ['easeOut', 'Easy Ease Out', MAC ? '⌘⇧F9' : 'Ctrl+Shift+F9'], ['linear', 'Linear', ''], ['hold', 'Toggle Hold Keyframe', MAC ? '⌘⌥H' : 'Ctrl+Alt+H']];
 function easeMenu(x, y) {
   const n = A.sel.size;

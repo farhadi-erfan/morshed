@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Source artwork</title>
-<link rel="stylesheet" href="/rigkit/editor/theme.css">
-<script src="/rigkit/editor/theme.js"></script>
-<link rel="stylesheet" href="/rigkit/editor/ui.css">
-<script src="/rigkit/editor/ui.js"></script>
+<link rel="stylesheet" href="/morshed/editor/theme.css">
+<script src="/morshed/editor/theme.js"></script>
+<link rel="stylesheet" href="/morshed/editor/ui.css">
+<script src="/morshed/editor/ui.js"></script>
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -173,7 +173,7 @@
   </aside>
 </main>
 <script>
-const U = (p) => (window.RIGKIT_BASE || '') + p; // under the studio's base path (rigkit editor --base)
+const U = (p) => (window.MORSHED_BASE || '') + p; // under the studio's base path (morshed editor --base)
 
 const $ = (id) => document.getElementById(id);
 let dir = '', S = null, REFSEL = [], LASTBASE = null; // REFSEL: references ticked for the next generation
@@ -181,11 +181,11 @@ const url = (f) => U(`/${dir}/${f}`.replace(/\/+/g, '/')) + `?t=${Date.now()}`;
 function say(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
 
 async function call(step, body, raw) {
-  window.RIGKIT_OWN = Date.now(); // the studio skips the change this makes (it shows already)
+  window.MORSHED_OWN = Date.now(); // the studio skips the change this makes (it shows already)
   say(step === 'generate' ? 'Generating…' : step === 'import' ? 'Importing…' : 'Working…');
   const r = await fetch(U(`/source/${encodeURIComponent(dir)}/${step}${raw ? '?name=' + encodeURIComponent(raw) : ''}`),
     { method: 'POST', body: raw ? body : JSON.stringify(body) });
-  window.RIGKIT_OWN = Date.now(); // and when it's done (images take a while)
+  window.MORSHED_OWN = Date.now(); // and when it's done (images take a while)
   if (!r.ok) {
     const t = await r.text(); say(t, true);
     // No key yet, or images off: the project settings, open on the part that fixes it.
@@ -263,7 +263,7 @@ function render(fresh) {
   // What's ready to draw over, and the way on to Parts.
   const ready = Object.keys(S.uses || {});
   $('uses').innerHTML = ready.length ? `<p class="hint">Ready to draw over in Parts: the ${ready.map(esc).join(' and ')} view${ready.length > 1 ? 's' : ''}.</p><button class="b" id="toParts">Open in Parts →</button>` : '';
-  if (ready.length) $('toParts').onclick = () => window.parent.postMessage({ rigkit: 'open-tab', tab: 'parts' }, location.origin);
+  if (ready.length) $('toParts').onclick = () => window.parent.postMessage({ morshed: 'open-tab', tab: 'parts' }, location.origin);
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -326,8 +326,8 @@ function galleryList() {
   return all.flatMap((g) => g.files.map((f, i) => ({ file: f, label: `${g.id}:${i + 1}`, caption: g.description || g.prompt, pick: `${g.id}:${i + 1}` })));
 }
 $('zoomBase').onclick = () => { if (!S.base) return; look([{ file: S.base.file, label: 'The chosen image' }], 0); };
-$('gSize').value = localStorage.getItem('rigkit.gsize') || 150;
-const gSize = () => { document.documentElement.style.setProperty('--gsize', $('gSize').value + 'px'); localStorage.setItem('rigkit.gsize', $('gSize').value); };
+$('gSize').value = localStorage.getItem('morshed.gsize') || 150;
+const gSize = () => { document.documentElement.style.setProperty('--gsize', $('gSize').value + 'px'); localStorage.setItem('morshed.gsize', $('gSize').value); };
 $('gSize').oninput = gSize; gSize();
 // The "?" window: how the page works (it was standing text).
 $('sHelp').onclick = () => {
@@ -509,12 +509,12 @@ function gallery() {
 // The studio's assistant (Generate): fill the prompt and generate, as the Generate button would.
 // The studio passes on a change made elsewhere (an agent, another studio): show it.
 addEventListener('message', (ev) => {
-  if (ev.source === window.parent && ev.data && ev.data.rigkit === 'refresh' && dir) load(dir).then(() => { if (ev.data.show) showRun(ev.data.show); });
+  if (ev.source === window.parent && ev.data && ev.data.morshed === 'refresh' && dir) load(dir).then(() => { if (ev.data.show) showRun(ev.data.show); });
 });
 addEventListener('message', async (ev) => {
-  if (ev.source !== window.parent || !ev.data || ev.data.rigkit !== 'gen-run') return;
+  if (ev.source !== window.parent || !ev.data || ev.data.morshed !== 'gen-run') return;
   const a = ev.data;
-  if (a.dir && a.dir !== dir) return window.parent.postMessage({ rigkit: 'gen-done', ok: false, error: `this page is on ${dir}, not ${a.dir}` }, location.origin);
+  if (a.dir && a.dir !== dir) return window.parent.postMessage({ morshed: 'gen-done', ok: false, error: `this page is on ${dir}, not ${a.dir}` }, location.origin);
   $('prompt').value = String(a.prompt || '');
   if (a.count) $('count').value = Math.max(1, Math.min(8, +a.count));
   $('useRef').checked = !!a.useRef;
@@ -527,7 +527,7 @@ addEventListener('message', async (ev) => {
   await $('gen').onclick();
   const g = (S.generations || []).length > before ? S.generations[S.generations.length - 1] : null;
   if (g) showRun(g.id);
-  window.parent.postMessage({ rigkit: 'gen-done', ok: !!g, id: g && g.id, count: g ? g.files.length : 0, error: g ? '' : $('status').textContent }, location.origin);
+  window.parent.postMessage({ morshed: 'gen-done', ok: !!g, id: g && g.id, count: g ? g.files.length : 0, error: g ? '' : $('status').textContent }, location.origin);
 });
 
 const viewLabel = () => ($('use').textContent = $('view').value ? `Use as the ${$('view').value} reference` : 'Use as the reference');

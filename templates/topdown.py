@@ -1,22 +1,22 @@
-# __NAME__: a top-down starter character made by `rigkit init --topdown`.
+# __NAME__: a top-down starter character made by `morshed init --topdown`.
 # Seen from above at a slant, in three views: down (facing the camera), up
 # (its back) and side (facing right; mirrored for left). Replace the shapes
-# with your own; keep the art and joint names (rigkit.topdown lists them).
+# with your own; keep the art and joint names (morshed.topdown lists them).
 #
-#   python3 draw.py              write __NAME__.rig.json (then: rigkit build, rigkit check)
-#                                (rigkit build writes the animated SVG; --rive also
+#   python3 draw.py              write __NAME__.rig.json (then: morshed build, morshed check)
+#                                (morshed build writes the animated SVG; --rive also
 #                                exports the optional Rive fallback .riv)
 #   python3 draw.py --preview    also preview-down.png / -up.png / -side.png
-#   python3 draw.py --parts      also parts/ for the editor (rigkit editor)
+#   python3 draw.py --parts      also parts/ for the editor (morshed editor)
 #
 # Stage: 600 x 600 pixels, y down. The shadow's centre (300, 520) is where the
 # character stands; it lands a little below the box's centre.
 import os, sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '__KIT_PYTHON__'))  # rigkit, if not pip-installed
-from rigkit import Character, topdown  # noqa: E402
-from rigkit.eyes import Eye  # noqa: E402
-from rigkit.vec import capsule, ellipse, fill, line, set_style  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '__KIT_PYTHON__'))  # morshed, if not pip-installed
+from morshed import Character, topdown  # noqa: E402
+from morshed.eyes import Eye  # noqa: E402
+from morshed.vec import capsule, ellipse, fill, line, set_style  # noqa: E402
 
 SKIN = '#F5C9A0'
 SHIRT = '#3FA7A0'

@@ -55,7 +55,7 @@ function put(cfgFile, name, data) {
 }
 
 const must = (cfgFile, file) => { const f = path.basename(String(fileIn(file) || file || '')); if (!f || !fs.existsSync(path.join(dirOf(cfgFile), f))) throw new Error(`the library has no ${f || 'such file'} (${filesIn(dirOf(cfgFile)).join(', ') || 'it is empty'})`); return f; };
-const trash = (cfgFile, file) => { const t = path.join(path.dirname(cfgFile), '.rigkit', 'trash', `library-${Date.now()}`); fs.mkdirSync(t, { recursive: true }); fs.copyFileSync(path.join(dirOf(cfgFile), file), path.join(t, file)); };
+const trash = (cfgFile, file) => { const t = path.join(require('./oldname').state(path.dirname(cfgFile)), 'trash', `library-${Date.now()}`); fs.mkdirSync(t, { recursive: true }); fs.copyFileSync(path.join(dirOf(cfgFile), file), path.join(t, file)); };
 
 // A new version of one, under its name: every scenario using it shows it (the old one goes to the trash).
 function replace(cfgFile, file, data, from) {

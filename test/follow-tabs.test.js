@@ -1,26 +1,26 @@
 // An open studio follows commands to the tab where each edit shows: pictures,
-// names, settings, undo. In a real page; needs `rigkit render --setup`.
+// names, settings, undo. In a real page; needs `morshed render --setup`.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
-const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/rigkit.js');
+const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js');
 const R = require('../js/lib/render'), pw = R.find('playwright-core', KIT);
-if (!pw) { console.log('follow tabs: skipped (run `rigkit render --setup` to test it)'); process.exit(0); }
+if (!pw) { console.log('follow tabs: skipped (run `morshed render --setup` to test it)'); process.exit(0); }
 (async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-tabs-')));
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-tabs-')));
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   for (const name of ['pip', 'bob']) require('../js/lib/newchar').create(cf, { name });
-  const env = { ...process.env }; delete env.RIGKIT_INSIDE; for (const k of ['CLAUDECODE', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'AI_AGENT']) delete env[k]; // a person's commands
+  const env = { ...process.env }; delete env.MORSHED_INSIDE; for (const k of ['CLAUDECODE', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'AI_AGENT']) delete env[k]; // a person's commands
   const go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env }, (e, o, x) => (e ? no(new Error(`${a.join(' ')}: ${x || o}`)) : ok(o))));
   await go('build'); await go('scenario', 'new', 'intro');
   await go('project', 'set', '{"description":"Friends"}'); // set up: its first-time window would hold the studio where it is
   // As one project file: edits are laid out and saved back around every command.
   await go('migrate', '--out', 'art.barare');
-  for (const f of ['characters', 'scenarios', 'rigkit.config.js', 'rigkit-build']) fs.rmSync(path.join(tmp, f), { recursive: true, force: true });
+  for (const f of ['characters', 'scenarios', 'morshed.config.js', 'morshed-build']) fs.rmSync(path.join(tmp, f), { recursive: true, force: true });
   const ed = cp.spawn(process.execPath, [BIN, 'editor', '--port', '0'], { cwd: tmp });
   const url = await new Promise((ok, no) => { let o = ''; for (const s of [ed.stdout, ed.stderr]) s.on('data', (d) => { o += d; const m = o.match(/http:\/\/[\w.:]+\/[^\s]*/); if (m) ok(m[0]); }); ed.on('exit', () => no(new Error(o))); });
   const { browser } = await R.launch(require(pw).chromium);
@@ -34,7 +34,7 @@ if (!pw) { console.log('follow tabs: skipped (run `rigkit render --setup` to tes
       catch (e) { assert.fail(`${what}: at ${await page.evaluate(() => tab + ' ' + cur.name)}, not ${want} ${name || ''}`); }
     };
     const gen = () => page.frame({ url: /\/source/ });
-    const D = '.rigkit/work/characters/pip';
+    const D = '.morshed/work/characters/pip';
     await page.evaluate(() => pickByName('bob', 'scenarios'));
     await go('source', 'generate', D, '--provider', 'placeholder', '--count', '1', '--prompt', 'a hat');
     await at('generate', 'pip', 'a new picture');
@@ -53,7 +53,7 @@ if (!pw) { console.log('follow tabs: skipped (run `rigkit render --setup` to tes
     await go('label', 'scenario', 'intro', 'The start'); await at('scenarios', null, 'a renamed scenario');
     await go('source', 'mark', D, 'g1', '--note', 'too short'); await at('generate', 'pip', 'a note on a picture'); await shown('g1');
     // Following needs no switch, and one turned off in an older studio doesn't matter.
-    assert.strictEqual(await page.evaluate(() => { localStorage.setItem('rigkit-follow', 'off'); return $('agentBack').hidden && !document.getElementById('agentFollow'); }), true);
+    assert.strictEqual(await page.evaluate(() => { localStorage.setItem('morshed-follow', 'off'); return $('agentBack').hidden && !document.getElementById('agentFollow'); }), true);
     await go('label', 'state', 'bob', 'idle', 'Resting'); await at('animate', 'bob', 'an old "off" setting');
     // You go to look at something: it stays with you, and offers the way back.
     await page.click('[data-tab="project"]');

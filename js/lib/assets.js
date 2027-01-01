@@ -1,5 +1,5 @@
 // The project's assets: everything it can put on a stage, in one list. The
-// characters and props of rigkit.config.js (a prop is a character underneath,
+// characters and props of morshed.config.js (a prop is a character underneath,
 // so it can be rigged and animated), and the pictures, backdrops and sounds of
 // the shared library (medialib.js). What a person says about one is kept in
 // scenarios/_library/assets.json, by item:
@@ -45,7 +45,7 @@ function list(cfgFile, cfg = require('./config').load(cfgFile)) {
   const rest = (id) => { const r = data[id] || {}; return { tags: r.tags || [], note: r.note || '', of: r.of && cfg.characters.some((c) => c.name === r.of) ? r.of : null }; };
   const chars = cfg.characters.map((ch) => {
     const id = `char:${ch.name}`, n = names.find((x) => x.key === ch.name);
-    return { id, key: ch.name, kind: kindOfChar(cfgFile, ch, data), label: (n && n.label) || ch.name, ...rest(id), used: cast.filter((s) => s.actors.includes(ch.name)).map((s) => s.name), dir: posix(path.relative(path.dirname(cfgFile), path.dirname(ch.rig))), drawn: fs.existsSync(ch.rig), built: fs.existsSync(path.join(cfg.out, `${ch.name}.rigkit.js`)) };
+    return { id, key: ch.name, kind: kindOfChar(cfgFile, ch, data), label: (n && n.label) || ch.name, ...rest(id), used: cast.filter((s) => s.actors.includes(ch.name)).map((s) => s.name), dir: posix(path.relative(path.dirname(cfgFile), path.dirname(ch.rig))), drawn: fs.existsSync(ch.rig), built: fs.existsSync(require('./oldname').art(cfg, ch.name)) };
   });
   const files = ML().list(cfgFile).shared.map((f) => {
     const id = `file:${f.file}`, r = data[id] || {};
@@ -254,24 +254,24 @@ function unpackFor(cfgFile, name, files) {
 }
 
 // ---- the command --------------------------------------------------------------
-const USAGE = `rigkit assets [list] [words…] [--kind character|prop|backdrop|picture|sound] [--tag t] [--of character]
+const USAGE = `morshed assets [list] [words…] [--kind character|prop|backdrop|picture|sound] [--tag t] [--of character]
                                  everything the project can put on a stage; look here before making something new
-rigkit assets show <asset>
-rigkit assets add <file>… [--kind backdrop] [--tags a,b] [--of character]   pictures and sounds, for every scenario
-rigkit assets tag <asset> <tag>… | untag <asset> <tag>…
-rigkit assets set <asset> [--kind k] [--label "…"] [--note "…"] [--of character|none] [--tags a,b]
-rigkit assets prop <name> [--from <picture or file>] [--as shapes|picture] [--colors 8] [--tags a,b] [--of character]
+morshed assets show <asset>
+morshed assets add <file>… [--kind backdrop] [--tags a,b] [--of character]   pictures and sounds, for every scenario
+morshed assets tag <asset> <tag>… | untag <asset> <tag>…
+morshed assets set <asset> [--kind k] [--label "…"] [--note "…"] [--of character|none] [--tags a,b]
+morshed assets prop <name> [--from <picture or file>] [--as shapes|picture] [--colors 8] [--tags a,b] [--of character]
                                  a prop: from a drawing (its shapes can be edited) or pixels (kept
                                  as they are; --as shapes draws them again in flat colours), or a plain box to draw over; it can be animated,
-                                 and held (rigkit scenario hold)
-rigkit assets rm <picture or sound>   (kept in the project's trash; not while a scenario uses it)
+                                 and held (morshed scenario hold)
+morshed assets rm <picture or sound>   (kept in the project's trash; not while a scenario uses it)
 (An asset is named by its key, its label, or char:<key> / file:<file>.)`;
 const line = (a) => `${a.kind.padEnd(10)} ${a.key}${a.label.toLowerCase() !== a.key.toLowerCase() ? ` "${a.label}"` : ''}${a.tags.length ? `  [${a.tags.join(', ')}]` : ''}${a.of ? `  belongs to ${a.of}` : ''}${a.used.length ? `  in ${a.used.join(', ')}` : ''}${a.drawn === false ? '  not drawn yet' : a.built === false ? '  not built yet' : ''}${a.note ? `\n           ${a.note}` : ''}`;
 
 function cmd(argv, { config } = {}) {
   const C = require('./cli'), { pos, opt } = C.parseArgs(argv);
   C.checkFlags(opt, new Set(['config', 'json', 'kind', 'tag', 'tags', 'of', 'label', 'note', 'from', 'as', 'colors', 'help']), 'assets');
-  const cfgFile = path.resolve(opt.config || config || 'rigkit.config.js');
+  const cfgFile = path.resolve(opt.config || config || require('./oldname').config('.'));
   if (opt.help) return console.log(USAGE);
   const say = (text, data) => console.log(opt.json ? JSON.stringify(data, null, 2) : text);
   const known = ['list', 'show', 'add', 'tag', 'untag', 'set', 'prop', 'rm'];
@@ -282,7 +282,7 @@ function cmd(argv, { config } = {}) {
     return say(l.map(line).join('\n') || (rest.length || opt.kind || opt.tag || opt.of ? 'nothing like that here' : 'no assets yet'), l);
   }
   if (sub === 'add') {
-    if (!rest.length) throw new Error('rigkit assets add <file>…');
+    if (!rest.length) throw new Error('morshed assets add <file>…');
     const got = rest.map((f) => {
       if (!fs.existsSync(path.resolve(f))) throw new Error(`there's no file ${f}`);
       const id = `file:${ML().put(cfgFile, path.basename(f), fs.readFileSync(path.resolve(f)))}`;
@@ -296,13 +296,13 @@ function cmd(argv, { config } = {}) {
     const own = from && (() => { try { return find(cfgFile, from); } catch (e) { return null; } })();
     if (from && !own && fs.existsSync(path.resolve(from))) { file = path.basename(from); data = fs.readFileSync(path.resolve(from)); from = null; }
     const r = makeProp(cfgFile, { name: rest[0], from, file, data, tags: opt.tags, of: opt.of, as: opt.as, colors: opt.colors });
-    return say([`made the prop ${r.name} (${r.dir}${from || data ? `: ${r.shapes} shape${r.shapes === 1 ? '' : 's'}, ${r.pictures} picture${r.pictures === 1 ? '' : 's'}` : ''}); rigkit build ${r.name} puts it in scenarios`, ...r.notes.map((n) => `note: ${n}`)].join('\n'), r);
+    return say([`made the prop ${r.name} (${r.dir}${from || data ? `: ${r.shapes} shape${r.shapes === 1 ? '' : 's'}, ${r.pictures} picture${r.pictures === 1 ? '' : 's'}` : ''}); morshed build ${r.name} puts it in scenarios`, ...r.notes.map((n) => `note: ${n}`)].join('\n'), r);
   }
   if (!rest[0]) throw new Error(USAGE);
   if (sub === 'show') { const a = find(cfgFile, rest[0]); return say(line(a), a); }
   if (sub === 'rm') {
     const a = find(cfgFile, rest[0]);
-    if (!a.file) throw new Error(`${a.label} is a ${a.kind}: rigkit project remove ${a.key}`);
+    if (!a.file) throw new Error(`${a.label} is a ${a.kind}: morshed project remove ${a.key}`);
     ML().remove(cfgFile, a.file);
     return say(`removed ${a.label} (kept in the project's trash)`, { removed: a.id });
   }

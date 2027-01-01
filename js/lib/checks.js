@@ -1,4 +1,4 @@
-// The checks beyond the art stamps (stamp.js), shared by `rigkit check` and
+// The checks beyond the art stamps (stamp.js), shared by `morshed check` and
 // the studio's Built window: part renames, behavior files, and the behavior
 // outputs the app loads. Rows as stamp.check's: {name, riv (the file), problem,
 // note, ok?, character?}; problem null means it's fine.
@@ -23,7 +23,7 @@ function extraRows(cfg) {
   const PE = require('./partedits');
   for (const ch of cfg.characters) {
     const dir = path.dirname(ch.rig);
-    for (const [file, d] of Object.entries(PE.drawing(dir))) if (d.changed) rows.push({ name: `${ch.name} ${file} shapes`, character: ch.name, riv: PE.svgOf(dir, file), problem: null, note: `draw.py draws ${file} differently since its shapes were edited (the edit is kept): rigkit parts ${ch.name} revert ${file} goes back to the drawing, keep ${file} keeps the edit` });
+    for (const [file, d] of Object.entries(PE.drawing(dir))) if (d.changed) rows.push({ name: `${ch.name} ${file} shapes`, character: ch.name, riv: PE.svgOf(dir, file), problem: null, note: `draw.py draws ${file} differently since its shapes were edited (the edit is kept): morshed parts ${ch.name} revert ${file} goes back to the drawing, keep ${file} keeps the edit` });
   }
   // Behavior files: valid against the states and the project's actions.
   const BH = require('./behavior');
@@ -40,12 +40,12 @@ function extraRows(cfg) {
   if (bSpec.out) {
     const want = BH.moduleText(cfg);
     const have = fs.existsSync(bSpec.out) ? fs.readFileSync(bSpec.out, 'utf8') : null;
-    rows.push({ name: 'behaviors', riv: bSpec.out, problem: have === want ? null : have == null ? 'missing (rigkit build writes it)' : 'out of date with the behavior files (rigkit build)' });
+    rows.push({ name: 'behaviors', riv: bSpec.out, problem: have === want ? null : have == null ? 'missing (morshed build writes it)' : 'out of date with the behavior files (morshed build)' });
   }
   if (cfg.runtime && (entries.some((e) => e.exists) || cfg.behavior)) {
-    const bf = path.join(path.dirname(cfg.runtime), 'rigkit-behavior.js');
+    const bf = require('./oldname').behaviorBeside(cfg.runtime);
     const want = fs.readFileSync(path.join(KIT, 'js', 'runtime', 'behavior.js'), 'utf8');
-    rows.push({ name: 'behavior runner', riv: bf, problem: fs.existsSync(bf) && fs.readFileSync(bf, 'utf8') === want ? null : 'missing or not this rigkit\'s (rigkit build copies it)' });
+    rows.push({ name: 'behavior runner', riv: bf, problem: fs.existsSync(bf) && fs.readFileSync(bf, 'utf8') === want ? null : 'missing or not this morshed\'s (morshed build copies it)' });
   }
   return rows;
 }

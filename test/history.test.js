@@ -8,12 +8,12 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'rigkit.js');
+const BIN = path.join(ROOT, 'bin', 'morshed.js');
 const B = require(path.join(ROOT, 'js/lib/barare'));
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-history-'));
-const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'rigkit'), 'dir'); };
-const rk = (cwd, ...a) => execFileSync(process.execPath, [BIN, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, RIGKIT_NO_RECENT: '1' } });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-history-'));
+const withKit = (d) => { fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true }); fs.symlinkSync(ROOT, path.join(d, 'node_modules', 'morshed'), 'dir'); };
+const rk = (cwd, ...a) => execFileSync(process.execPath, [BIN, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, MORSHED_NO_RECENT: '1' } });
 const fails = (cwd, ...a) => { try { rk(cwd, ...a); } catch (e) { return String(e.stderr); } throw new Error(`${a.join(' ')} should fail`); };
 const states = (cwd) => rk(cwd, 'anim', 'pip', 'states');
 
@@ -58,8 +58,8 @@ const states = (cwd) => rk(cwd, 'anim', 'pip', 'states');
   rk(proj, 'anim', 'pip', 'new-state', 'hop');
   assert.match(states(proj), /hop/);
   let list = JSON.parse(rk(proj, 'history', '--json'));
-  assert.strictEqual(list[0].who, 'a rigkit command');
-  assert.match(rk(proj, 'history', 'undo'), /Undid a rigkit command/);
+  assert.strictEqual(list[0].who, 'a morshed command');
+  assert.match(rk(proj, 'history', 'undo'), /Undid a morshed command/);
   assert.doesNotMatch(states(proj), /hop/, 'undo took the new state back, in the working copy too');
   assert.match(rk(proj, 'history', 'undo'), /Redid/);
   assert.match(states(proj), /hop/);
@@ -70,14 +70,14 @@ const states = (cwd) => rk(cwd, 'anim', 'pip', 'states');
   assert.match(fails(proj, 'history', 'back'), /takes an edit/);
 
   // 2. The agent tool, through the agent's server code.
-  const work = path.join(proj, '.rigkit', 'work');
+  const work = path.join(proj, '.morshed', 'work');
   const M = require(path.join(ROOT, 'js/lib/mcp'));
-  const c = M.core({ root: work, config: path.join(work, 'rigkit.config.js') });
+  const c = M.core({ root: work, config: path.join(work, 'morshed.config.js') });
   const call = (_, name, a) => c.call(name, a);
   {
-    const out = await call(null, 'rigkit_history', { action: 'list', limit: 2 });
+    const out = await call(null, 'morshed_history', { action: 'list', limit: 2 });
     assert.ok(JSON.parse(out.text)[0].by === 'back');
-    const u = await call(null, 'rigkit_history', { action: 'undo' });
+    const u = await call(null, 'morshed_history', { action: 'undo' });
     assert.match(u.text, /Undid going back/);
     assert.match(states(proj), /hop/);
   }

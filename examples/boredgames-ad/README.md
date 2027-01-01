@@ -2,7 +2,7 @@
 
 A 43-second cartoon commercial for Bored Games (a game platform on Telegram),
 played live in the browser: seven characters, three props, a camera, sound and
-a timeline you retime by editing narration lengths. It shows rigkit doing
+a timeline you retime by editing narration lengths. It shows Morshed doing
 multi-character narrative animation.
 
 What it demonstrates:
@@ -14,13 +14,13 @@ What it demonstrates:
   rolling up sleeves, cracking knuckles, stomping, charging, punching, sitting
   and scrolling, throwing a phone, peeking in, sighing, a forced smile.
 - **Per-character options in the poses.** `lid`, `look` and `leg` in
-  `rigkit.config.js` fit the same poses to very different bodies.
+  `morshed.config.js` fit the same poses to very different bodies.
 - **Different art on the same part.** The `steam` parts are steam puffs on
   the beans and a flame on the matchstick (`characters/objects.py`).
 - **Props are rigs too.** The billboard (curtain, wheels, rope), the
   spotlight and the confetti cannon have their own states (`anim/props.js`).
-- **A small scene layer around rigkit puppets** (`scene/engine.js`). It
-  places actors and a camera, switches states at cues, and pauses every rigkit
+- **A small scene layer around Morshed puppets** (`scene/engine.js`). It
+  places actors and a camera, switches states at cues, and pauses every Morshed
   animation at its age on one clock, so playback is deterministic: scrub,
   step frames, or render frame by frame.
 - **Sound with no audio files.** Music and effects are synthesized with Web
@@ -35,7 +35,7 @@ and Telegram link.
 From this folder:
 
 ```bash
-node ../../bin/rigkit.js build
+node ../../bin/morshed.js build
 ```
 
 Each `characters/*/draw.py` and `props/*/draw.py` redraws its rig
@@ -78,11 +78,11 @@ to hide the captions, then R.
 
 ## As a scenario (the studio's Scenarios tab)
 
-`scenarios/joke.json` (the everyday objects) and `scenarios/joke-beans.json` (the Beans) are the core joke as rigkit scenarios, so it opens in the studio's **Scenarios** tab. There you can scrub it, move characters, retime clips and keys, and export a page or a video:
+`scenarios/joke.json` (the everyday objects) and `scenarios/joke-beans.json` (the Beans) are the core joke as Morshed scenarios, so it opens in the studio's **Scenarios** tab. There you can scrub it, move characters, retime clips and keys, and export a page or a video:
 
 ```bash
-node ../../bin/rigkit.js editor .                       # then the Scenarios tab
-node ../../bin/rigkit.js scenario export joke --html joke-scenario.html --mp4 joke-scenario.mp4
+node ../../bin/morshed.js editor .                       # then the Scenarios tab
+node ../../bin/morshed.js scenario export joke --html joke-scenario.html --mp4 joke-scenario.mp4
 ```
 
 `node scene/to-scenario.js` remakes them from `scene/timeline.js` and `scene/joke.js`. These carry over: the cast, every state change, the moves and their eases, the camera's zoom, pan, tilt and shake, the cues (as markers) and the narration (as captions).
@@ -112,7 +112,7 @@ Then render again, or lay your audio under the video in your editor, starting at
 
 - **Who does what when:** `scene/full.js`. The events list (`st(time, actor, state)`) changes acting states, and the tracks move actors and the camera (`[time, value, ease]`).
 - **Acting states** (nods, poker face, sleeves, knuckles, punch…): `anim/bean.js`. They're shared by every character, so the beans and the objects can do all of them.
-- **Characters:** the objects are drawn in `characters/objects.py`, and the beans in `characters/beanlib.py` plus each character's `draw.py`. They're built with the rigkit studio or `rigkit build`. `concepts/concepts.py` draws the early style sheets.
+- **Characters:** the objects are drawn in `characters/objects.py`, and the beans in `characters/beanlib.py` plus each character's `draw.py`. They're built with the Morshed studio or `morshed build`. `concepts/concepts.py` draws the early style sheets.
 - **Props** (billboard, spotlight, cannon): `props/` and `anim/props.js`.
 - **Sound effects and music:** `scene/audio.js`. The cue list is at the bottom of `scene/full.js`.
 

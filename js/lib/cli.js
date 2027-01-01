@@ -1,4 +1,4 @@
-// The studio's editing features on the command line: rigkit parts / anim /
+// The studio's editing features on the command line: morshed parts / anim /
 // behavior / ask / draw / previews. Every edit goes through the same code the
 // studio's server uses (ops.js, partedits.js, names.js, edits.js, behavior.js),
 // so a CLI edit and a studio edit write the same files, the same way.

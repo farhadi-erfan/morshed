@@ -1,6 +1,6 @@
 // Source artwork for a character or prop: where its reference image comes
 // from. One editable record, <dir>/source/source.json, written the same way by
-// the command line (rigkit source ...) and the editor's Source page, so an
+// the command line (morshed source ...) and the editor's Source page, so an
 // artist can switch between them:
 //
 //   media        the imported still image or video (copied into source/media/)
@@ -10,7 +10,7 @@
 //                image, or any file), and the alternatives it produced
 //                (source/gen/<id>/<n>.png); also images made elsewhere (a
 //                chat app, a design tool) recorded with their prompts
-//                (rigkit source record), and the user's notes and picks:
+//                (morshed source record), and the user's notes and picks:
 //                the Generate tab's gallery
 //   base         the image chosen to draw from: the image, a frame, or one
 //                generated alternative
@@ -19,14 +19,14 @@
 //
 // AI generation uses a built-in provider (generate.js: openai, gemini, with
 // the user's own key from the environment or a git-ignored .env) or a command
-// you choose. Pick one with --provider, or set `generate` in rigkit.config.js
-// to a provider name or a command (RIGKIT_IMAGE_COMMAND overrides it). A
+// you choose. Pick one with --provider, or set `generate` in morshed.config.js
+// to a provider name or a command (MORSHED_IMAGE_COMMAND overrides it). A
 // command is run by the shell with these in its environment and must write
-// PNG files into RIGKIT_OUT:
-//   RIGKIT_PROMPT      the prompt
-//   RIGKIT_COUNT       how many alternatives to make
-//   RIGKIT_OUT         the folder to write them to
-//   RIGKIT_REFERENCE   a reference image's path, or empty
+// PNG files into MORSHED_OUT:
+//   MORSHED_PROMPT      the prompt
+//   MORSHED_COUNT       how many alternatives to make
+//   MORSHED_OUT         the folder to write them to
+//   MORSHED_REFERENCE   a reference image's path, or empty
 // Video needs ffmpeg and ffprobe on the PATH; fitting needs python3 + pillow.
 'use strict';
 const fs = require('fs');
@@ -43,7 +43,7 @@ function file(dir) {
 
 function read(dir) {
   const f = file(dir);
-  const s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { 'rigkit-source': 1, media: null, frames: [], generations: [], base: null, uses: {} };
+  const s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { 'morshed-source': 1, media: null, frames: [], generations: [], base: null, uses: {} };
   // References: every image imported into source/media (style references,
   // photos), each with where it came from when known. Older records list
   // only the latest import; the rest are found on disk.
@@ -131,7 +131,7 @@ async function importUrl(dir, url, { maxMB = 200, note: why, licence, asReferenc
   try { u = new URL(url); } catch (e) { throw new Error('not a link: ' + String(url).slice(0, 80)); }
   if (!/^https?:$/.test(u.protocol)) throw new Error('only http and https links can be imported');
   const get = async (href) => {
-    const r = await fetch(href, { redirect: 'follow', headers: { 'User-Agent': 'rigkit (image import)', Accept: 'image/*,video/*,text/html;q=0.8' } });
+    const r = await fetch(href, { redirect: 'follow', headers: { 'User-Agent': 'morshed (image import)', Accept: 'image/*,video/*,text/html;q=0.8' } });
     if (!r.ok) throw new Error(`${new URL(href).host} answered HTTP ${r.status}`);
     const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     const size = +r.headers.get('content-length') || 0;
@@ -167,7 +167,7 @@ async function importUrl(dir, url, { maxMB = 200, note: why, licence, asReferenc
   const ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/bmp': '.bmp', 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov', 'video/x-m4v': '.m4v' }[type];
   if (!ext) throw new Error(`can't import ${type}: use an image (png, jpeg, webp, gif) or a video (mp4, webm, mov)`);
   const base = (path.basename(new URL(final).pathname).replace(/\.[^.]*$/, '') || 'download').replace(/[^\w-]/g, '_').slice(0, 60);
-  const tmp = path.join(require('os').tmpdir(), `rigkit-url-${process.pid}-${Date.now()}${ext}`);
+  const tmp = path.join(require('os').tmpdir(), `morshed-url-${process.pid}-${Date.now()}${ext}`);
   fs.writeFileSync(tmp, Buffer.concat(chunks));
   try {
     const s = importMedia(dir, tmp, base + ext, { url: u.href, note: why, licence, asReference });
@@ -213,21 +213,21 @@ function parseTime(t) {
 // (the current base), or null. provider: a built-in ('openai', 'gemini',
 // 'placeholder') or omitted for the configured one (see generator()).
 // turnaround: 'biped' | 'topdown' wraps the prompt (a description) into the
-// turnaround request rigkit draws from best. model: the provider's model, if
+// turnaround request morshed draws from best. model: the provider's model, if
 // not its default. Returns the generation record; keys are never part of it.
 const styledOf = (prompt, refs) => refs.length > 1 || /\b(styles?|shad(ed|ing)|realistic|3d|painterly|watercolou?r|texture[ds]?|cut-?out|halftone)\b|سبک/i.test(prompt);
 async function generate(dir, { prompt, count = 2, reference = null, provider, model, turnaround, quality, shape, command, cwd, agent = null } = {}) {
   const G = require('./generate');
   if (!prompt) throw new Error('give a prompt');
   const conf = generator(cwd || dir);
-  // The project's settings (rigkit.project.json): images off, or only from the key.
+  // The project's settings (morshed.project.json): images off, or only from the key.
   const ai = require('./project').aiOf(conf.root);
-  if (ai.mode === 'none' || ai.images === 'none') throw Object.assign(new Error('image generation is off in this project\u2019s settings (\u24d8 in the studio, or rigkit project set): import images instead'), { setup: 'ai' });
+  if (ai.mode === 'none' || ai.images === 'none') throw Object.assign(new Error('image generation is off in this project\u2019s settings (\u24d8 in the studio, or morshed project set): import images instead'), { setup: 'ai' });
   if (ai.images === 'provider') agent = null;
   if (!provider && ai.provider) provider = ai.provider;
   if (agent) {
     // An agent without an image model of its own hands the task back
-    // (rigkit_agent_fail "use-provider"): the project's image provider makes them.
+    // (morshed_agent_fail "use-provider"): the project's image provider makes them.
     try { return await generateWith(dir, { prompt, count, reference, turnaround }, async (o) => ({ provider: 'agent', ...(await require('./agent').images(agent, o)) })); }
     catch (e) {
       if (!e.useProvider) throw e;
@@ -237,14 +237,14 @@ async function generate(dir, { prompt, count = 2, reference = null, provider, mo
       if (!provider) throw Object.assign(new Error('your agent has no image model, and no image key is set yet: add one in the studio (\u24d8 \u2192 Image key) or set OPENAI_API_KEY or GEMINI_API_KEY in the project\u2019s .env'), { setup: 'key' });
     }
   }
-  if (G.loadEnv(conf.root) && !G.envIgnored(conf.root)) console.warn('rigkit: WARNING: .env is not git-ignored; add .env to .gitignore so a key is never committed.');
+  if (G.loadEnv(conf.root) && !G.envIgnored(conf.root)) console.warn('morshed: WARNING: .env is not git-ignored; add .env to .gitignore so a key is never committed.');
   let use = provider ? { builtin: provider } : command ? { command, cwd } : conf;
   if (use.command && G.PROVIDERS[use.command]) use = { builtin: use.command };
   if (use.builtin && !G.PROVIDERS[use.builtin]) throw new Error(`unknown provider "${use.builtin}" (built in: ${Object.keys(G.PROVIDERS).join(', ')})`);
   if (!use.builtin && !use.command) {
-    throw new Error(`no image generator: pass --provider (${Object.keys(G.PROVIDERS).join(', ')}), or set \`generate\` in rigkit.config.js to one of those or to a command (see README: Source artwork)`);
+    throw new Error(`no image generator: pass --provider (${Object.keys(G.PROVIDERS).join(', ')}), or set \`generate\` in morshed.config.js to one of those or to a command (see README: Source artwork)`);
   }
-  // "project": the project's views (rigkit.project.json), left to right.
+  // "project": the project's views (morshed.project.json), left to right.
   if (turnaround === 'project') turnaround = projectViews(dir);
   if (turnaround && !Array.isArray(turnaround) && !['biped', 'topdown'].includes(turnaround)) throw new Error('turnaround is project, biped or topdown');
   if (use.builtin && G.PROVIDERS[use.builtin].key) G.keyFor(use.builtin); // a missing key fails before anything is made
@@ -262,7 +262,7 @@ async function generate(dir, { prompt, count = 2, reference = null, provider, mo
     } else {
       const r = spawnSync(use.command, {
         shell: true, cwd: use.cwd || dir, encoding: 'utf8', timeout: 10 * 60 * 1000,
-        env: { ...process.env, RIGKIT_PROMPT: full, RIGKIT_COUNT: String(count), RIGKIT_OUT: out, RIGKIT_REFERENCE: ref ? path.resolve(dir, ref) : '', RIGKIT_REFERENCES: refs.map((f) => path.resolve(dir, f)).join('\n') },
+        env: require('./oldname').both({ ...process.env, MORSHED_PROMPT: full, MORSHED_COUNT: String(count), MORSHED_OUT: out, MORSHED_REFERENCE: ref ? path.resolve(dir, ref) : '', MORSHED_REFERENCES: refs.map((f) => path.resolve(dir, f)).join('\n') }),
       });
       if (r.status !== 0) throw new Error(`the generator failed (${r.status ?? r.signal}): ${(r.stderr || r.stdout || '').trim().slice(-400)}`);
       used = { provider: 'command' };
@@ -332,11 +332,11 @@ function mark(dir, id, { notes, picked } = {}) {
 }
 
 // Generate through the connected agent (agent.js): the same record as a provider's.
-// The views of the project a character folder is in (the nearest rigkit.config.js up).
+// The views of the project a character folder is in (the nearest morshed.config.js up).
 function projectViews(dir) {
   let d = path.resolve(dir);
   for (let i = 0; i < 8; i++) {
-    if (fs.existsSync(path.join(d, 'rigkit.config.js'))) return require('./project').viewsOfRoot(d);
+    if (fs.existsSync(require('./oldname').config(d))) return require('./project').viewsOfRoot(d);
     const up = path.dirname(d); if (up === d) break; d = up;
   }
   return 'biped';
@@ -360,13 +360,13 @@ async function generateWith(dir, { prompt, count, reference, turnaround }, run) 
   return g;
 }
 
-// The configured generator: RIGKIT_IMAGE_COMMAND, else `generate` in the
-// nearest rigkit.config.js at or above `from` (a built-in provider's name or a
+// The configured generator: MORSHED_IMAGE_COMMAND, else `generate` in the
+// nearest morshed.config.js at or above `from` (a built-in provider's name or a
 // command, run from the config's folder). root: that folder, whose .env is read.
 function generator(from) {
   let root = null, command = null, cwd = null;
   for (let d = path.resolve(from); ; d = path.dirname(d)) {
-    const f = path.join(d, 'rigkit.config.js');
+    const f = require('./oldname').config(d);
     if (fs.existsSync(f)) {
       root = d;
       const c = require('./config').requireConfig(f);
@@ -385,8 +385,8 @@ function generator(from) {
     }
     if (path.dirname(d) === d) break;
   }
-  if (process.env.RIGKIT_IMAGE_COMMAND) { command = process.env.RIGKIT_IMAGE_COMMAND; cwd = process.cwd(); }
-  if (process.env.RIGKIT_GENERATE) command = process.env.RIGKIT_GENERATE; // rigkit editor --provider
+  if (process.env.MORSHED_IMAGE_COMMAND) { command = process.env.MORSHED_IMAGE_COMMAND; cwd = process.cwd(); }
+  if (process.env.MORSHED_GENERATE) command = process.env.MORSHED_GENERATE; // morshed editor --provider
   return { command, cwd, root: root || path.resolve(from) };
 }
 
@@ -399,7 +399,7 @@ function choose(dir, pick) {
     base = { from: 'image', file: s.media.file };
   } else if (/^frame:\d+$/.test(pick)) {
     const f = (s.frames || []).find((x) => x.index === +pick.split(':')[1]);
-    if (!f) throw new Error(`frame ${pick.split(':')[1]} hasn't been picked (rigkit source frame ...)`);
+    if (!f) throw new Error(`frame ${pick.split(':')[1]} hasn't been picked (morshed source frame ...)`);
     base = { from: 'frame', index: f.index, time: f.time, file: f.file };
   } else {
     const m = /^(g\d+):(\d+)$/.exec(pick || '');

@@ -11,8 +11,8 @@ function agentHere(a) {
   if (!a || !a.working || !l) return false;
   const c = l.character || l.target;
   if (c) return !!cur && (c === cur.name || c === cur.dir);
-  if (l.tool === 'rigkit_scenario') return tab === 'scenarios';
-  if (l.tool === 'rigkit_project') return tab === 'project';
+  if (l.tool === 'morshed_scenario') return tab === 'scenarios';
+  if (l.tool === 'morshed_project') return tab === 'project';
   return false;
 }
 function assistantWho(task) {
@@ -29,13 +29,13 @@ function assistantWho(task) {
   else { who.classList.remove('busy'); aiLabel(); }
 }
 let AGL = null, AGL_AT = null; // AGL_AT: the last call already seen (null before the first message)
-const TOOL_TAB = { rigkit_anim: 'animate', rigkit_parts: 'parts', rigkit_rig: 'rig', rigkit_behavior: 'behavior' }; // the rest follow their change (onChange)
+const TOOL_TAB = { morshed_anim: 'animate', morshed_parts: 'parts', morshed_rig: 'rig', morshed_behavior: 'behavior' }; // the rest follow their change (onChange)
 // What the agent is doing, in words: "animating cat" rather than its raw tool call.
 const TOOL_WORDS = { anim: 'animating', parts: 'editing parts of', rig: 'rigging', build: 'building', behavior: 'editing the behavior of', render_frame: 'looking at', verify: 'checking', status: 'checking', generate: 'making images for', reference: 'setting up a reference for', new_character: 'starting', source: 'working on images for', project: 'changing the project settings', import: 'importing', export: 'exporting' };
 function agentWhat(l) {
   if (!l) return '';
   const who = l.character || l.target || '';
-  const t = String(l.tool || '').replace(/^rigkit_/, '');
+  const t = String(l.tool || '').replace(/^morshed_/, '');
   const verb = TOOL_WORDS[t] || 'working on';
   const st = l.args && l.args.length > 1 && D && D.states && D.states.some((s) => s.name === l.args[1]) ? ` (${l.args[1]})` : '';
   return `${verb}${who ? ' ' + who : ''}${st}`;
@@ -43,9 +43,9 @@ function agentWhat(l) {
 // Where the assistant's pointer goes for a tool call.
 function pointAt(l) {
   const a = l.args || [], word = (v) => (v && !String(v).startsWith('-') ? v : null), character = l.character || l.target || null;
-  const t = { ...TOOL_TAB, rigkit_scenario: 'scenarios', rigkit_assets: 'assets', rigkit_project: 'project', rigkit_generate: 'generate', rigkit_source: 'generate', rigkit_reference: 'parts', rigkit_new_character: 'parts', rigkit_import: 'parts' }[l.tool];
+  const t = { ...TOOL_TAB, morshed_scenario: 'scenarios', morshed_assets: 'assets', morshed_project: 'project', morshed_generate: 'generate', morshed_source: 'generate', morshed_reference: 'parts', morshed_new_character: 'parts', morshed_import: 'parts' }[l.tool];
   if (!t || t === 'generate') return null; // pictures say more in their own change
-  return { tab: l.tool === 'rigkit_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}) };
+  return { tab: l.tool === 'morshed_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}) };
 }
 async function agentLive(a) {
   const was = AGL;
@@ -67,7 +67,7 @@ async function agentLive(a) {
   if (!l.write || !l.ok || a.paused || stayHere(l.character || l.target, pointAt(l))) return;
   const c = chars.find((x) => x.name === (l.character || l.target) || x.dir === l.character);
   let t = TOOL_TAB[l.tool];
-  if (l.tool === 'rigkit_rig' && l.args[0] === 'view') t = 'parts';
+  if (l.tool === 'morshed_rig' && l.args[0] === 'view') t = 'parts';
   if (t === 'animate' && l.args[1]) { A.state = l.args[1]; if (l.args[2] && !l.args[2].startsWith('-')) A.sel = new Set([l.args[2]]); }
   if (c && c !== cur) { $('char').value = c.dir; if (t) tab = t; await pick(c); return; }
   if (t && t !== tab) await show(t);
@@ -143,8 +143,8 @@ async function holdAgent() {
 }
 {
   const watch = (w) => {
-    if (w.RIGKIT_HOLDS) return;
-    w.RIGKIT_HOLDS = true;
+    if (w.MORSHED_HOLDS) return;
+    w.MORSHED_HOLDS = true;
     const send = w.fetch.bind(w);
     w.fetch = async (url, o) => {
       if (o && o.method === 'POST' && Date.now() - TOUCHED < 5000 && EDITS.test(String((url && url.url) || url))) await holdAgent();
@@ -219,14 +219,14 @@ async function agentShow(c) {
   if (who !== cur) { $('char').value = who.dir; tab = c.tab; await pick(who); } else if (c.tab !== tab) await show(c.tab);
   else if (c.tab === 'animate' && D) animate();
   if (c.tab === 'generate' && c.making) return tell(`Making ${c.making > 1 ? `${c.making} pictures` : 'a picture'} of ${charLabel(who.name)}: ${c.making > 1 ? 'they show' : 'it shows'} here when ready.`);
-  if (c.tab === 'generate') { if (c.by !== 'mcp' || c.run) await genShow(c.run); else try { $('genFrame').contentWindow.postMessage({ rigkit: 'refresh', show: null }, location.origin); } catch (e) { /* not loaded */ } }
+  if (c.tab === 'generate') { if (c.by !== 'mcp' || c.run) await genShow(c.run); else try { $('genFrame').contentWindow.postMessage({ morshed: 'refresh', show: null }, location.origin); } catch (e) { /* not loaded */ } }
   // The view filter follows only when the state plays on that view.
   if (c.tab === 'animate' && c.view && c.state && D && D.views.includes(c.view) && viewOfState(c.state) === c.view) { A.vf = c.view; applyAll(); }
   if (c.tab === 'parts' && (c.view || c.part)) {
     const f = $('partsFrame');
     for (const ms of [400, 1500, 3500]) setTimeout(() => { try {
-      if (c.view) f.contentWindow.postMessage({ rigkit: 'show-view', view: c.view }, location.origin);
-      if (c.part) f.contentWindow.postMessage({ rigkit: 'select-part', part: c.part }, location.origin);
+      if (c.view) f.contentWindow.postMessage({ morshed: 'show-view', view: c.view }, location.origin);
+      if (c.part) f.contentWindow.postMessage({ morshed: 'select-part', part: c.part }, location.origin);
     } catch (e) { /* not loaded yet */ } }, ms);
   }
   tell(`${who0} ${TAB_WORDS[c.tab] || c.tab}${who ? ` (${charLabel(who.name)}${c.state ? ', ' + c.state : ''}${c.view ? ', ' + c.view + ' view' : ''})` : ''}.`);
