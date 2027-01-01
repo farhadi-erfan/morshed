@@ -36,7 +36,7 @@ const proj = path.join(tmp, 'before'); fs.mkdirSync(proj);
 ok(run(proj, BIN, 'init', 'pip'));
 const mv = (a, b) => fs.renameSync(path.join(proj, a), path.join(proj, b));
 mv('morshed.config.js', 'rigkit.config.js');
-const old = (f) => { const p = path.join(proj, f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/morshed/g, 'rigkit')); };
+const old = (f) => { const p = path.join(proj, f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/(?<!\/)morshed/g, 'rigkit')); }; // a folder on the way to this checkout may be called morshed
 old('rigkit.config.js'); old('characters/pip/draw.py');
 fs.mkdirSync(path.join(proj, 'node_modules')); fs.symlinkSync(KIT, path.join(proj, 'node_modules', 'rigkit'), 'junction');
 fs.mkdirSync(path.join(proj, '.rigkit')); // it has been opened before
