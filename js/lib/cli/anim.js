@@ -6,13 +6,13 @@ const path = require('path');
 const { keyState, setValue, timingTable } = require('./anim-keys');
 const { fromClip, limbMap, fromMocap } = require('./anim-motion');
 const { exportBvh, exportStates, importStates, copyState } = require('./anim-files');
-const { stateView } = require('./anim-views');
+const { pickLook, stateView } = require('./anim-views');
 const { parseArgs, checkFlags, knownFlags, project, charOf, out, num, rel } = require('./common');
 const { CH, stateTable, keysText, call } = require('./anim-table');
 
 const KEYS = { keyState, setValue, timingTable };
 const MOTION = { fromClip, limbMap, fromMocap };
-const VIEWS = { stateView };
+const VIEWS = { pickLook, stateView };
 const FILES = { exportBvh, exportStates, importStates, copyState };
 function animCmd(argv) {
   const { pos, opt } = parseArgs(argv);
@@ -48,6 +48,7 @@ function animCmd(argv) {
   if (sub === 'import') return importStates({ cfg, ch, opt, pos });
   if (sub === 'copy') return copyState({ cfg, ch, opt, pos, table });
   if (sub === 'view' || sub === 'start-view') return stateView({ ch, edits, opt, pos, say, setup, sub, table });
+  if (sub === 'pick') return pickLook({ ch, edits, opt, pos, say, setup, table });
   if (sub === 'new-state') {
     const name = pos[2];
     if (!/^[\w-]+$/.test(name || '')) throw new Error('new-state <name> (letters, digits, - and _)');
@@ -97,7 +98,7 @@ function animCmd(argv) {
     }
     throw new Error('inputs: list, add, remove or blend <name> <ms>');
   }
-  throw new Error(`anim: unknown command "${sub}" (states, show, set, stopwatch, reset, ease, timing, timing-set, from-clip, from-mocap, key, unkey, new-state, view, start-view, inputs, copy, export, import)`);
+  throw new Error(`anim: unknown command "${sub}" (states, show, set, stopwatch, reset, ease, timing, timing-set, from-clip, from-mocap, key, unkey, new-state, pick, view, start-view, inputs, copy, export, import)`);
 }
 
 module.exports = { animCmd };

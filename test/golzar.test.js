@@ -12,7 +12,7 @@ const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-golzar-'));
-const copy = (to) => { fs.cpSync(ROOT, to, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) }); fs.rmSync(path.join(to, '.env'), { force: true }); return to; };
+const copy = (to) => { fs.cpSync(ROOT, to, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) }); fs.rmSync(path.join(to, '.env'), { force: true }); return to; };
 const A = copy(path.join(tmp, 'a')), B = copy(path.join(tmp, 'b'));
 const G = require(path.join(A, 'js/lib/golzar'));
 const ACT = require(path.join(A, 'js/lib/actions'));

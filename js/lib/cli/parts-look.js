@@ -180,9 +180,11 @@ function expressionParts({ cfg, ch, opt, pos, say }) {
     return out(r, opt.json, () => `${r.group}: ${r.option} starts as a copy of ${r.from} (${r.parts.join(', ')}); redraw ${r.parts.length > 1 ? 'each view' : 'it'} with parts ${ch.name} path <part> <i> --d "M..."`);
   }
   if (op === 'set-default') {
-    const [group, option] = pos.slice(3);
+    const [group, asked] = pos.slice(3);
     const sw = (setup.switches || {})[group];
-    if (!sw || !sw.options[option]) throw new Error(`no expression ${group}: ${option}`);
+    if (!sw || !sw.options[asked]) throw new Error(`no expression ${group}: ${asked}`);
+    // A hand's drawing (a fist's palm) stands for its shape: the side still follows the arm.
+    const option = (Object.entries(sw.sides || {}).find(([, x]) => x.back === asked || x.palm === asked) || [asked])[0];
     ex[group] = { ...(ex[group] || {}), options: (ex[group] && ex[group].options) || {}, default: option };
     E.write(ch, 'expressions', ex);
     return say(`${group} defaults to ${option}`);

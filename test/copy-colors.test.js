@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, '..');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-copy-'));
 const P = path.join(tmp, 'p');
-fs.cpSync(ROOT, P, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|morshed-versions|characters)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, P, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|mocap|morshed-verify|morshed-render|morshed-versions|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(P, '.env'), { force: true });
 const cli = (...a) => { const r = spawnSync('node', [path.join(P, 'bin/morshed.js'), ...a], { cwd: P, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`morshed ${a.join(' ')}: ${r.stderr}`); return r.stdout; };
 const poses = (n) => JSON.parse(fs.readFileSync(path.join(P, `examples/${n}/edits/poses.json`), 'utf8'));

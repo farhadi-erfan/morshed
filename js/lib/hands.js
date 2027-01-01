@@ -1,7 +1,8 @@
-// Two-sided hands: a back and a palm for each arm of a character, drawn at the
-// end of the forearm as added parts (edits/parts.json), so they can be redrawn,
+// Hands: for each arm, a hand part with its own wrist joint (handL, handR; sHandF,
+// sHandN from the side), and the shapes it can take (open, fist, point, hold), each
+// with a back and a palm, drawn at the end of the forearm as added parts (edits/parts.json), so they can be redrawn,
 // moved and recoloured like any other, in one expression group per hand
-// (handL, handR: back, palm). The side that shows follows the forearm by
+// (handL, handR). A shape is picked; the side that shows follows the forearm by
 // itself (the group's "turn", worked out in states.js): a hand hanging down
 // shows its back, a raised one its palm, like a person facing us. An
 // animation that picks a side keeps its pick.
@@ -18,6 +19,24 @@ const MARKS = {
   back: ['M -0.36 0.48 Q -0.31 0.43 -0.26 0.47', 'M -0.08 0.46 Q -0.03 0.41 0.02 0.45', 'M 0.20 0.45 Q 0.25 0.40 0.30 0.44'], // knuckles
   palm: ['M 0.30 0.14 C 0.10 0.20 0.06 0.36 0.16 0.50', 'M -0.30 0.40 Q -0.10 0.30 0.02 0.42'], // the thumb's pad, the palm's line
 };
+// The shapes a hand can take, each with its lines on the back and on the palm side.
+const SHAPES = {
+  open: { label: 'Open', line: LINE, ...MARKS },
+  fist: { label: 'Fist', line: 'M -0.22 0 C -0.30 0.10 -0.42 0.18 -0.43 0.36 C -0.47 0.50 -0.46 0.67 -0.33 0.70 C -0.27 0.77 -0.14 0.78 -0.08 0.72 C -0.02 0.78 0.12 0.78 0.17 0.71 C 0.29 0.75 0.41 0.69 0.41 0.55 C 0.52 0.46 0.50 0.28 0.41 0.18 C 0.35 0.08 0.28 0.05 0.22 0',
+    back: ['M -0.25 0.53 L -0.23 0.68', 'M -0.03 0.53 L -0.02 0.70', 'M 0.18 0.52 L 0.18 0.68'],
+    palm: ['M 0.44 0.26 C 0.26 0.26 0.06 0.32 -0.08 0.42 C -0.16 0.50 -0.04 0.58 0.06 0.53 C 0.20 0.46 0.32 0.46 0.44 0.46', 'M -0.25 0.50 L -0.24 0.68', 'M -0.03 0.58 L -0.02 0.70'] },
+  point: { label: 'Pointing', line: 'M -0.22 0 C -0.30 0.10 -0.42 0.18 -0.43 0.36 C -0.47 0.50 -0.46 0.67 -0.33 0.70 C -0.27 0.77 -0.14 0.78 -0.08 0.72 C -0.02 0.77 0.07 0.77 0.12 0.72 L 0.13 1.02 C 0.14 1.21 0.41 1.20 0.41 1.01 L 0.41 0.55 C 0.52 0.46 0.50 0.28 0.41 0.18 C 0.35 0.08 0.28 0.05 0.22 0',
+    back: ['M -0.25 0.53 L -0.23 0.68', 'M -0.03 0.53 L -0.02 0.70', 'M 0.13 0.50 L 0.12 0.72'],
+    palm: ['M 0.44 0.26 C 0.26 0.26 0.04 0.34 -0.10 0.44 C -0.18 0.52 -0.06 0.60 0.04 0.55 C 0.16 0.48 0.28 0.48 0.40 0.48', 'M -0.25 0.52 L -0.24 0.68', 'M 0.12 0.56 L 0.12 0.72'] },
+  hold: { label: 'Holding', line: 'M -0.22 0 C -0.34 0.12 -0.47 0.26 -0.45 0.52 C -0.43 0.80 -0.20 0.98 0.10 0.96 C 0.36 0.95 0.55 0.86 0.54 0.72 C 0.53 0.58 0.38 0.56 0.26 0.63 C 0.10 0.70 -0.08 0.66 -0.10 0.52 C -0.11 0.40 0.04 0.37 0.18 0.42 C 0.32 0.47 0.50 0.48 0.55 0.37 C 0.60 0.24 0.42 0.10 0.22 0',
+    back: ['M -0.31 0.66 C -0.20 0.79 0.02 0.83 0.20 0.80', 'M -0.38 0.46 Q -0.33 0.42 -0.28 0.46'],
+    palm: ['M 0.32 0.15 C 0.16 0.18 0.06 0.26 0.02 0.38', 'M -0.20 0.60 C -0.14 0.74 0.02 0.80 0.20 0.78'] },
+};
+const SIDED = ['back', 'palm'];
+// An open hand's sides keep their plain names (a project may pick them already).
+const artOf = (shape, side) => (shape === 'open' ? side : `${shape}-${side}`);
+// The wrist: the round end the hand turns on, so a bent hand stays joined to its arm.
+const WRIST = 'M -0.22 0 C -0.22 -0.16 0.22 -0.16 0.22 0 C 0.24 0.16 -0.24 0.16 -0.22 0';
 const NAMES = { handL: 'Left hand', handR: 'Right hand' };
 const f1 = (v) => (Math.round(v * 10) / 10).toString();
 const place = (d, map) => d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => map(+x, +y).map(f1).join(' '));
@@ -34,7 +53,9 @@ function armsOf(rig, kindOf) {
       const find = (r) => Object.keys(roles).find((p) => roles[p].role === r && roles[p].side === s);
       const arm = find('arm'), fore = find('forearm');
       const g = arm && fore ? R.armOf(geo, arm, fore) : null;
-      if (g) out.push({ view, hand: s, fore, arm, g, kind: kindOf(view) });
+      // From the side it's the near and the far arm: the near one is the right, as in every animation (viewkinds.js F2S).
+      const nf = /([NF])$/.exec(arm || '');
+      if (g) out.push({ view, hand: nf ? (nf[1] === 'N' ? 'R' : 'L') : s, near: nf ? nf[1] === 'N' : s === 'L', fore, arm, g, kind: kindOf(view), own: Object.keys(roles).find((p) => roles[p].role === 'hand' && list.some((x) => x.name === p && x.parent === fore) && !/string/i.test(p)) || null });
     }
   }
   return out;
@@ -43,16 +64,16 @@ function armsOf(rig, kindOf) {
 // Which side shows with the arm down and up, and which way each side's thumb
 // points with the arm down (1: screen right). A side view faces right: the
 // near hand is seen from its back, the far one from its palm, thumbs forward.
-function looks({ kind, hand }) {
+function looks({ kind, hand, near = hand === 'L' }) {
   const inward = hand === 'L' ? 1 : -1;
-  if (['side', 'downQuarter', 'upQuarter'].includes(kind)) { const near = hand === 'L'; return near ? { down: 'back', up: 'back', thumb: { back: 1, palm: -1 } } : { down: 'palm', up: 'palm', thumb: { palm: 1, back: -1 } }; }
+  if (['side', 'downQuarter', 'upQuarter'].includes(kind)) { return near ? { down: 'back', up: 'back', thumb: { back: 1, palm: -1 } } : { down: 'palm', up: 'palm', thumb: { palm: 1, back: -1 } }; }
   if (kind === 'back' || kind === 'up') return { down: 'palm', up: 'back', thumb: { palm: inward, back: -inward } };
   return { down: 'back', up: 'palm', thumb: { back: inward, palm: -inward } };
 }
 
-// Draw them. size: times the usual (an arm's own proportions). color: the fill,
+// Draw them. wrist: the arm ends at its wrist (no drawn hand to cover), so the hand starts there. size: times the usual (an arm's own proportions). color: the fill,
 // else the arm's end's. -> {added: [part names], groups: {handL: ...}}
-function add(cfg, ch, { size = 1, color = null } = {}) {
+function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false } = {}) {
   const C = require('./config'), E = require('./edits'), VK = require('./viewkinds');
   const charDir = path.dirname(ch.rig);
   const rig = C.readRig(ch, { far: false }), setup = C.setupFor(cfg, ch);
@@ -60,41 +81,56 @@ function add(cfg, ch, { size = 1, color = null } = {}) {
   const arms = armsOf(rig, (v) => VK.kindOf(v, setup.viewKinds || {}));
   if (!arms.length) throw new Error(`${ch.name} has no arm with a forearm to put a hand on (parts named like armL and foreL, or sArmN and sForeN)`);
   const pe = PE.read(charDir), ex = E.read(ch, 'expressions'), taken = require('./states').partsOf(rig);
-  const added = [], groups = {}, svgs = {};
+  const added = [], groups = {}, svgs = {}, named = {};
   for (const a of arms) {
     const { view, hand, fore, g } = a, group = `hand${hand}`, look = looks(a);
     const m = rig.views_meta[view], k = m.scale;
     const stage = (p) => [(p[0] - m.at[0]) / k + m.feet[0], (p[1] - m.at[1]) / k + m.feet[1]];
-    const E0 = stage(g.E), H = stage(g.H), b = Math.hypot(H[0] - E0[0], H[1] - E0[1]);
-    const dir = [(H[0] - E0[0]) / b, (H[1] - E0[1]) / b]; // down the forearm
-    const L = b * 0.78 * size, wrist = [H[0] - dir[0] * L * 0.72, H[1] - dir[1] * L * 0.72];
+    const S0 = stage(g.S), E0 = stage(g.E), H = stage(g.H), up = Math.hypot(E0[0] - S0[0], E0[1] - S0[1]);
+    let b = Math.hypot(H[0] - E0[0], H[1] - E0[1]), dir = [(H[0] - E0[0]) / b, (H[1] - E0[1]) / b]; // down the forearm
+    // An arm of one piece that ends in a short stub: the stub already turns at the wrist, so it's the hand.
+    const stub = b < up * 0.45; if (stub) { dir = [(E0[0] - S0[0]) / up, (E0[1] - S0[1]) / up]; b = up * 0.75; }
+    const L = b * 0.78 * size, back = stub ? -0.12 : atEnd ? 0.14 : 0.72, end = stub ? E0 : H, wrist = [end[0] - dir[0] * L * back, end[1] - dir[1] * L * back];
     const paint = endPaint(rig.views[view], fore, g.H, k, m.stroke_scale || 1);
     const fill = color || paint.fill, w = paint.width;
-    for (const side of ['back', 'palm']) {
-      const name = `${fore}_${side}`;
+    // The hand itself: a part of its own at the wrist (the character's, if it draws one), and its shapes hang from it.
+    let wristPart = stub ? fore : a.own;
+    if (stub) named[fore] = `${{ L: 'Left', R: 'Right', N: 'Near', F: 'Far' }[(/([LRNF])$/.exec(fore) || [0, hand])[1]]} hand`;
+    if (!wristPart) {
+      wristPart = /fore/i.test(fore) ? fore.replace(/fore/i, (x) => (x[0] === 'F' ? 'Hand' : 'hand')) : `${fore}_hand`;
+      if (taken[wristPart] || pe.parts[wristPart]) throw new Error(`${ch.name} has a part called "${wristPart}" already`);
+      const at = (x, y) => [wrist[0] + (dir[1] * x + dir[0] * y) * L, wrist[1] + (-dir[0] * x + dir[1] * y) * L], r = L * 0.24 + 1;
+      pe.parts[wristPart] = { add: { parent: fore, pivot: wrist.map((v) => +v.toFixed(1)) }, view, base: [wrist[0] - r, wrist[1] - r, 2 * r, 2 * r].map((v) => +v.toFixed(1)), shapes: true };
+      svgs[wristPart] = `<svg xmlns="http://www.w3.org/2000/svg" width="${f1(2 * r)}" height="${f1(2 * r)}" viewBox="${[wrist[0] - r, wrist[1] - r, 2 * r, 2 * r].map(f1).join(' ')}"><path d="${place(WRIST, at)} Z" fill="${fill}"/></svg>`;
+      added.push(wristPart);
+    }
+    for (const shape of Object.keys(SHAPES)) for (const side of SIDED) {
+      const S = SHAPES[shape], opt = artOf(shape, side), name = `${fore}_${opt.replace('-', '_')}`;
       if (taken[name] || pe.parts[name]) throw new Error(`${ch.name} has "${name}" already: its hands are there (morshed parts ${ch.name} hands remove takes them out)`);
       const t = look.thumb[side];
       const map = (x, y) => [wrist[0] + (dir[1] * x * t + dir[0] * y) * L, wrist[1] + (-dir[0] * x * t + dir[1] * y) * L];
-      const d = place(LINE, map);
+      const d = place(S.line, map);
       const pts = [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((q) => [+q[1], +q[2]]);
       const x0 = Math.min(...pts.map((p) => p[0])) - w, y0 = Math.min(...pts.map((p) => p[1])) - w, x1 = Math.max(...pts.map((p) => p[0])) + w, y1 = Math.max(...pts.map((p) => p[1])) + w;
       const box = [x0, y0, x1 - x0, y1 - y0].map((v) => +v.toFixed(1));
       const line = (q, n) => `<path d="${q}" fill="none" stroke="${paint.ink}" stroke-width="${+n.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-      svgs[name] = `<svg xmlns="http://www.w3.org/2000/svg" width="${box[2]}" height="${box[3]}" viewBox="${box.join(' ')}"><path d="${d} Z" fill="${fill}"/>${line(d, w)}${MARKS[side].map((q) => line(place(q, map), w * 0.6)).join('')}</svg>`;
-      pe.parts[name] = { add: { parent: fore, pivot: wrist.map((v) => +v.toFixed(1)), ...(side === 'back' ? {} : { opacity: 0 }) }, group, option: side, view, base: box, shapes: true };
+      svgs[name] = `<svg xmlns="http://www.w3.org/2000/svg" width="${box[2]}" height="${box[3]}" viewBox="${box.join(' ')}"><path d="${d} Z" fill="${fill}"/>${line(d, w)}${S[side].map((q) => line(place(q, map), w * 0.6)).join('')}</svg>`;
+      pe.parts[name] = { add: { parent: wristPart, pivot: wrist.map((v) => +v.toFixed(1)), ...(opt === 'back' ? {} : { opacity: 0 }) }, group, option: opt, view, base: box, shapes: true };
       added.push(name);
-      const G = (groups[group] = groups[group] || { default: 'back', options: { back: [], palm: [] }, turn: [] });
-      G.options[side].push(name);
+      const G = (groups[group] = groups[group] || { default: 'open', options: Object.fromEntries([...Object.keys(SHAPES), ...Object.keys(SHAPES).flatMap((x) => SIDED.map((y) => artOf(x, y)))].map((o) => [o, []])), sides: Object.fromEntries(Object.keys(SHAPES).map((x) => [x, { back: artOf(x, 'back'), palm: artOf(x, 'palm') }])), turn: [] });
+      G.options[opt].push(name);
+      if (side === 'back') G.options[shape].push(name); // how it's drawn until the arm says which side
     }
-    groups[group].turn.push({ part: fore, tip: `${fore}_back`, down: look.down, up: look.up });
+    groups[group].turn.push({ part: fore, hand: wristPart, tip: `${fore}_back`, down: look.down, up: look.up });
   }
   for (const g of Object.keys(groups)) if (ex[g] || (setup.switches || {})[g]) throw new Error(`${ch.name} has an expression called ${g} already`);
   for (const [n, svg] of Object.entries(svgs)) { fs.mkdirSync(path.dirname(PE.svgOf(charDir, n)), { recursive: true }); fs.writeFileSync(PE.svgOf(charDir, n), svg); }
   PE.write(charDir, pe);
   E.write(ch, 'expressions', { ...ex, ...groups });
   // Their names in the studio, unless the character has its own.
-  const labels = E.read(ch, 'labels'), own = (labels._ || {}).expressions || {};
-  E.write(ch, 'labels', { ...labels, _: { ...labels._, expressions: { ...Object.fromEntries(Object.keys(groups).map((g) => [g, NAMES[g]])), ...own } } });
+  const labels = E.read(ch, 'labels'), own = (labels._ || {}).expressions || {}, ownO = (labels._ || {}).options || {};
+  const words = Object.fromEntries(Object.entries(SHAPES).flatMap(([k, v]) => [[k, v.label], ...SIDED.map((x) => [artOf(k, x), `${v.label}, ${x}`])]));
+  E.write(ch, 'labels', { ...named, ...labels, _: { ...labels._, expressions: { ...Object.fromEntries(Object.keys(groups).map((g) => [g, NAMES[g]])), ...own }, options: { ...Object.fromEntries(Object.keys(groups).map((g) => [g, words])), ...ownO } } });
   return { added, groups };
 }
 
@@ -105,14 +141,20 @@ function remove(cfg, ch) {
   for (const [g, d] of Object.entries(ex)) {
     if (!Array.isArray(d.turn)) continue;
     for (const p of Object.values(d.options).flat()) if (pe.parts[p] && pe.parts[p].add) { delete pe.parts[p]; fs.rmSync(PE.svgOf(charDir, p), { force: true }); gone.push(p); }
+    for (const t of d.turn) if (t.hand && pe.parts[t.hand] && pe.parts[t.hand].add) { delete pe.parts[t.hand]; fs.rmSync(PE.svgOf(charDir, t.hand), { force: true }); gone.push(t.hand); }
     delete ex[g];
     const labels = E.read(ch, 'labels'), names = (labels._ || {}).expressions;
-    if (names && names[g]) {
-      delete names[g];
-      if (!Object.keys(names).length) delete labels._.expressions;
+    const opts = (labels._ || {}).options;
+    if ((names && names[g]) || (opts && opts[g])) {
+      if (names) delete names[g];
+      if (opts) { delete opts[g]; if (!Object.keys(opts).length) delete labels._.options; }
+      if (names && !Object.keys(names).length) delete labels._.expressions;
       if (!Object.keys(labels._).length) delete labels._;
       E.write(ch, 'labels', labels);
     }
+    const lb = E.read(ch, 'labels'); let un = false; // a stub named a hand
+    for (const t of d.turn) if (t.hand === t.part && / hand$/.test(lb[t.part] || '')) { delete lb[t.part]; un = true; }
+    if (un) E.write(ch, 'labels', lb);
     const poses = E.read(ch, 'poses'); let hit = false;
     for (const [n, e] of Object.entries(poses)) {
       if (e.switches && e.switches[g] !== undefined) { delete e.switches[g]; if (!Object.keys(e.switches).length) delete e.switches; hit = true; }
@@ -121,7 +163,7 @@ function remove(cfg, ch) {
     }
     if (hit) E.write(ch, 'poses', poses);
   }
-  if (!gone.length) throw new Error(`${ch.name} has no two-sided hands`);
+  if (!gone.length) throw new Error(`${ch.name} has no hands made here`);
   if (pe.order) pe.order = pe.order.filter((n) => !gone.includes(String(n).split('|').pop()));
   PE.write(charDir, pe); E.write(ch, 'expressions', ex);
   return { removed: gone };
@@ -169,4 +211,16 @@ function turnKeys(turn, { parts, inView, world }) {
   return keys;
 }
 
-module.exports = { add, remove, armsOf, looks, turnKeys };
+// A hand's picks (shapes, as keys) with the side each shows: the picks' times and the
+// turn's, together. A side picked by name ("fist-palm") stays that side.
+function sided(def, picks, turned) {
+  const at = (ks, t, or) => { let v = or; for (const k of ks || []) if (k.t <= t + 1e-9) v = k.v; return v; };
+  const out = [];
+  for (const t of [...new Set([0, ...picks.map((k) => k.t), ...(turned || []).map((k) => k.t)])].sort((a, b) => a - b)) {
+    const shape = at(picks, t, picks[0].v), s = def.sides[shape], v = s ? s[at(turned, t, 'back')] : shape;
+    if (!out.length || out[out.length - 1].v !== v || t === 1) out.push({ t, v });
+  }
+  return out.every((k) => k.v === out[0].v) ? [out[0]] : out;
+}
+
+module.exports = { SHAPES, sided, add, remove, armsOf, looks, turnKeys };

@@ -334,8 +334,9 @@ function layers(cfg, ch, { plain = false } = {}) {
   const optOf = {};
   // A part may be in several options of a group (an open mouth for "open" and "pant").
   for (const [g, def] of Object.entries(sw)) for (const [o, ps] of Object.entries(def.options || {})) for (const p of ps) {
+    if (def.sides && def.sides[o]) continue; // a hand's shape: each side is a drawing of its own
     if (optOf[p] && optOf[p].group === g) { optOf[p].options.push(o); if (o === def.default) optOf[p].option = o; }
-    else optOf[p] = { group: g, option: o, options: [o], def: def.default };
+    else optOf[p] = { group: g, option: o, options: [o], def: def.sides && def.sides[def.default] ? def.sides[def.default].back : def.default, ...(def.sides ? { hand: true } : {}) };
   }
   // Each part's display label (edits/labels.json, else made from its id), as the studio shows it.
   const LB = require('./labels'), saved = require('./edits').read(ch, 'labels'), vnames = Object.keys(withParts.views);

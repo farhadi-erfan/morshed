@@ -12,7 +12,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-refs-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(tmp, '.env'), { force: true });
 const S = require(path.join(tmp, 'js/lib/source'));
 const ACT = require(path.join(tmp, 'js/lib/actions'));

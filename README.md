@@ -104,14 +104,21 @@ morshed parts villager far armL legL            # these limbs are on the far sid
 morshed parts villager colours                  # its colours by area, its limbs in pairs
 ```
 
-### Two-sided hands
+### Hands
 
 ```
-morshed parts pip hands [--size 1.2] [--color "#f6f1e6"]   # a back and a palm on every arm, in every view
+morshed parts pip hands [--size 1.2] [--color "#f6f1e6"]   # a hand on every arm, in every view
+                                                         # --wrist: the arms are drawn to the wrist, so the hands start there; else they cover the drawn ones
 morshed parts pip hands remove
 ```
 
-Each hand is an expression (`handL`, `handR`: `back`, `palm`) whose side follows the forearm: the back when the arm hangs, the palm when it's raised, the thumb always on the right side. A side view shows the near hand's back and the far hand's palm. An animation that picks a side (`"switches": {"handL": "palm"}`, or the Animate tab) keeps its pick. They're ordinary parts, so redraw, move or recolour them in Parts. In the studio: **Two-sided hands…** in Parts.
+Each hand is a part with its own wrist joint (`handL`, `handR`; `sHandF`, `sHandN` from the side), so it turns on its own: `morshed anim pip key wave handR --at 0.5 --rot 20`. It can be `open`, a `fist`, `point` or `hold`: an expression per hand (`handL`, `handR`) that an animation picks (`morshed anim pip pick wave handR fist [--at 0.5]`; `"switches": {"handR": "fist"}`, or keys `[{"t": 0, "v": "open"}, {"t": 0.5, "v": "fist"}]`; the Animate tab's picker). A pick holds in every view: the right hand is the near one from the side.
+
+Whether its back or its palm shows follows the forearm: the back when the arm hangs, the palm when it's raised; from the side, the near hand's back and the far hand's palm. That's a rule of the project (`morshed rules`), off for a character that always shows the back. `"fist-palm"` or `"back"` holds one side. Every shape is a part you can redraw and recolour (`foreR_fist_back`, ...). They're drawn in the arm's own colours and line.
+
+In Parts, each hand is one row in Layers: pick the shape it shows there, and open it to see every drawing. Moving it moves them all.
+
+Hands made before 0.38 (a back and a palm, no wrist) keep working; take them out and draw them again for the rest.
 
 ### Colours in the game
 

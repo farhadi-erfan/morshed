@@ -19,7 +19,7 @@ assert.ok(!/Rive/.test(R.SETUP_HINT), 'the setup hint asks for no Rive');
 
 // The CLI's default paths: no Rive CLI, no login.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-svg-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8', env: { ...process.env, PATH: path.dirname(process.execPath) } }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
 (async () => {
   try {

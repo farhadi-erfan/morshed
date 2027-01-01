@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-scassist-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render|mocap|scenarios)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-render|mocap|scenarios)([/\\]|$)/.test(f) });
 const cfgFile = path.join(tmp, 'morshed.config.js');
 
 // The stand-in: keeps the prompt, answers with a layout (one step uses an animation scout doesn't have).

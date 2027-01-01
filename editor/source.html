@@ -305,9 +305,11 @@ const lbStep = (d) => { if (LB.list.length < 2) return; LB.i = (LB.i + d + LB.li
 const lbClose = () => { $('lightbox').hidden = true; };
 $('lbStage').addEventListener('wheel', (e) => { e.preventDefault(); const r = $('lbStage').getBoundingClientRect(); lbZoom(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 $('lbStage').addEventListener('pointerdown', (e) => {
+  // A click beside the picture closes it; a drag from there still moves it.
+  const im = $('lbImg').getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY; let moved = e.button !== 0 || (x0 >= im.left && x0 <= im.right && y0 >= im.top && y0 <= im.bottom);
   const sx = e.clientX - LB.x, sy = e.clientY - LB.y; $('lbStage').classList.add('drag'); $('lbStage').setPointerCapture(e.pointerId);
-  const mv = (ev) => { LB.x = ev.clientX - sx; LB.y = ev.clientY - sy; lbApply(); };
-  const up = () => { $('lbStage').classList.remove('drag'); $('lbStage').removeEventListener('pointermove', mv); $('lbStage').removeEventListener('pointerup', up); };
+  const mv = (ev) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 4) moved = true; LB.x = ev.clientX - sx; LB.y = ev.clientY - sy; lbApply(); };
+  const up = () => { $('lbStage').classList.remove('drag'); $('lbStage').removeEventListener('pointermove', mv); $('lbStage').removeEventListener('pointerup', up); if (!moved) lbClose(); };
   $('lbStage').addEventListener('pointermove', mv); $('lbStage').addEventListener('pointerup', up);
 });
 $('lbStage').addEventListener('dblclick', (e) => { const r = $('lbStage').getBoundingClientRect(); LB.k < 1.5 ? lbZoom(2.5, e.clientX - r.left, e.clientY - r.top) : lbFit(); });
@@ -315,6 +317,7 @@ $('lbPrev').onclick = () => lbStep(-1); $('lbNext').onclick = () => lbStep(1);
 $('lbIn').onclick = () => lbZoom(1.4); $('lbOut').onclick = () => lbZoom(1 / 1.4); $('lbFit').onclick = lbFit; $('lbOne').onclick = lbOne; $('lbClose').onclick = lbClose;
 $('lbChoose').onclick = async () => { const it = LB.list[LB.i]; if (it && it.pick && (await call('choose', { pick: it.pick }))) say(`Chose ${it.label}.`); };
 addEventListener('resize', () => { if (!$('lightbox').hidden) lbFit(); });
+if (parent !== window) try { parent.document.addEventListener('pointerdown', lbClose); } catch (e) { /* not in the studio */ }
 addEventListener('keydown', (e) => {
   if ($('lightbox').hidden || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   const k = { ArrowLeft: () => lbStep(-1), ArrowRight: () => lbStep(1), '+': () => lbZoom(1.4), '=': () => lbZoom(1.4), '-': () => lbZoom(1 / 1.4), 0: lbFit, 1: lbOne }[e.key];

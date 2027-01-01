@@ -72,7 +72,7 @@ function pick(wanted, views, kinds = {}) {
 // morshed.biped's front <-> side part names.
 const F2S = {
   rig: 'sRig', tail: 'sTail', torso: 'sTorso', head: 'sHead', eyes: 'sEyes', pupils: 'sPupil',
-  armR: 'sArmN', foreR: 'sForeN', armL: 'sArmF', foreL: 'sForeF',
+  armR: 'sArmN', foreR: 'sForeN', armL: 'sArmF', foreL: 'sForeF', handR: 'sHandN', handL: 'sHandF',
   legR: 'sLegN', shinR: 'sShinN', legL: 'sLegF', shinL: 'sShinF',
   mSmile: 'smSmile', mFlat: 'smFlat', mOpen: 'smOpen', mWavy: 'smFlat', mPant: 'smOpen',
 };

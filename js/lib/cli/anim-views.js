@@ -73,4 +73,28 @@ function stateView({ ch, edits, opt, pos, say, setup, sub, table }) {
   }
   return out({ state: st, from, to, keys, left }, opt.json, () => `${st}: ${to} starts from ${from} (${Object.keys(keys).length} parts)${left.length ? `; no match in ${to} for ${left.join(', ')}` : ''}${opt.keys ? '' : ". It's a start: look at it and adjust"}`);
 }
-module.exports = { stateView, movesIn, homes, counterpart };
+// pick <state> <expression> [<option>] [--at 0.5]: the mouth, a hand's shape..., held through the
+// state, or keyed from a moment on; --clear: as it comes (with --at: that key).
+function pickLook({ ch, edits, opt, pos, say, setup, table }) {
+  const [st, group, option] = [pos[2], pos[3], pos[4]], sw = (setup.switches || {})[group], names = Object.keys(setup.switches || {});
+  if (!st || !table[st]) throw new Error(`pick <state> <expression> <option>: states are ${Object.keys(table).join(', ')}`);
+  if (!sw) throw new Error(`${ch.name}'s expressions: ${names.join(', ') || 'none'}`);
+  const all = Object.keys(sw.options), now = (((edits[st] || {}).switches || {})[group]) ?? ((setup.states[st] || {})[group]) ?? sw.default;
+  if (!option && !opt.clear) return out({ state: st, expression: group, now, options: all }, opt.json, () => `${st}: ${group} is ${typeof now === 'string' ? now : now.map((k) => `${k.v} from ${k.t}`).join(', ')} (${all.join(', ')})`);
+  if (option && !sw.options[option]) throw new Error(`${group} can be ${all.join(', ')}`);
+  const t = opt.at === undefined ? null : +opt.at; if (t !== null && !(t >= 0 && t <= 1)) throw new Error('--at: 0 to 1 of the state');
+  const poses = JSON.parse(JSON.stringify(edits)), e = (poses[st] = poses[st] || {}), picks = { ...(e.switches || {}) };
+  if (t === null) { if (opt.clear) delete picks[group]; else picks[group] = option; }
+  else {
+    const keys = (Array.isArray(now) ? now : [{ t: 0, v: now }]).filter((k) => Math.abs(k.t - t) > 1e-6);
+    if (!opt.clear) keys.push({ t, v: option });
+    picks[group] = keys.length ? keys.sort((a, b) => a.t - b.t) : sw.default;
+  }
+  if (Object.keys(picks).length) e.switches = picks; else delete e.switches;
+  if (!Object.keys(e).length) delete poses[st];
+  E.write(ch, 'poses', poses);
+  const v = picks[group];
+  return say(`${st}: ${group} is ${v === undefined ? `${sw.default}, as it comes` : typeof v === 'string' ? v : v.map((k) => `${k.v} from ${k.t}`).join(', ')}`);
+}
+
+module.exports = { pickLook, stateView, movesIn, homes, counterpart };

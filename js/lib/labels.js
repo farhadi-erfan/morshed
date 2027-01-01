@@ -33,8 +33,9 @@ function auto(name, view, views = []) {
   const mouth = n.match(/^m([A-Z][\w-]*)$/);
   if (mouth) return `Mouth: ${words(mouth[1])}`;
   // A two-sided hand (hands.js): foreL_palm -> "Left palm", foreL_back -> "Left back of hand".
-  const hand = n.match(/([LRNF])_(palm|back)$/);
-  if (hand) return cap(hand[2] === 'palm' ? `${SIDES[hand[1]]} palm` : `${SIDES[hand[1]]} back of hand`);
+  const hand = n.match(/([LRNF])_(?:(fist|point|hold)_)?(palm|back)$/);
+  if (hand && hand[2]) return cap(`${SIDES[hand[1]]} ${{ fist: 'fist', point: 'pointing hand', hold: 'holding hand' }[hand[2]]}, ${hand[3]}`);
+  if (hand) return cap(hand[3] === 'palm' ? `${SIDES[hand[1]]} palm` : `${SIDES[hand[1]]} back of hand`);
   // A side: armL -> "Left arm", sShinF -> "Far shin".
   const side = n.match(/^(.*[a-z\d])([LRNF])$/);
   let base = side ? side[1] : n;

@@ -166,8 +166,13 @@ function grpSave(g, val) {
 }
 const frameT = (t) => Math.round(t * stateOf().frames) / stateOf().frames;
 // What the picker shows: the shape at the playhead, or that the hand turns with its arm.
-const grpPick = (g) => (g.turns && ((D.edits.poses[A.state] || {}).switches || {})[g.name] === undefined ? '__auto' : grpAt(g, A.t));
-const grpOpts = (g) => (g.turns ? `<option value="__auto"${grpPick(g) === '__auto' ? ' selected' : ''}>Follows the arm</option>` : '') + g.options.map((o) => `<option value="${esc(o)}"${o === grpPick(g) ? ' selected' : ''}>${esc(optLabel(g.name, o))}</option>`).join('');
+const grpPick = (g) => (g.turns && !g.sides && ((D.edits.poses[A.state] || {}).switches || {})[g.name] === undefined ? '__auto' : grpAt(g, A.t));
+// A hand: its shapes, whose side follows the arm; then each side by itself, for an animation that wants one.
+const grpOpts = (g) => {
+  const one = (o) => `<option value="${esc(o)}"${o === grpPick(g) ? ' selected' : ''}>${esc(optLabel(g.name, o))}</option>`;
+  if (g.sides) return g.sides.map(one).join('') + `<optgroup label="Always one side">${g.options.filter((o) => !g.sides.includes(o)).map(one).join('')}</optgroup>`;
+  return (g.turns ? `<option value="__auto"${grpPick(g) === '__auto' ? ' selected' : ''}>Follows the arm</option>` : '') + g.options.map(one).join('');
+};
 // Back to following it.
 function grpAuto(g) {
   const poses = JSON.parse(JSON.stringify(D.edits.poses || {})), e = poses[A.state];
@@ -200,20 +205,20 @@ function grpGo(g, dir) {
 function groupRows(l, W) {
   const g = l.group, ks = grpKeys(g), F = stateOf().frames, open = A.open.has(l.name);
   const ed = !!((D.edits.poses[A.state] || {}).switches || {})[g.name];
-  const name = g.variant ? `${labelOf(g.name)} shape` : exprLabel(g.name);
+  const name = g.variant ? `${labelOf(g.name)} shape` : g.sides ? `${exprLabel(g.name)} shape` : exprLabel(g.name);
   // Which shape plays where: a band per stretch, its name repeated along it, so it reads at any zoom or scroll.
   const spans = ks ? ks.map((k, i) => [k.t, i + 1 < ks.length ? ks[i + 1].t : 1, k.v]).filter(([a, b2]) => b2 > a) : [[0, 1, grpAt(g, 0)]];
   const bands = spans.map(([a, b2, v], i) => {
     const x0 = a * W, x1 = b2 * W;
     let txt = '';
-    for (let x = x0 + (ks ? 14 : 6); x < x1 - 20; x += 220) txt += `<text x="${x}" y="16" font-size="10" style="fill:var(--muted)">${esc(v)}</text>`;
-    return `<rect x="${x0}" y="5" width="${Math.max(0, x1 - x0 - 1)}" height="16" rx="3" style="fill:var(--tick);opacity:${i % 2 ? 0.28 : 0.18}"><title>${esc(v)}: frames ${Math.round(a * F)}–${Math.round(b2 * F)}</title></rect>${txt}`;
+    for (let x = x0 + (ks ? 14 : 6); x < x1 - 20; x += 220) txt += `<text x="${x}" y="16" font-size="10" style="fill:var(--muted)">${esc(optLabel(g.name, v))}</text>`;
+    return `<rect x="${x0}" y="5" width="${Math.max(0, x1 - x0 - 1)}" height="16" rx="3" style="fill:var(--tick);opacity:${i % 2 ? 0.28 : 0.18}"><title>${esc(optLabel(g.name, v))}: frames ${Math.round(a * F)}–${Math.round(b2 * F)}</title></rect>${txt}`;
   }).join('');
-  const dias = (ks || []).map((k) => `<g data-gt="${k.t}" style="cursor:pointer"><rect class="dia${nearT(k.t, A.t) ? ' sel' : ''}" x="${k.t * W - 5}" y="8" width="10" height="10" transform="rotate(45 ${k.t * W} 13)"><title>frame ${Math.round(k.t * F)}: ${esc(k.v)}</title></rect></g>`).join('');
+  const dias = (ks || []).map((k) => `<g data-gt="${k.t}" style="cursor:pointer"><rect class="dia${nearT(k.t, A.t) ? ' sel' : ''}" x="${k.t * W - 5}" y="8" width="10" height="10" transform="rotate(45 ${k.t * W} 13)"><title>frame ${Math.round(k.t * F)}: ${esc(optLabel(g.name, k.v))}</title></rect></g>`).join('');
   const sw = `<button class="sw${ks ? ' on' : ''}" data-gsw="${esc(g.name)}" aria-pressed="${!!ks}" title="${ks ? `Animated: each shape you pick keys it at the playhead. Click to hold one shape (the one at the playhead) through ${esc(A.state)}` : `One shape through ${esc(A.state)}. Click to animate it: then each pick keys a shape at the playhead${A.autokey ? ' (Auto-key is on: picks key already)' : ''}`}">⏱</button>`;
   const sel = `<select data-gshape="${esc(g.name)}" aria-label="${esc(name)} at the playhead"${D.preview ? ' disabled' : ''}>${grpOpts(g)}</select>`;
   const ts = (ks || []).map((k) => k.t);
   const nav = ks ? `<span class="knav"><button data-ggo="${esc(g.name)}|-1" title="Previous key"${PR.prevKey(ts, A.t, F) === undefined ? ' disabled' : ''}>◀</button><button class="kdia${ts.some((t) => nearT(t, A.t)) ? ' on' : ''}" data-gtog="${esc(g.name)}" title="Add or remove a key at the playhead">◆</button><button data-ggo="${esc(g.name)}|1" title="Next key"${PR.nextKey(ts, A.t, F) === undefined ? ' disabled' : ''}>▶</button></span>` : '<span class="knav"></span>';
-  const shapes = g.variant ? '' : `<button class="tw" data-toggle="${esc(l.name)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} the shapes of ${esc(name)}" title="Its shapes (${esc(g.options.join(', '))}): open to move or scale one">${open ? '▾' : '▸'}</button>`;
+  const shapes = g.variant ? '' : `<button class="tw" data-toggle="${esc(l.name)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} the shapes of ${esc(name)}" title="Its shapes (${esc(g.options.map((o) => optLabel(g.name, o)).join(', '))}): open to move or scale one">${open ? '▾' : '▸'}</button>`;
   return `<div class="tlrow sum grp-layer${ed ? ' ed' : ''}"><div class="tllab" style="padding-left:${4 + l.depth * 12}px">${shapes || '<span class="tw"></span>'}<span class="pctl${ed ? ' ed' : ''}" title="${esc(name)}: one layer, ${g.options.length} shapes">${sw}<span class="lname">${esc(name)}</span>${sel}${nav}</span></div><div class="tltrack" style="width:${W}px"><svg width="${W}" height="26">${bands}${dias}</svg></div></div>`;
 }
