@@ -61,6 +61,23 @@ rk('anim', 'pip', 'pick', 'hello', 'handR', 'fist'); assert.strictEqual(picks(),
 rk('anim', 'pip', 'pick', 'hello', 'handR', 'point', '--at', '0.5'); assert.deepStrictEqual(picks(), [{ t: 0, v: 'fist' }, { t: 0.5, v: 'point' }]);
 rk('anim', 'pip', 'pick', 'hello', 'handR', '--clear'); assert.strictEqual(picks(), undefined);
 assert.match(spawnSync(process.execPath, [RK, 'anim', 'pip', 'pick', 'hello', 'handR', 'claw'], { cwd: tmp, encoding: 'utf8' }).stderr, /open, fist, point, hold/);
+// Creases show on a dark hand too.
+{ const H = require('../js/lib/hands'); assert.strictEqual(H.creaseOf('#F6F1E6', '#28323C'), '#28323C'); assert.strictEqual(H.creaseOf('#2B211B', '#1A0D08'), '#736254'); }
+// Drawn again without fingers, and back: what the animations pick and turn stays; what these hands can't do is said.
+{
+  rk('anim', 'pip', 'pick', 'hello', 'handR', 'fist'); rk('anim', 'pip', 'pick', 'hello', 'handL', 'point'); rk('anim', 'pip', 'key', 'hello', 'handR', '--at', '0', '--rot', '15');
+  const poses0 = fs.readFileSync(pf, 'utf8'), art = () => fs.readFileSync(path.join(tmp, 'characters/pip/edits/parts/foreR_fist_back.svg'), 'utf8'), fingers = art();
+  const m = JSON.parse(rk('parts', 'pip', 'hands', '--style', 'fingerless', '--size', '1.2', '--json'));
+  assert.deepStrictEqual(m.missing, { hello: ['point'] });
+  assert.deepStrictEqual(Object.keys(m.groups.handR.sides), ['open', 'fist', 'hold']);
+  assert.ok(!Object.keys(files()).some((f) => /_point_/.test(f)) && art() !== fingers);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(pf, 'utf8')), JSON.parse(poses0));
+  const l = looks('hello'); assert.ok(/^fist-/.test([].concat(l.looks.handR)[0].v || l.looks.handR)); assert.ok(/^(back|palm)$/.test([].concat(l.looks.handL)[0].v || l.looks.handL), 'pointing falls back to open');
+  assert.match(rk('build', 'pip'), /pip\.morshed\.js/);
+  rk('parts', 'pip', 'hands', '--style', 'fingers', '--size', '1'); assert.strictEqual(art(), fingers);
+  assert.match(spawnSync(process.execPath, [RK, 'parts', 'pip', 'hands', '--style', 'claws'], { cwd: tmp, encoding: 'utf8' }).stderr, /fingers or fingerless/);
+  rk('anim', 'pip', 'pick', 'hello', 'handR', '--clear'); rk('anim', 'pip', 'pick', 'hello', 'handL', 'back'); rk('anim', 'pip', 'unkey', 'hello', 'handR', '--at', '0');
+}
 // In the layers they sit by their own forearm: the far hand stays behind the body.
 {
   const at = require('../js/lib/ops').layoutOf(path.join(tmp, 'characters/pip')).layout.map((e) => e[0].split('|').pop());

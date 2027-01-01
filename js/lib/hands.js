@@ -32,6 +32,16 @@ const SHAPES = {
     back: ['M -0.31 0.66 C -0.20 0.79 0.02 0.83 0.20 0.80', 'M -0.38 0.46 Q -0.33 0.42 -0.28 0.46'],
     palm: ['M 0.32 0.15 C 0.16 0.18 0.06 0.26 0.02 0.38', 'M -0.20 0.60 C -0.14 0.74 0.02 0.80 0.20 0.78'] },
 };
+// The same without fingers: a mitten with a thumb. Its back is plain; its palm has a crease,
+// or the thumb across it. It can't point.
+const MITTS = {
+  open: { label: 'Open', line: 'M -0.22 0 C -0.32 0.12 -0.45 0.24 -0.45 0.48 C -0.46 0.80 -0.30 0.99 -0.03 0.99 C 0.25 0.99 0.41 0.82 0.41 0.60 C 0.42 0.54 0.47 0.54 0.51 0.58 C 0.59 0.67 0.71 0.74 0.81 0.67 C 0.92 0.59 0.88 0.47 0.80 0.40 L 0.50 0.14 C 0.40 0.05 0.28 0.04 0.22 0',
+    back: [], palm: ['M 0.30 0.15 C 0.10 0.22 0.06 0.40 0.18 0.55'] },
+  fist: { label: 'Fist', line: 'M -0.22 0 C -0.34 0.08 -0.47 0.22 -0.46 0.42 C -0.45 0.64 -0.26 0.77 0.00 0.77 C 0.27 0.77 0.46 0.64 0.46 0.41 C 0.46 0.22 0.34 0.08 0.22 0',
+    back: [], palm: ['M 0.44 0.27 C 0.24 0.23 0.00 0.29 -0.12 0.39 C -0.20 0.49 -0.06 0.57 0.06 0.53 C 0.20 0.49 0.34 0.49 0.45 0.49'] },
+  hold: { label: 'Holding', line: SHAPES.hold.line, back: [], palm: ['M 0.32 0.15 C 0.16 0.18 0.06 0.26 0.02 0.38'] },
+};
+const STYLES = { fingers: SHAPES, fingerless: MITTS };
 const SIDED = ['back', 'palm'];
 // An open hand's sides keep their plain names (a project may pick them already).
 const artOf = (shape, side) => (shape === 'open' ? side : `${shape}-${side}`);
@@ -40,6 +50,14 @@ const WRIST = 'M -0.22 0 C -0.22 -0.16 0.22 -0.16 0.22 0 C 0.24 0.16 -0.24 0.16 
 const NAMES = { handL: 'Left hand', handR: 'Right hand' };
 const f1 = (v) => (Math.round(v * 10) / 10).toString();
 const place = (d, map) => d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => map(+x, +y).map(f1).join(' '));
+
+// The creases' colour: the arm's line, or a lighter shade of the hand where that line wouldn't show (a dark hand).
+function creaseOf(fill, ink) {
+  const rgb = (c) => { const h = String(c).replace('#', ''), x = h.length < 6 ? h.replace(/./g, '$&$&') : h; return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)); };
+  const a = rgb(fill), b = rgb(ink), lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  if ([...a, ...b].some(Number.isNaN) || Math.abs(lum(a) - lum(b)) > 40) return ink;
+  return `#${a.map((v, i) => Math.round(v + ([255, 225, 195][i] - v) * 0.34).toString(16).padStart(2, '0')).join('')}`;
+}
 
 // The arms of each view: [{view, hand: 'L'|'R', fore, arm, kind}] by the parts' names (mocap.js roles).
 function armsOf(rig, kindOf) {
@@ -71,9 +89,10 @@ function looks({ kind, hand, near = hand === 'L' }) {
   return { down: 'back', up: 'palm', thumb: { back: inward, palm: -inward } };
 }
 
-// Draw them. wrist: the arm ends at its wrist (no drawn hand to cover), so the hand starts there. size: times the usual (an arm's own proportions). color: the fill,
+// Draw them. style: fingers or fingerless. wrist: the arm ends at its wrist (no drawn hand to cover), so the hand starts there. size: times the usual (an arm's own proportions). color: the fill,
 // else the arm's end's. -> {added: [part names], groups: {handL: ...}}
-function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false } = {}) {
+function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false, style = 'fingers' } = {}) {
+  const SHAPES = STYLES[style]; if (!SHAPES) throw new Error(`hands come ${Object.keys(STYLES).join(' or ')}`);
   const C = require('./config'), E = require('./edits'), VK = require('./viewkinds');
   const charDir = path.dirname(ch.rig);
   const rig = C.readRig(ch, { far: false }), setup = C.setupFor(cfg, ch);
@@ -113,11 +132,11 @@ function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false } = {}) {
       const pts = [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((q) => [+q[1], +q[2]]);
       const x0 = Math.min(...pts.map((p) => p[0])) - w, y0 = Math.min(...pts.map((p) => p[1])) - w, x1 = Math.max(...pts.map((p) => p[0])) + w, y1 = Math.max(...pts.map((p) => p[1])) + w;
       const box = [x0, y0, x1 - x0, y1 - y0].map((v) => +v.toFixed(1));
-      const line = (q, n) => `<path d="${q}" fill="none" stroke="${paint.ink}" stroke-width="${+n.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-      svgs[name] = `<svg xmlns="http://www.w3.org/2000/svg" width="${box[2]}" height="${box[3]}" viewBox="${box.join(' ')}"><path d="${d} Z" fill="${fill}"/>${line(d, w)}${S[side].map((q) => line(place(q, map), w * 0.6)).join('')}</svg>`;
+      const line = (q, n, c = paint.ink) => `<path d="${q}" fill="none" stroke="${c}" stroke-width="${+n.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      svgs[name] = `<svg xmlns="http://www.w3.org/2000/svg" width="${box[2]}" height="${box[3]}" viewBox="${box.join(' ')}"><path d="${d} Z" fill="${fill}"/>${line(d, w)}${S[side].map((q) => line(place(q, map), w * 0.6, creaseOf(fill, paint.ink))).join('')}</svg>`;
       pe.parts[name] = { add: { parent: wristPart, pivot: wrist.map((v) => +v.toFixed(1)), ...(opt === 'back' ? {} : { opacity: 0 }) }, group, option: opt, view, base: box, shapes: true };
       added.push(name);
-      const G = (groups[group] = groups[group] || { default: 'open', options: Object.fromEntries([...Object.keys(SHAPES), ...Object.keys(SHAPES).flatMap((x) => SIDED.map((y) => artOf(x, y)))].map((o) => [o, []])), sides: Object.fromEntries(Object.keys(SHAPES).map((x) => [x, { back: artOf(x, 'back'), palm: artOf(x, 'palm') }])), turn: [] });
+      const G = (groups[group] = groups[group] || { default: 'open', options: Object.fromEntries([...Object.keys(SHAPES), ...Object.keys(SHAPES).flatMap((x) => SIDED.map((y) => artOf(x, y)))].map((o) => [o, []])), sides: Object.fromEntries(Object.keys(SHAPES).map((x) => [x, { back: artOf(x, 'back'), palm: artOf(x, 'palm') }])), turn: [], made: { style, size, ...(color ? { color } : {}), ...(atEnd ? { wrist: true } : {}) } });
       G.options[opt].push(name);
       if (side === 'back') G.options[shape].push(name); // how it's drawn until the arm says which side
     }
@@ -132,6 +151,30 @@ function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false } = {}) {
   const words = Object.fromEntries(Object.entries(SHAPES).flatMap(([k, v]) => [[k, v.label], ...SIDED.map((x) => [artOf(k, x), `${v.label}, ${x}`])]));
   E.write(ch, 'labels', { ...named, ...labels, _: { ...labels._, expressions: { ...Object.fromEntries(Object.keys(groups).map((g) => [g, NAMES[g]])), ...own }, options: { ...Object.fromEntries(Object.keys(groups).map((g) => [g, words])), ...ownO } } });
   return { added, groups };
+}
+
+// How a character's hands were made ({style, size, color?, wrist?}), or null without any.
+function madeOf(ch) {
+  const d = Object.values(require('./edits').read(ch, 'expressions')).find((g) => Array.isArray(g.turn));
+  return d ? { style: 'fingers', size: 1, ...d.made } : null;
+}
+
+// Draw them again another way (fingerless, bigger), the animations as they are: the shapes
+// they pick and the wrists they turn. Changes made to the hands' drawings go with them.
+// -> {added, groups, missing: {animation: [shapes it picks that these hands don't have]}}
+function restyle(cfg, ch, how) {
+  const E = require('./edits'), charDir = path.dirname(ch.rig), was = madeOf(ch);
+  if (!was) throw new Error(`${ch.name} has no hands made here`);
+  const want = { ...was, ...Object.fromEntries(Object.entries(how).filter(([, v]) => v !== undefined && v !== null)) };
+  if (!STYLES[want.style]) throw new Error(`hands come ${Object.keys(STYLES).join(' or ')}`);
+  const poses = JSON.parse(JSON.stringify(E.read(ch, 'poses'))), order = PE.read(charDir).order, usual = Object.fromEntries(Object.entries(E.read(ch, 'expressions')).filter(([, g]) => Array.isArray(g.turn)).map(([n, g]) => [n, g.default]));
+  const { removed } = remove(cfg, ch), r = add(cfg, ch, want);
+  E.write(ch, 'poses', poses);
+  if (order) { const pe = PE.read(charDir), lost = removed.filter((n) => !r.added.includes(n)); pe.order = order.filter((n) => !lost.includes(String(n).split('|').pop())); PE.write(charDir, pe); }
+  const ex = E.read(ch, 'expressions'); for (const [g, o] of Object.entries(usual)) if (ex[g] && ex[g].options[o]) ex[g].default = o; E.write(ch, 'expressions', ex);
+  const missing = {};
+  for (const [n, e] of Object.entries(poses)) for (const g of Object.keys(r.groups)) for (const o of [].concat((e.switches || {})[g] || []).map((k) => k.v || k)) if (!r.groups[g].options[o]) (missing[n] = [...new Set([...(missing[n] || []), o.split('-')[0]])]);
+  return { ...r, missing };
 }
 
 // Take them out again: the parts, their groups and any picks of them.
@@ -223,4 +266,4 @@ function sided(def, picks, turned) {
   return out.every((k) => k.v === out[0].v) ? [out[0]] : out;
 }
 
-module.exports = { SHAPES, sided, add, remove, armsOf, looks, turnKeys };
+module.exports = { creaseOf, SHAPES, STYLES, madeOf, restyle, sided, add, remove, armsOf, looks, turnKeys };
