@@ -617,7 +617,7 @@ async function projectViews() {
   projectViews();
   const list = await (await fetch(U('/source-dirs'))).json();
   for (const d of list) $('dir').add(new Option(d, d));
-  if (!list.length) return say('No characters here yet: press New character in the Build tab.', true);
+  if (!list.length) return say('No characters here yet: choose + New character… in the list at the top.', true);
   const want = decodeURIComponent(location.hash.slice(1));
   $('dir').value = list.includes(want) ? want : list[0];
   load($('dir').value);

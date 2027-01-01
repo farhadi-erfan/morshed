@@ -566,7 +566,7 @@ rigkit has two image providers built in. Both use **your own API key**, and each
 rigkit editor                             # http://127.0.0.1:8791, for the project in this folder
 ```
 
-It opens with one character picker (the characters in `rigkit.config.js`, and **+ New character…**), a **Build** button beside it, and its tabs. The button lights up (● Build) when the character's art is behind its edits, and builds it; it says **Built ✓** when it's up to date (its tooltip names other outputs that need the Build tab). Edits made outside the studio (the CLI, MCP, another tab) show up by themselves, with a short note that fades.
+It opens with one character picker (the characters in `rigkit.config.js`, and **+ New character…**), a **Build** button beside it, and its tabs. The button lights up (● Build) when the character's art is behind its edits, and builds it; it says **Built ✓** when it's up to date, and then opens a window with every output's status, the log and **Build all again**. Saves build by themselves. Edits made outside the studio (the CLI, MCP, another tab) show up by themselves, with a short note that fades.
 
 **Theme** (Light, Dark or System, which follows your computer) and **Stage** (the background the artwork is shown on: light, dark or a checker) are in the header. They're kept per browser, apply to every tab, and are separate settings because art is judged on its real background. All colours are variables in `editor/theme.css`.
 
@@ -775,12 +775,12 @@ GITHUB_TOKEN=... rigkit editor --repo https://github.com/you/project.git --branc
   - Every save is committed and pushed to the **draft branch**, debounced (`RIGKIT_SYNC_DEBOUNCE_MS`, default 15 s; at most a minute behind). It's flushed on SIGTERM / SIGINT, so an instance going to sleep loses nothing saved.
   - A pull request from the draft branch to the base opens on the first push, and every push updates it.
   - The base branch is never pushed to.
-  - The header shows the branch and its save state, linking to the pull request, and the Build tab shows the details with **Save now**.
+  - The header shows the branch and its save state, linking to the pull request, and the **Built ✓** window shows the details with **Save now**.
 - **The token** (`GITHUB_TOKEN` or `RIGKIT_GITHUB_TOKEN`) reaches git as a per-command header through its environment, never in a URL or a config file. It's redacted from anything printed.
-- **Verify on GitHub** (Build tab): saves, then runs the project's verify workflow on the draft branch, and shows the result with the failing contact sheets.
+- **Verify on GitHub** (in the **Built ✓** window): saves, then runs the project's verify workflow on the draft branch, and shows the result with the failing contact sheets.
   - The workflow is `verify.workflow` in `rigkit.config.js`, default `verify.yml`. It should call `rigkit-verify.yml` and allow `workflow_dispatch`.
   - Chromium never runs on the studio's server.
-- **Publish** (Build tab): an optional hook. With `publish: { url, tokenEnv: 'RIGKIT_PUBLISH_TOKEN', channel: 'beta', channels: ['beta', 'stable'] }` in `rigkit.config.js` (or `RIGKIT_PUBLISH_URL`), the button saves first, then POSTs `{repo, branch, base, commit, pr, channel}` to the URL with `Authorization: Bearer <token>`. Your server builds, signs and publishes; rigkit only calls it.
+- **Publish** (in the **Built ✓** window): an optional hook. With `publish: { url, tokenEnv: 'RIGKIT_PUBLISH_TOKEN', channel: 'beta', channels: ['beta', 'stable'] }` in `rigkit.config.js` (or `RIGKIT_PUBLISH_URL`), the button saves first, then POSTs `{repo, branch, base, commit, pr, channel}` to the URL with `Authorization: Bearer <token>`. Your server builds, signs and publishes; rigkit only calls it.
 
 ### Scenarios: characters together on a timeline
 

@@ -56,10 +56,10 @@ if (!pw) { console.log('follow tabs: skipped (run `rigkit render --setup` to tes
     assert.strictEqual(await page.evaluate(() => { localStorage.setItem('rigkit-follow', 'off'); return $('agentBack').hidden && !document.getElementById('agentFollow'); }), true);
     await go('label', 'state', 'bob', 'idle', 'Resting'); await at('animate', 'bob', 'an old "off" setting');
     // You go to look at something: it stays with you, and offers the way back.
-    await page.click('[data-tab="build"]');
+    await page.click('[data-tab="project"]');
     await go('label', 'part', 'pip', 'head', 'Head');
     await page.waitForSelector('#agentBack:not([hidden])', { timeout: 12000 });
-    assert.strictEqual(await page.evaluate(() => tab), 'build');
+    assert.strictEqual(await page.evaluate(() => tab), 'project');
     await page.click('#agentBack'); await at('parts', 'pip', 'back to the assistant');
     await page.waitForSelector('#agentBack', { state: 'hidden', timeout: 5000 });
     // And it follows again.

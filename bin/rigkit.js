@@ -505,7 +505,7 @@ function check() {
     const draw = path.join(path.dirname(ch.rig), 'draw.py');
     if (require('../js/lib/redraw').stale(ch)) console.log(`note  ${ch.name}: its drawing code changed since its parts were drawn: rigkit build draws it again`);
   }
-  // Renames, behavior files and the behavior outputs (checks.js, shared with the studio's Build tab).
+  // Renames, behavior files and the behavior outputs (checks.js, shared with the studio's Built window).
   for (const r of require('../js/lib/checks').extraRows(cfg)) {
     rows.push(r);
     console.log(`${r.problem ? 'FAIL' : r.note ? 'note' : 'ok  '}  ${r.name}: ${rel(r.riv)}${r.problem ? ': ' + r.problem : r.note ? ': ' + r.note : ''}`);

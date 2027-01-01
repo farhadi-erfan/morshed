@@ -153,12 +153,13 @@ code { background: var(--field); border: 1px solid var(--line); border-radius: 4
 .chip.stale::before { content: '● '; color: var(--warn); }
 .chip.cur { outline: 2px solid var(--blue-ink); }
 /* Build */
-#tab-build .work { flex-direction: column; gap: 10px; }
-#bStatus { flex: 0 1 auto; min-height: 0; max-height: 62%; }
-#bLogBox { flex: 1 1 0; min-height: 140px; }
-#bLogBox:has(#log.idle) { flex: 0 0 auto; min-height: 0; }
+#buildBody { white-space: normal; width: min(760px, 84vw); }
+#buildBody .hint { margin: 0 0 10px; }
+#buildBody > .row { margin-top: 12px; }
+#bLogBox { margin-top: 8px; }
+#bLogBox summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+#bLogBox #log { max-height: 38vh; margin-top: 6px; }
 #log.idle { flex: none; background: var(--bg); color: var(--muted); font: 12.5px/1.45 system-ui, sans-serif; border: 1px dashed var(--line); }
-#bStatus .bsum { font-weight: 400; text-transform: none; letter-spacing: 0; }
 .bcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
 .bcards:empty { display: none; }
 .bcard { background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }

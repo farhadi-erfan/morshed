@@ -20,7 +20,7 @@
   <span class="crumb" aria-hidden="true">›</span>
   <select id="char" aria-label="Character"></select>
   <span id="hWork" role="status" hidden><i></i><b></b></span>
-  <button class="b" id="hStatus" title="Build: puts the studio's edits in the app's art" hidden>Build</button>
+  <button class="b" id="hStatus" title="What is up to date, and the log" aria-haspopup="dialog" hidden>Built ✓</button>
   <span id="hUndos" role="group" aria-label="Undo and redo"><button class="b ib quiet" id="hUndo" data-icon="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo"></button><button class="b ib quiet" id="hRedo" data-icon="redo" title="Redo (Shift+Ctrl/⌘ Z)" aria-label="Redo"></button></span>
   <button class="b" id="hExport" title="Save this character as one file to share or keep: its drawing, rig, parts, animations and behavior, with or without its history (gallery, references, assistant chats)">Export</button>
   <button class="b" id="hImport" title="Add a character from a file saved with Export, or put shared animations on the character open now">Import</button>
@@ -28,7 +28,7 @@
   <button class="b" id="hVersions" title="This character's versions: saved before every agent edit, import and restore. Compare two side by side, restore one, or save one now.">Versions</button>
   <input type="file" id="hImportFile" accept=".golzar,.zip,.ezati,.ayish,.modiri,.hatami" hidden>
   <nav>
-    <button data-tab="project" title="The project's settings and variables">Project</button><button data-tab="assets" title="Everything the project can put on a stage: characters, props, backdrops, pictures and sounds">Assets</button><button data-tab="generate">Generate</button><button data-tab="parts">Parts</button><button data-tab="rig">Rig</button><button data-tab="animate">Animate</button><button data-tab="behavior">Behavior</button><button data-tab="scenarios" title="Scenarios: the project's characters together on a timeline, exported as a page or a video">Scenarios</button><button data-tab="build">Build</button>
+    <button data-tab="project" title="The project's settings and variables">Project</button><button data-tab="assets" title="Everything the project can put on a stage: characters, props, backdrops, pictures and sounds">Assets</button><button data-tab="generate">Generate</button><button data-tab="parts">Parts</button><button data-tab="rig">Rig</button><button data-tab="animate">Animate</button><button data-tab="behavior">Behavior</button><button data-tab="scenarios" title="Scenarios: the project's characters together on a timeline, exported as a page or a video">Scenarios</button>
   </nav>
   <a id="gitWho" class="chip" hidden target="_blank" rel="noopener" title="The studio's working copy: saves go to this draft branch"></a>
   <span id="status" role="status"></span>
@@ -157,30 +157,6 @@
   </div></section>
 
   <section class="tab" id="tab-scenarios"><iframe id="scFrame" title="Scenarios: characters on a timeline"></iframe></section>
-  <section class="tab" id="tab-build"><div class="work">
-    <div class="tbar" role="toolbar" aria-label="Project steps">
-      <button class="b primary" id="tBuild" title="Build this character's animated art (and its copy in the app, if the project has one)">Build <span id="tBuildName"></span></button>
-      <button class="b" id="tBuildAll" title="Build every character, the player and the behaviors">Build all</button>
-      <span class="sep"></span>
-      <button class="b" id="tDraw" title="Redraw this character from its drawing code and refresh its parts, after the drawing changed">From drawing</button>
-      <button class="b" id="tPreview" title="Pictures of the drawing beside its reference, and every view at game size">Previews</button>
-      <span class="sep"></span>
-      <button class="b" id="tRive" hidden title="The optional Rive export (turn it on in the project's settings; needs your own Rive account)">Export Rive…</button>
-      <button class="b" id="tNew" title="Start a new character">New character…</button>
-      <span class="grow"></span>
-      <span class="st" id="bJobs" role="status"></span>
-      <button class="b help" id="buildHelp" title="What this tab checks, and the commands behind each button (?)" aria-label="What this tab checks, and the commands behind each button">?</button>
-    </div>
-    <section class="panel" id="bStatus" aria-label="What is up to date">
-      <h2>Status <span class="bsum" id="bSum"></span></h2>
-      <div class="bcards" id="bCards"></div>
-      <div class="bcards" id="bRemote"></div>
-    </section>
-    <section class="panel" id="bLogBox" aria-label="Log">
-      <h2>Log <button class="b" id="logClear" title="Clear the log">Clear</button></h2>
-    <pre id="log" class="idle">Nothing run yet: Build and the other buttons above write what they did here.</pre>
-    </section>
-  </div></section>
   <aside id="asst" class="dock" hidden aria-label="Assistant">
     <div class="wbar"><span class="wtitle">✦ Assistant</span><button class="b" type="button" id="asstEffort" style="margin-left:auto;font-size:11.5px;padding:1px 7px"></button><button class="wx" type="button" id="asstClose" aria-label="Close the assistant" title="Close (Esc)">×</button></div>
     <div class="sub asst-coord asst-areas" role="tablist" aria-label="Who you talk to">
@@ -230,6 +206,14 @@
 <script src="/rigkit/editor/props.js"></script>
 <script src="/rigkit/editor/capture.js"></script>
 <div id="goOn" role="alertdialog" aria-label="The assistant is about to continue" hidden><span id="goText" aria-live="polite"></span><button class="b primary" id="goYes" title="It carries on now">Yes</button><button class="b" id="goWait" title="It stays paused until you press Continue">Wait</button><button class="b" id="goCancel" title="It stops this work; what it already did stays">Cancel</button></div>
+<div id="buildHold" hidden><div id="buildBody">
+  <p class="hint">Every save builds by itself. This is for looking, or for building again by hand. <b id="bSum"></b></p>
+  <section id="bStatus" aria-label="What is up to date"><div class="bcards" id="bCards"></div><div class="bcards" id="bRemote"></div></section>
+  <div class="row"><button class="b" id="tBuildAll" title="Build every character, the player and the behaviors">Build all again</button>
+    <button class="b" id="tRive" hidden title="The optional Rive export (turn it on in the project's settings; needs your own Rive account)">Export Rive…</button>
+    <span class="st" id="bJobs" role="status"></span></div>
+  <details id="bLogBox"><summary>Log</summary><pre id="log" class="idle">Nothing run yet.</pre></details>
+</div></div>
 <script src="/rigkit/editor/studio/core.js"></script>
 <script src="/rigkit/editor/studio/rig.js"></script>
 <script src="/rigkit/editor/studio/animate.js"></script>

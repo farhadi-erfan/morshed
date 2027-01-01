@@ -66,7 +66,7 @@ async function boot() {
   const [want, wantTab] = decodeURIComponent(location.hash.slice(1)).split('@');
   const c = chars.find((x) => x.dir === want || x.name === want) || chars[0];
   $('char').value = c.dir;
-  tab = ['assets', 'generate', 'parts', 'rig', 'animate', 'behavior', 'build'].includes(wantTab) ? wantTab : 'generate';
+  tab = ['assets', 'generate', 'parts', 'rig', 'animate', 'behavior'].includes(wantTab) ? wantTab : 'generate';
   await pick(c);
 }
 async function pick(c) {
@@ -103,21 +103,22 @@ function partsTab() {
       };
       return;
     }
-    m.innerHTML = `No parts for this character yet: press <b>From drawing</b> in the <a href="#" onclick="show('build');return false">Build tab</a> .`;
+    m.innerHTML = `No parts for this character yet: <button class="b primary" type="button" id="emptyDraw">From drawing</button> makes them from its drawing.`;
+    $('emptyDraw').disabled = !cur.draw; $('emptyDraw').onclick = () => fromDrawing();
   } else { f.hidden = false; if ($('partsEmpty')) $('partsEmpty').hidden = true; }
 }
 async function show(name) {
+  if (!$('tab-' + name)) return; // a tab that's gone (an old link, an older agent)
   tab = name;
   history.replaceState(null, '', `#${cur.dir}@${tab}`);
   document.querySelectorAll('nav button').forEach((b) => { b.classList.toggle('on', b.dataset.tab === name); if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + name));
-  // The assistant follows the tab (Rig works on parts; Build keeps what it was on).
-  if (!$('asst').hidden && AREA_OF[name] && name !== 'build' && AREA !== 'any' && AREA !== AREA_OF[name]) setArea(AREA_OF[name], { focus: false, follow: false });
+  // The assistant follows the tab (Rig works on parts).
+  if (!$('asst').hidden && AREA_OF[name] && AREA !== 'any' && AREA !== AREA_OF[name]) setArea(AREA_OF[name], { focus: false, follow: false });
   if (name === 'generate') return say('');
   if (name === 'project') { projectTab(); return say(''); }
   if (name === 'assets') { say(''); return assetsTab(); }
   if (name === 'parts') { partsTab(); return say(''); }
-  if (name === 'build') { buildCards(); refreshStatus(); remoteCards(); return say(''); }
   if (name === 'behavior') return behaviorTab();
   // Scenarios are the project's, not one character's: the page loads once, and catches up when the tab comes back.
   if (name === 'scenarios') { const f = $('scFrame'); if (!f.src || f.src === 'about:blank') f.src = U('/scenarios'); else { try { f.contentWindow.refresh(); } catch (e) { /* still loading */ } } return say(''); }

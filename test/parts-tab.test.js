@@ -121,6 +121,22 @@ if (!pw) { console.log('parts tab: skipped (run `rigkit render --setup` to test 
     await page.click('#hPanels'); assert.strictEqual(await wide2(), w0, 'Reset panels');
     for (const t of ['rig', 'animate', 'behavior']) { await page.evaluate((x) => show(x), t); await page.waitForTimeout(400); assert(await page.evaluate((x) => [...document.querySelectorAll(`#tab-${x} .rz`)].some((e) => e.offsetParent), t), `${t}'s panels resize`); }
     assert.deepStrictEqual(errors, []);
+    // No Build tab: the header's Built opens what's up to date, and From drawing and Previews are here.
+    await page.evaluate(() => show('parts'));
+    await page.evaluate(() => refreshStatus());
+    await page.waitForFunction(() => !$('hStatus').hidden && $('hStatus').textContent === 'Built ✓', null, { timeout: 20000 });
+    await page.click('#hStatus');
+    await page.waitForFunction(() => buildOpen() && document.querySelectorAll('#bCards .bcard').length, null, { timeout: 8000 });
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '-built.png' });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !buildOpen() && $('log') && $('bCards'), null, { timeout: 5000 }); // Esc closes it, and its contents stay
+    await page.click('#hStatus'); await page.waitForFunction(() => buildOpen(), null, { timeout: 5000 }); await page.keyboard.press('Escape'); await page.waitForFunction(() => !buildOpen(), null, { timeout: 5000 }); // and it opens again
+    await page.evaluate(() => show('build'));
+    assert.strictEqual(await page.evaluate(() => tab), 'parts', 'an old link to the Build tab changes nothing');
+    const steps = await page.evaluate(() => { const d = $('partsFrame').contentDocument; return ['drawBtn', 'previewBtn'].map((id) => !d.getElementById(id).hidden && !!d.getElementById(id).querySelector('svg')); });
+    assert.deepStrictEqual(steps, [true, true], 'From drawing and Previews in Parts');
+    await page.evaluate(() => $('partsFrame').contentDocument.getElementById('drawBtn').click());
+    await page.waitForFunction(() => /done\./.test($('status').textContent) || /rew|wrote/.test($('log').textContent), null, { timeout: 25000 });
     console.log('parts tab: ok');
   } finally { await browser.close(); ed.kill(); fs.rmSync(tmp, { recursive: true, force: true }); }
 })().catch((e) => { console.error(e); process.exit(1); });
