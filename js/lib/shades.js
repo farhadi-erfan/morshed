@@ -109,7 +109,10 @@ function areas(rig, labels) {
 function look(ch) {
   const { readRig } = require('./config'), E = require('./edits');
   const rig = readRig(ch, { far: false }), saved = E.read(ch, 'paint'), labels = require('./labels').all(rig, E.read(ch, 'labels'));
-  return { slots: saved.slots || {}, far: { parts: [], shade: P.SHADE, colors: {}, ...(saved.far || {}) }, areas: areas(rig, labels), pairs: pairs(rig, labels), twins: twins(rig, labels), outside: outside(rig), views: Object.keys(rig.views) };
+  // The far side by each view's rule: the parts shaded, and which views shade.
+  const home = require('./cli/anim-views').homes(rig), shaded = (v) => P.shadesView(saved.far, v), far = { shade: P.SHADE, colors: {}, ...(saved.far || {}) };
+  far.parts = (far.parts || []).filter((n) => home[n] && shaded(home[n])); far.views = Object.fromEntries(Object.keys(rig.views).map((v) => [v, shaded(v)]));
+  return { slots: saved.slots || {}, far, areas: areas(rig, labels), pairs: pairs(rig, labels), twins: twins(rig, labels), outside: outside(rig), views: Object.keys(rig.views) };
 }
 
 module.exports = { areaOf, look, areas, pairs, twins, outside, hsl };

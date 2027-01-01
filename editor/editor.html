@@ -342,7 +342,6 @@ function showSel() {
     <div class="group">Layer</div>
     <div class="prow"><span class="lab">Order</span><span class="val">${sel + 1} of ${layout.length} (front is ${layout.length})</span></div>
     ${opt ? (group(e) === 'view' ? `<div class="prow" title="The view it's drawn in"><span class="lab">View</span><span class="val">${esc(option(e))}</span></div>` : '') : ''}
-    ${n && !n.expr && /^(left|right) /i.test(n.label || '') ? `<div class="prow"><label class="pctl" title="On the far side: a darker shade, with everything that hangs from it, in every animation of this view. Colours sets how dark."><span class="pname">Far side</span><input type="checkbox" id="pFar" ${((LY.tree.far || {}).files || []).includes(f) ? 'checked' : ''}></label></div>` : ''}
     ${n && n.expr ? `<div class="group">${src ? 'Look' : esc(groupWord(n.expr.group))}</div>
     ${src ? `<div class="prow"><label class="pctl"><span class="pname">Shown</span><select id="pLook">${looksIn(whole).map((x) => `<option value="${esc(x.option)}"${x.option === n.expr.option ? ' selected' : ''}>${esc(Cap(lookWord(whole, x.option)))}</option>`).join('')}</select></label></div>` : `<div class="prow"><label class="pctl" title="On: it goes along when the ${esc(groupWord(n.expr.group).toLowerCase())} is moved, turned or scaled. Off: it keeps its own place."><span class="pname">Moves with ${esc(groupWord(n.expr.group).toLowerCase())}</span><input type="checkbox" id="pLink" ${n.expr.loose ? '' : 'checked'}></label></div>`}
     <div class="prow"><span class="val">${worn(n.expr) ? 'The one it has, in every animation that doesn\u2019t pick another' : 'Shown here to look at or edit'}</span></div>
@@ -350,7 +349,6 @@ function showSel() {
     <div class="group">Shapes</div>
     <div class="prow"><span class="val${dr && dr.changed ? ' warn' : ''}">${esc(shapes)}</span></div>
     <div class="acts"><button class="b" data-do="shapes" title="The part alone, to edit its shapes and points (E, or double-click it)">Edit shapes…</button><button class="b" data-do="split" title="Move some of its shapes into a new part (S)">Split…</button></div>`;
-  { const pf = $('pFar'); if (pf) pf.onchange = () => setFar(n, pf.checked); }
   if (ro) box.querySelectorAll('.hot').forEach((h) => { h.classList.remove('hot'); h.removeAttribute('tabindex'); });
   const m = $('pMirror'); if (m) m.onchange = () => act('KeyF', false);
   if (n && n.expr) {
@@ -974,12 +972,6 @@ async function shownImage(f) {
   try { return await load(u); } finally { URL.revokeObjectURL(u); }
 }
 async function tint() { await Promise.all(Object.keys(imgs).filter((f) => (tinted[f] || '') !== tintKey(f)).map((f) => loadImage(f).catch(() => {}))); }
-// A limb on the far side is drawn darker, with all that hangs from it.
-async function setFar(n, on) {
-  status(on ? 'Shading the far side…' : 'Taking the far shade off…');
-  if (!(await exprCmd(['far', n.name, ...(on ? [] : ['--clear'])], true))) return;
-  status(`${n.label || n.name} is ${on ? 'on the far side now: a darker shade, in every tab' : 'the near colour again'}.`);
-}
 async function loadImage(f) {
   const i = await shownImage(f);
   imgs[f] = i;

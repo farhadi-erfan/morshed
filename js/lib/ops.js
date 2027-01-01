@@ -358,7 +358,7 @@ function layers(cfg, ch, { plain = false } = {}) {
   // Colours set since the drawing, for the stage: {colours: {near: new}, far: {files, parts, shade, colors}}.
   const pt = require('./edits').read(ch, 'paint'), farParts = new Set((pt.far || {}).parts || []), farFiles = new Set();
   const far = (n, on) => { const is = on || farParts.has(n.name) || farParts.has(n.follows); if (is) n.files.forEach((f) => farFiles.add(f)); n.children.forEach((c) => far(c, is)); };
-  Object.values(views).filter(Boolean).forEach((r) => far(r, false));
+  Object.entries(views).forEach(([v, r]) => { if (r && require('./paint').shadesView(pt.far, v)) far(r, false); }); // by the view's rule
   return { character: ch.name, views, clones, kinds, renamed: map, colours: pt.palette || {}, far: { shade: require('./paint').SHADE, ...(pt.far || {}), parts: [...farParts], files: [...farFiles] } };
 }
 

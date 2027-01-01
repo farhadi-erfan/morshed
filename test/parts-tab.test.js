@@ -90,9 +90,11 @@ if (!pw) { console.log('parts tab: skipped (run `morshed render --setup` to test
     const C = JSON.parse(await go('parts', 'pip', 'colours', '--json')), pair = C.pairs.find((p) => p.view === 'front' && p.kind === 'sides');
     assert(pair, JSON.stringify(C.pairs)); assert(C.areas.length > 2 && C.areas.length < 20 && C.areas.every((x) => x.label), 'colours by area');
     const css0 = art().svg;
-    await go('parts', 'pip', 'far', pair.a); await go('build');
     const P = require('../js/lib/paint'), near = C.areas.flatMap((x) => x.colors), farCols = near.map((c) => P.farther(c)).filter((c) => !css0.toLowerCase().includes(c));
-    assert(farCols.some((c) => art().svg.toLowerCase().includes(c)), 'the far limb has its own shade');
+    const dark = () => farCols.some((c) => art().svg.toLowerCase().includes(c));
+    // The rule is the view's: facing us, neither side is farther, until asked for.
+    assert(/neither side is farther/.test(await go('parts', 'pip', 'far', pair.a))); await go('build'); assert(!dark(), 'a front view isn\'t shaded by itself');
+    await go('parts', 'pip', 'far', pair.a, '--view', 'front'); await go('build'); assert(dark(), 'the far limb has its own shade');
     await page.reload(); await page.waitForFunction(() => typeof show === 'function' && typeof cur !== 'undefined' && cur); await page.evaluate(() => show('parts'));
     const g = await ready();
     const mean = await g.evaluate(([x, y]) => { const of = (n) => { let hit; const w = (k) => { if (k.name === n) hit = k; k.children.forEach(w); }; w(LY.tree.views.front); const d = alpha[hit.files[0]].data; let s = 0, c = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { s += d[i] + d[i + 1] + d[i + 2]; c++; } return s / c; }; return [of(x), of(y)]; }, [pair.a, pair.b]);
@@ -104,6 +106,9 @@ if (!pw) { console.log('parts tab: skipped (run `morshed render --setup` to test
     const words = await page.evaluate(() => document.querySelector('.colwin').innerText);
     assert(/Near and far/.test(words) && /Looks/.test(words) && !/setColors|slot|\{|#[0-9a-f]{6}/i.test(words), words);
     assert.strictEqual(await page.evaluate(() => document.querySelectorAll('#cvPrev figure').length), new Set(Object.values(art().meta.views || { idle: 'front' })).size, 'a picture of each view it moves in');
+    assert.strictEqual(await page.evaluate(() => document.querySelector('.colwin [data-far="front|a"]').getAttribute('aria-pressed')), 'true', 'the view\'s rule shows');
+    await page.click('.colwin [data-far="front|"]'); await page.waitForSelector('.colwin [data-far="front|"][aria-pressed=true]', { timeout: 30000 }); assert(!dark(), 'no shade in the front');
+    await page.click('.colwin [data-far="front|a"]'); await page.waitForSelector('.colwin [data-far="front|a"][aria-pressed=true]', { timeout: 30000 }); assert(dark());
     await page.click('.colwin [data-open]'); await page.fill('#cvLook', 'Blue'); await page.evaluate(() => { const i = document.getElementById('cvNear'); i.value = '#2050c0'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.click('#cvAdd'); await page.waitForSelector('.colwin [data-look$="|blue"]', { timeout: 30000 });
     const sl = Object.values(art().meta.colors)[0]; assert.strictEqual(sl.options.blue[0], '#2050c0'); assert(sl.far && sl.far.blue[0], 'and its far colour');
