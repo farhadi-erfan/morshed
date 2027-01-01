@@ -113,7 +113,7 @@ function stageMenu(x, y) {
 }
 function stateMenu(x, y, s) {
   if (A.state !== s) { A.state = s; A.t = 0; A.sel.clear(); applyAll(); }
-  const views = viewsPick() ? D.views.map((v) => ({ label: `${viewOfState(s) === v ? '\u2713 ' : ''}Play on ${viewLabel(v)}`, run: () => playOn(v) })) : [];
+  const views = viewsPick() ? [{ note: 'In your app or game' }, ...D.views.map((v) => ({ label: `${viewOfState(s) === v ? '\u2713 ' : ''}Plays on ${viewLabel(v)}${isStill(s, v) ? ' (no movement yet)' : ''}`, run: () => playOn(v) }))] : [];
   const row = () => [...$('states').children].find((b) => b.dataset.state === s);
   UI.menu(x, y, [
     { note: stateLabel(s) },

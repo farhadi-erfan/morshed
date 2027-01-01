@@ -170,6 +170,12 @@ function resolve(rig, setup, opts = {}) {
       const t = moved || extra ? VK.translate(part, view, naming, parts) : parts[part] ? null : inView(part, view);
       if (t && t !== part && !pose[t]) { pose[t] = { ...ch }; alias[t] = part; }
     }
+    // The studio looks at any view, whichever one the state plays on: the other
+    // front-like views take the front's keys there too.
+    if (setup.everyView && !viewByInput) for (const v of views) {
+      if (v === view || !naming[v] || naming[v].side || !naming[v].prefix) continue;
+      for (const [part, ch] of Object.entries(entry.parts)) { const t = VK.translate(part, v, naming, parts); if (t && t !== part && !pose[t]) { pose[t] = { ...ch }; alias[t] = part; } }
+    }
     if (!viewByInput) for (const v of views) pose[v] = { opacity: v === view ? 1 : 0 };
     const looks = {}; // each expression over the state, as keys
     for (const [sw, def] of Object.entries(switches)) {

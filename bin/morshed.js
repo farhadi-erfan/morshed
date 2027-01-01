@@ -307,6 +307,8 @@ commands prints JSON, for scripts and agents. --config <file> for another config
                                  point, splits its motion into moves and fits each one's
                                  easing, overshoot and spring; --apply keys it
       new-state <name> [--from <state>] [--frames N] [--loop | --no-loop] [--view v]
+      view <state> [<view>]                      the view it plays on in the app or game, and the views it moves in
+      start-view <state> <view> [--from v]       first keys for a view it has no movement in, from one it has (--keys only prints them)
       inputs [list] | add <name> --blend 0,100 --a '{pose}' --b '{pose}'
              | add <name> --toggle equal,true --on '{pose}' | remove <name>
   morshed behavior <char | file> <command>

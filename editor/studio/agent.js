@@ -215,13 +215,11 @@ async function agentShow(c) {
   const who = c.character ? chars.find((x) => x.name === c.character) || (await loadChars(), chars.find((x) => x.name === c.character)) : cur;
   if (!who) return;
   if (c.tab === 'animate' && c.state) { A.state = c.state; A.t = 0; A.sel.clear(); if (c.part) A.sel = new Set([c.part]); }
-  if (c.tab === 'animate' && c.view) A.vf = c.state ? 'all' : c.view; // set below once the state's view is known
   if (who !== cur) { $('char').value = who.dir; tab = c.tab; await pick(who); } else if (c.tab !== tab) await show(c.tab);
   else if (c.tab === 'animate' && D) animate();
   if (c.tab === 'generate' && c.making) return tell(`Making ${c.making > 1 ? `${c.making} pictures` : 'a picture'} of ${charLabel(who.name)}: ${c.making > 1 ? 'they show' : 'it shows'} here when ready.`);
   if (c.tab === 'generate') { if (c.by !== 'mcp' || c.run) await genShow(c.run); else try { $('genFrame').contentWindow.postMessage({ morshed: 'refresh', show: null }, location.origin); } catch (e) { /* not loaded */ } }
-  // The view filter follows only when the state plays on that view.
-  if (c.tab === 'animate' && c.view && c.state && D && D.views.includes(c.view) && viewOfState(c.state) === c.view) { A.vf = c.view; applyAll(); }
+  if (c.tab === 'animate' && c.view && D && A.p && D.views.includes(c.view)) seeView(c.view);
   if (c.tab === 'parts' && (c.view || c.part)) {
     const f = $('partsFrame');
     for (const ms of [400, 1500, 3500]) setTimeout(() => { try {

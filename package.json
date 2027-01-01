@@ -1,6 +1,6 @@
 {
   "name": "morshed",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "description": "Vector characters drawn in code, rigged and animated as SVG from one pose table (Rive: an optional fallback export)",
   "repository": {
     "type": "git",

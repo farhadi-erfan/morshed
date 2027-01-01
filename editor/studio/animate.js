@@ -31,8 +31,6 @@ function animate() {
   zoomTo($('aStage'));
   if (!$('aOver')) $('aStage').insertAdjacentHTML('beforeend', '<svg id="aOver" aria-hidden="true"></svg>');
   if (!D.art.meta.states.includes(A.state)) A.state = D.art.meta.states[0];
-  if (!viewsPick() || !D.views.includes(A.vf)) A.vf = 'all';
-  if (A.vf !== 'all' && viewOfState(A.state) !== A.vf) A.state = D.art.meta.states.find((x) => viewOfState(x) === A.vf) || A.state;
   $('aBanner').hidden = !D.preview;
   $('aBanner').textContent = !D.preview ? '' : LIB.live ? `Preview: ${LIB.live.label}` : 'Previewing the assistant\'s proposal: Apply or Discard it in the assistant panel.';
   $('aSide').title = 'Your animation edits are saved with this character; Build puts them in the app.';
@@ -43,7 +41,7 @@ function animate() {
     const info = D.states.find((x) => x.name === s) || {};
     const isNew = (D.newStates || []).includes(s), ed = !!D.edits.poses[s];
     const lab = stateLabel(s);
-    b.innerHTML = `<span class="nm">${esc(lab)}</span><span class="sm">${info.loop ? '↻ ' : ''}${info.frames ? `${+(info.frames / 60).toFixed(1)} s` : ''}</span>`;
+    b.innerHTML = `<span class="nm">${esc(lab)}</span>${viewTags(s)}<span class="sm">${info.loop ? '↻ ' : ''}${info.frames ? `${+(info.frames / 60).toFixed(1)} s` : ''}</span>`;
     b.title = `${lab}${lab !== s ? ` (key ${s})` : ''}: ${info.frames} frames${info.loop ? ', loops' : ''}${isNew ? ' (a new state, from the studio)' : ed ? ' (edited here)' : ''}. Double-click to rename, right-click for more.`;
     b.ondblclick = (e) => { e.preventDefault(); if (A.state !== s) { A.state = s; A.t = 0; A.sel.clear(); applyAll(); } renameLabel('state', s, b.querySelector('.nm')); };
     b.classList.toggle('ed', ed || isNew);
@@ -52,6 +50,14 @@ function animate() {
   }
   chatHeader();
   applyAll();
+}
+// The views an animation moves in, beside its name; a mark when it plays on one where it stands still.
+function viewTags(s) {
+  if (!viewsPick()) return '';
+  const m = movesIn(s), plays = viewOfState(s), off = isStill(s, plays);
+  const said = !m.length ? '' : m.length > 2 ? `${m.length} views` : m.map(viewLabel).join(', ');
+  const tip = !m.length ? 'No movement yet' : `Moves in ${m.map(viewLabel).join(', ')}; plays on ${viewLabel(plays)}${off ? ', where it has no movement' : ''}`;
+  return `<span class="vw${off ? ' off' : ''}" title="${esc(tip)}">${off ? '<span aria-label="Plays on a view with no movement">!</span> ' : ''}${esc(said)}</span>`;
 }
 // What an input does, in words; one the project made up is its name, spaced.
 const INPUT_WORDS = { lookX: 'Look sideways', lookY: 'Look up and down', dir: 'Face the other way', facing: 'Facing', holding: 'Holding something' };
@@ -64,7 +70,7 @@ const viewOfPart = (p) => D.viewOf[p] || (D.views.includes(p) ? p : D.views.find
 const inputViews = (name) => [...new Set(((D.inputParts || {})[name] || []).map(viewOfPart).filter(Boolean))];
 function inputsPanel() {
   $('aInputs').innerHTML = '';
-  const shown = stateView();
+  const shown = lookView();
   for (const [name, def] of Object.entries(D.art.meta.inputs)) {
     const vs = inputViews(name);
     if (vs.length && !vs.includes(shown) && !def.views) continue;
@@ -85,43 +91,68 @@ function inputsPanel() {
   $('aTry').hidden = !$('aInputs').children.length;
   viewPicker();
 }
-// View (top of the pane): which animations the list shows, all or one view's
-// (remembered in this browser). Plays on (over the stage): the view this state
-// plays on, saved like any edit (Undo takes it back).
-try { A.vf = localStorage.getItem('morshed-viewfilter') || 'all'; } catch (e) { A.vf = 'all'; }
+// Looking at a view (over the stage) changes nothing: A.look is the view shown for
+// this animation, until another one is picked. The view it plays on in the app or
+// game is a setting of its own, in its menu (pose.js stateMenu).
 const viewsPick = () => !viewInput() && D.views.length > 1;
 const viewOfState = (s) => (D.states.find((x) => x.name === s) || {}).view || D.views[0];
+const lookView = () => (viewsPick() && !D.preview && A.look && A.look.state === A.state && D.views.includes(A.look.view) ? A.look.view : stateView());
+const movesIn = (s) => (D.states.find((x) => x.name === s) || {}).moves || [];
+const isStill = (s, v) => { const m = movesIn(s); return m.length > 0 && !m.includes(v); }; // it moves, but not in this view
+const seeView = (v) => { A.look = { state: A.state, view: v }; A.sel.clear(); applyAll(); };
 function viewPicker() {
-  const box = $('aView'), btns = box, po = $('aPlaysOn');
-  $('aStandIn').hidden = true;
-  box.hidden = po.hidden = !viewsPick();
-  if (box.hidden) return;
-  btns.innerHTML = '';
-  for (const v of ['all', ...D.views]) {
-    const n = v === 'all' ? D.art.meta.states.length : D.art.meta.states.filter((x) => viewOfState(x) === v).length;
-    const b = document.createElement('button'); b.type = 'button'; b.className = v === A.vf ? 'on' : '';
-    b.textContent = v === 'all' ? 'All' : cap1(v); b.setAttribute('aria-pressed', String(v === A.vf));
-    b.title = v === 'all' ? `Every animation (${n})` : `Only the animations that play on ${viewLabel(v)} (${n})`;
-    b.onclick = () => {
-      A.vf = v; try { localStorage.setItem('morshed-viewfilter', v); } catch (e) { /* this page only */ }
-      if (v !== 'all' && viewOfState(A.state) !== v) { const first = D.art.meta.states.find((x) => viewOfState(x) === v); if (first) { A.state = first; A.t = 0; A.sel.clear(); } }
-      applyAll();
-    };
-    btns.append(b);
+  const box = $('aView'), now = lookView(), plays = stateView();
+  box.hidden = !viewsPick() || !!D.preview;
+  box.innerHTML = '';
+  const words = (v) => `${viewLabel(v)}${isStill(A.state, v) ? ': no movement yet' : ''}${v === plays ? ' (plays here in your app or game)' : ''}`;
+  if (!box.hidden && D.views.length > 4) { // many views: a menu
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Look at a view');
+    sel.innerHTML = D.views.map((v) => `<option value="${esc(v)}">${esc(viewLabel(v))}${isStill(A.state, v) ? ' (no movement yet)' : ''}</option>`).join('');
+    sel.value = now; sel.onchange = () => seeView(sel.value); box.append(sel);
+  } else if (!box.hidden) for (const v of D.views) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.view = v; b.textContent = viewLabel(v);
+    b.classList.toggle('still', isStill(A.state, v)); b.setAttribute('aria-pressed', String(v === now));
+    b.title = `Look at ${words(v)}`; b.setAttribute('aria-label', words(v)); b.onclick = () => seeView(v);
+    box.append(b);
   }
-  const sel = po.querySelector('select');
-  sel.innerHTML = D.views.map((v) => `<option value="${esc(v)}">${esc(viewLabel(v))}</option>`).join('');
-  sel.value = stateView(); sel.disabled = !!D.preview;
+  // Show it: over the state's own choice of view.
+  if (viewsPick()) for (const v of D.views) {
+    const g = A.p.svg.querySelector('.p-' + CSS.escape(v)); if (!g) continue;
+    if (now === plays) g.style.removeProperty('opacity'); else g.style.setProperty('opacity', v === now ? '1' : '0', 'important');
+  }
   // Made for a view this character doesn't have: say where it plays instead.
   const st = stateOf(), si = $('aStandIn');
   si.hidden = !(st && st.asked && st.view && st.asked !== st.view);
   if (!si.hidden) si.textContent = `made for ${st.asked}, which ${D.name} doesn't have`;
-  sel.onchange = () => playOn(sel.value);
+  noMove(now, plays);
+}
+// A view with no movement says so, and offers a start.
+function noMove(now, plays) {
+  const box = $('aNoMove'), name = stateLabel(A.state);
+  box.hidden = !viewsPick() || !!D.preview || !isStill(A.state, now);
+  if (box.hidden) return;
+  const from = movesIn(A.state).includes(plays) ? plays : movesIn(A.state)[0], low = (v) => viewLabel(v).toLowerCase();
+  box.innerHTML = `<span><b>${esc(name)}</b> has no ${esc(low(now))} movement yet.${now === plays ? ` It plays here, so it stands still in your app or game.` : ''}</span>`;
+  const add = (label, title, run, first) => { const b = document.createElement('button'); b.type = 'button'; b.className = `b sm${first ? ' primary' : ''}`; b.textContent = label; b.title = title; b.onclick = run; box.append(b); };
+  if (now === plays) add(`Play it on ${viewLabel(from)}`, `Your app or game shows its ${low(from)} view instead`, () => playOn(from), true);
+  add(`Start from ${viewLabel(from)}`, `Copy its ${low(from)} movement onto the matching parts here, then adjust it. Undo takes it back.`, () => startView(from, now), now !== plays);
+}
+async function startView(from, to) {
+  const state = A.state;
+  try {
+    const r = await editCmd({ tool: 'anim', character: cur.name, json: true, args: ['start-view', state, to, '--from', from, '--keys'] });
+    const poses = JSON.parse(JSON.stringify(D.edits.poses || {}));
+    poses[state] = { ...(poses[state] || {}) };
+    poses[state].parts = { ...(poses[state].parts || {}), ...r.keys };
+    if (await saveEdits({ poses, inputs: D.edits.inputs })) say(`${stateLabel(state)} moves in ${viewLabel(to)} now, starting from its ${viewLabel(from).toLowerCase()} movement. Check it and adjust.`);
+  } catch (e) { say(e.message.replace(/^morshed:\s*/, ''), true); }
 }
 async function playOn(v) {
+  const state = A.state;
+  if (isStill(state, v) && !(await UI.confirm(`Play ${stateLabel(state)} on ${viewLabel(v)}?`, `It has no movement there yet, so it would stand still in your app or game.`, { ok: 'Play it there' }))) return;
   const poses = JSON.parse(JSON.stringify(D.edits.poses || {}));
-  poses[A.state] = { ...(poses[A.state] || {}), view: v };
-  if (A.vf !== 'all') { A.vf = v; try { localStorage.setItem('morshed-viewfilter', v); } catch (e) { /* this page only */ } } // the list follows it, so the state stays in view
+  poses[state] = { ...(poses[state] || {}), view: v };
+  A.look = { state, view: v };
   await saveEdits({ poses, inputs: D.edits.inputs });
 }
 function setInput(name, v) { A.inputs[name] = v; A.p.set(name, v); }
@@ -129,7 +160,7 @@ function applyAll() {
   for (const [k, v] of Object.entries(A.inputs)) if (A.p.art.meta.inputs[k]) A.p.set(k, v);
   inputsPanel();
   A.p.svg.dataset.state = ''; A.p.state = null; A.p.setState(A.state);
-  for (const b of $('states').children) { b.classList.toggle('on', b.dataset.state === A.state); b.setAttribute('aria-selected', String(b.dataset.state === A.state)); b.hidden = A.vf !== 'all' && viewOfState(b.dataset.state) !== A.vf; }
+  for (const b of $('states').children) { b.classList.toggle('on', b.dataset.state === A.state); b.setAttribute('aria-selected', String(b.dataset.state === A.state)); }
   $('aName').textContent = stateLabel(A.state); $('aMore').hidden = !!D.preview;
   timeline();
   requestAnimationFrame(() => { if (!D) return; seek(A.t); if (A.playing) play(); else pause(); }); // D: gone if the character reloaded meanwhile

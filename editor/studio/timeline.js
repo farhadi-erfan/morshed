@@ -15,7 +15,7 @@ const KIND_WORDS = { front: 'facing us', quarter: 'three-quarter', side: 'profil
 const viewLabel = (v) => { const k = (D && D.viewKinds || {})[v]; return cap1(v) + (k && k !== v ? ` (${KIND_WORDS[k] || k})` : ''); };
 const labelOf = (p) => (D.labels && D.labels[p] ? D.labels[p].label : p);
 const badge = (p) => (D.views.length > 1 && D.labels && D.labels[p] ? `<span class="vbadge" title="In the ${esc(D.labels[p].view)} view">${esc(cap1(D.labels[p].view))}</span>` : '');
-const viewsShown = () => (viewInput() ? D.views : [stateOf().view || D.views[0]]);
+const viewsShown = () => (viewInput() ? D.views : [lookView()]);
 function layers() {
   const out = [], seen = new Set(), done = new Set();
   const inGroup = {}; // part -> its expression group (each group is one layer: its options are its shapes)
