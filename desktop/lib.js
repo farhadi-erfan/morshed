@@ -4,15 +4,18 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const U = require('./update');
+const { cmpVersion, versionAt } = U;
 
 // rigkit itself: beside this folder when the app runs from rigkit's source, or
-// inside the packaged app (Contents/Resources/rigkit).
-const KIT = (() => {
+// inside the packaged app (Contents/Resources/rigkit), unless the app has downloaded a newer one.
+const OWN = (() => {
   const inside = process.resourcesPath && path.join(process.resourcesPath, 'rigkit');
   if (inside && fs.existsSync(path.join(inside, 'bin', 'rigkit.js'))) return inside;
   return path.join(__dirname, '..');
 })();
-const packaged = KIT !== path.join(__dirname, '..');
+const packaged = OWN !== path.join(__dirname, '..');
+const KIT = packaged ? U.choose(OWN) : OWN;
 
 // Opened from Finder or the Dock, an app gets only the system's own PATH, so
 // ffmpeg, python3, npm or an agent installed with Homebrew or npm wouldn't be
@@ -60,14 +63,6 @@ function projectDir(p, home) {
   return null;
 }
 
-// "0.21.0" vs "0.22.1" -> -1, 0, 1 (numbers only; anything after - is ignored).
-function cmpVersion(a, b) {
-  const pa = String(a || '0').split('-')[0].split('.').map(Number), pb = String(b || '0').split('-')[0].split('.').map(Number);
-  for (let i = 0; i < 3; i++) { const x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x < y ? -1 : 1; }
-  return 0;
-}
-const versionAt = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version; } catch (e) { return null; } };
-
 // What opening a project with this app means for versions:
 // {runs: 'project'|'app', app, project?, newer?: true, blocked?: message}.
 // A project with its own rigkit runs that one (newer: the app is behind it, so
@@ -89,10 +84,10 @@ function versionCheck(dir, { kit = KIT } = {}) {
   return { runs: 'app', app };
 }
 
-// How the app updates itself: a git checkout pulls and reinstalls; otherwise the command to run.
-function updatePlan(kit = KIT) {
+// How the app updates itself: the installed app downloads the newest rigkit (update.js); a git checkout pulls and reinstalls; otherwise the command to run.
+function updatePlan(kit = KIT, { installed = packaged && kit === KIT } = {}) {
+  if (installed) return { how: 'download' };
   if (fs.existsSync(path.join(kit, '.git'))) return { how: 'git', steps: [['git', ['pull', '--ff-only']], ['npm', ['install', '--no-audit', '--no-fund']]], cwd: kit };
-  if (packaged && kit === KIT) return { how: 'manual', text: 'This app carries its own rigkit. To update it, get the newest rigkit and build the app again with rigkit app --package, then replace this app with the new one.' };
   return { how: 'manual', text: 'Install the newest rigkit (npm install -g github:farhadi-erfan/rigkit), then open the app again.' };
 }
 
@@ -118,4 +113,6 @@ function menuTemplate({ mac, recent = [] }) {
   ];
 }
 
-module.exports = { askedFor, askAccess, KIT, packaged, shellPath, projectDir, cmpVersion, versionCheck, updatePlan, menuTemplate };
+versionCheck.appVersion = () => versionAt(KIT);
+
+module.exports = { askedFor, askAccess, KIT, OWN, packaged, shellPath, projectDir, cmpVersion, versionCheck, updatePlan, menuTemplate };

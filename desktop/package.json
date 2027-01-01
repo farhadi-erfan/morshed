@@ -1,7 +1,7 @@
 {
   "name": "rigkit-desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Morshed, the rigkit studio as a desktop app: your projects, each opened with its own rigkit",
   "main": "main.js",
   "scripts": {
@@ -23,6 +23,7 @@
     "files": [
       "main.js",
       "lib.js",
+      "update.js",
       "preload.js",
       "package.json"
     ],

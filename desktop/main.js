@@ -8,8 +8,10 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = require('electron');
 const L = require('./lib');
+const U = require('./update');
 
-const home = require(path.join(L.KIT, 'js', 'lib', 'home'));
+// A downloaded rigkit that doesn't load is put aside, and the app starts again on the one before it.
+const home = (() => { try { return require(path.join(L.KIT, 'js', 'lib', 'home')); } catch (e) { if (L.KIT === L.OWN || !U.reject(L.KIT)) throw e; app.relaunch(); app.exit(0); return null; } })();
 
 const mac = process.platform === 'darwin';
 let base = null; // the home server's address, once it listens
@@ -59,12 +61,12 @@ function checkVersions(id, w) {
   let v; try { v = L.versionCheck(p.path); } catch (e) { return true; }
   if (v.blocked) {
     dialog.showMessageBox(w, { type: 'warning', message: 'This project needs a newer rigkit', detail: v.blocked, buttons: ['Update the app', 'Cancel'], defaultId: 0, cancelId: 1 })
-      .then(({ response }) => { if (response === 0) update(w); });
+      .then(({ response }) => { if (response === 0) update(w, p.path); });
     return false;
   }
-  if (v.newer && v.runs === 'project') {
-    dialog.showMessageBox(w, { type: 'info', message: `${p.name || path.basename(p.path)} uses a newer rigkit (${v.project}) than this app (${v.app})`, detail: 'The project opens with its own rigkit, so it works as its command line and agents expect. Update the app to keep them in step everywhere.', buttons: ['OK', 'Update the app'], defaultId: 0, cancelId: 0 })
-      .then(({ response }) => { if (response === 1) update(w); });
+  if (v.newer && v.runs === 'project' && !U.skipped(v.project)) {
+    dialog.showMessageBox(w, { type: 'info', message: `${p.name || path.basename(p.path)} uses a newer rigkit (${v.project}) than this app (${v.app})`, detail: 'Nothing is wrong: the project runs on its own, newer one. Updating the app brings the rest of it up to date too.', buttons: ['Update the app', 'Not now'], defaultId: 0, cancelId: 1 })
+      .then(({ response }) => { if (response === 0) update(w, p.path, { asked: true }); else U.skip(v.project); });
   }
   return true;
 }
@@ -87,15 +89,38 @@ async function pickProject(w = focused()) {
   return r.canceled ? null : r.filePaths[0];
 }
 
-function update(w = focused()) {
+// The project a window shows, to open it again after an update.
+function shownIn(w) { const m = w && !w.isDestroyed() && /\/p\/([0-9a-f]{10})\//.exec(w.webContents.getURL()), p = m && home.get(m[1]); return p ? p.path : null; }
+// Starts the app again, on the same project.
+function again(project) { app.relaunch({ args: [...process.argv.slice(1).filter((a) => a.startsWith('-')), ...(project ? [project] : [])] }); app.quit(); }
+
+let updating = false;
+// The installed app: see if there's a newer rigkit, get it, start again on it.
+async function updateInstalled(w, project, { asked = false } = {}) {
+  if (updating) return;
+  updating = true;
+  const now = L.versionCheck.appVersion();
+  try {
+    const next = await U.latest();
+    if (U.cmpVersion(next, now) <= 0) { await dialog.showMessageBox(w, { type: 'info', message: 'Morshed is up to date', detail: `Version ${now}.` }); return; }
+    if (!asked) { const { response } = await dialog.showMessageBox(w, { type: 'question', message: `Update Morshed to ${next}?`, detail: `You have ${now}. It takes a few seconds, then the app opens again where you were. Save your changes first.`, buttons: ['Update', 'Not now'], defaultId: 0, cancelId: 1 }); if (response !== 0) return; }
+    if (w && !w.isDestroyed()) { w.setProgressBar(2); w.setTitle('Updating Morshed\u2026'); }
+    await U.download();
+    again(project);
+  } catch (e) { await dialog.showMessageBox(w, { type: 'error', message: 'Updating didn\u2019t work', detail: `${e.message}\n\nNothing changed: you still have ${now}.` }); }
+  finally { updating = false; if (w && !w.isDestroyed()) { w.setProgressBar(-1); w.setTitle(w.webContents.getTitle() || 'Morshed'); } }
+}
+
+function update(w = focused(), project = shownIn(w), how = {}) {
   const plan = L.updatePlan();
+  if (plan.how === 'download') return updateInstalled(w, project, how);
   if (plan.how === 'manual') return dialog.showMessageBox(w, { type: 'info', message: 'Updating rigkit', detail: plan.text });
   dialog.showMessageBox(w, { type: 'question', message: 'Update the app\u2019s rigkit?', detail: `Gets the newest rigkit into ${plan.cwd} and opens the app again. Projects with their own rigkit keep theirs.`, buttons: ['Update', 'Cancel'], defaultId: 0, cancelId: 1 }).then(async ({ response }) => {
     if (response !== 0) return;
     const run = (cmd, args) => new Promise((ok, no) => { const c = spawn(cmd, args, { cwd: plan.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: process.env }); let err = ''; c.stderr.on('data', (d) => { err += d; }); c.on('error', no); c.on('exit', (code) => (code === 0 ? ok() : no(new Error(err.trim().split('\n').pop() || `${cmd} stopped`)))); });
     try { for (const [cmd, args] of plan.steps) await run(cmd, args); }
     catch (e) { return dialog.showMessageBox(w, { type: 'error', message: 'Updating didn\u2019t work', detail: e.message }); }
-    app.relaunch(); app.quit();
+    again(project);
   });
 }
 

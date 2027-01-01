@@ -71,12 +71,42 @@ assert.ok(!L.versionCheck(proj).newer);
   for (const f of root.files.filter((x) => !x.startsWith('desktop/'))) assert.ok(inside.includes(f) || inside.includes(`${f}/**`), `${f} is in the app`);
   assert.strictEqual(b.fileAssociations[0].ext, 'barare');
   assert.strictEqual(b.mac.identity, '-'); assert.ok(!b.publish);
-  for (const f of ['main.js', 'lib.js', 'preload.js']) assert.ok(b.files.includes(f));
+  for (const f of ['main.js', 'lib.js', 'update.js', 'preload.js']) assert.ok(b.files.includes(f));
 }
 
 // Updating: a git checkout pulls; anything else gets words.
 assert.strictEqual(L.updatePlan(ROOT).how, fs.existsSync(path.join(ROOT, '.git')) ? 'git' : 'manual');
 assert.strictEqual(L.updatePlan(tmp).how, 'manual');
+
+assert.strictEqual(L.updatePlan(tmp, { installed: true }).how, 'download');
+
+// The installed app's update: downloads, checks, keeps the app's own as the fallback, never touches it.
+const updates = (async () => {
+  const U = require(path.join(ROOT, 'desktop', 'update')), cp = require('child_process');
+  const make = (dir, version, home = 'module.exports = {};') => {
+    for (const d of ['bin', 'js/lib', 'editor', 'test']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'bin/rigkit.js'), ''); fs.writeFileSync(path.join(dir, 'js/lib/home.js'), home); fs.writeFileSync(path.join(dir, 'js/lib/serve.js'), ''); fs.writeFileSync(path.join(dir, 'editor/studio.html'), ''); fs.writeFileSync(path.join(dir, 'test/x.js'), '');
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version }));
+    return dir;
+  };
+  const own = make(path.join(tmp, 'app', 'rigkit'), '1.0.0');
+  const github = (version, home) => { const d = make(path.join(tmp, 'gh', version, 'rigkit-main'), version, home), t = path.join(tmp, `${version}.tgz`); cp.execFileSync('tar', ['-czf', t, '-C', path.dirname(d), 'rigkit-main']); return async (u) => ({ ok: true, status: 200, json: async () => ({ version }), arrayBuffer: async () => fs.readFileSync(t) }); };
+  assert.strictEqual(U.choose(own), own);
+  assert.strictEqual(await U.latest({ fetcher: github('1.1.0') }), '1.1.0');
+  const got = await U.download({ fetcher: github('1.1.0') });
+  assert.strictEqual(U.choose(own), got.dir); assert.ok(!fs.existsSync(path.join(got.dir, 'test')) && !got.dir.startsWith(path.join(tmp, 'app')));
+  await U.download({ fetcher: github('1.2.0') });
+  assert.deepStrictEqual(fs.readdirSync(U.kitsDir()), ['1.2.0'], 'the older download goes');
+  // One that doesn't start, no network, and a refusal leave everything as it was, and say so.
+  await assert.rejects(U.download({ fetcher: github('1.3.0', 'throw new Error("nope")') }), /doesn.t start here/);
+  await assert.rejects(U.latest({ fetcher: async () => { throw new Error('x'); } }), /reach GitHub/);
+  await assert.rejects(U.download({ fetcher: async () => ({ ok: false, status: 503 }) }), /503/);
+  assert.deepStrictEqual(fs.readdirSync(U.kitsDir()), ['1.2.0']);
+  assert.strictEqual(U.choose(make(path.join(tmp, 'app2', 'rigkit'), '2.0.0')), path.join(tmp, 'app2', 'rigkit'), 'a newer app uses its own');
+  assert.ok(U.reject(U.choose(own)) && !U.reject(own)); assert.strictEqual(U.choose(own), own);
+  // "Not now" holds for that version, and a newer one is offered again.
+  assert.ok(!U.skipped('1.2.0')); U.skip('1.2.0'); assert.ok(U.skipped('1.2.0') && !U.skipped('1.3.0'));
+})();
 
 // The menu: recent projects, the actions main.js handles, platform menus.
 const mac = L.menuTemplate({ mac: true, recent: [{ id: 'a1', name: 'Pip', path: proj }] });
@@ -97,6 +127,4 @@ assert.ok(/nodeEnv: \{ ELECTRON_RUN_AS_NODE: '1' \}/.test(main));
 const homeSrc = fs.readFileSync(path.join(ROOT, 'js', 'lib', 'home.js'), 'utf8');
 assert.ok(/\.\.\.nodeEnv, RIGKIT_HOME_URL/.test(homeSrc) && /encoding: 'utf8', env: \{ \.\.\.process\.env, \.\.\.nodeEnv \}/.test(homeSrc));
 
-H.close();
-fs.rmSync(tmp, { recursive: true, force: true });
-console.log('desktop: ok');
+updates.then(() => { H.close(); fs.rmSync(tmp, { recursive: true, force: true }); console.log('desktop: ok'); }).catch((e) => { console.error(e); process.exit(1); });
