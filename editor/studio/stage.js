@@ -1,7 +1,8 @@
 // The Animate tab's stage: the selected layer's handles, and its properties.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
 // ---- The stage: the selected layer's handles, After Effects style ------------------
-// Click the art to select its part and drag to move it (Position); the round
+// Click the art to select its part and drag it: its joints turn to follow
+// (pose.js; Alt slides the part itself, its Position); the round
 // handle above the box turns it (Rotation, Shift: 15° steps); the corners scale
 // it (Scale; with the chain on, or Shift, X and Y together); the crosshair is the
 // Anchor Point (the joint: edits/pivots.json, every state). A drag shows live
@@ -240,11 +241,15 @@ $('aStage').addEventListener('pointerdown', (ev) => {
   const a0 = Math.atan2(start[1] - pvScreen.y, start[0] - pvScreen.x);
   let next = null, moved = false;
   const r2 = (v, k = 100) => Math.round(v * k) / k;
+  const pose = kind === 'move' && !ev.altKey ? poser(part, start) : null;
   const mv = (e) => {
     const dx = e.clientX - start[0], dy = e.clientY - start[1];
     if (!moved && Math.hypot(dx, dy) < 3) return;
     moved = true;
-    if (kind === 'move') {
+    if (pose) {
+      next = { pose: pose(e.clientX, e.clientY) };
+      for (const [p, v] of Object.entries(next.pose)) partEl(p).style.setProperty('rotate', `${v.rot}deg`, 'important');
+    } else if (kind === 'move') {
       let [px, py] = lin(pinv, dx, dy);
       if (e.shiftKey) { if (Math.abs(px) > Math.abs(py)) py = 0; else px = 0; }
       next = { x: r2(v0.x + px), y: r2(v0.y + py) };
@@ -273,6 +278,7 @@ $('aStage').addEventListener('pointerdown', (ev) => {
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
     if (!moved || !next) return;
+    if (next.pose) return setChansOf(next.pose, part);
     if (next.anchor) return setAnchorXY(part, next.anchor);
     setChans(part, next);
   };
@@ -280,20 +286,24 @@ $('aStage').addEventListener('pointerdown', (ev) => {
 });
 // Several channels at once (a stage drag), by the Properties rules: an animated
 // property (or Auto-key) keys all its channels at the playhead; else held.
-function setChans(part, vals) {
-  const st = stateOf(), F = st.frames, now = Object.fromEntries(CHS.map((c) => [c, valueNow(part, c)]));
-  st.parts[part] = st.parts[part] || {};
-  const touched = [];
-  for (const prop of PR.PROPS) {
-    const mine = prop.chans.filter((c) => c in vals); if (!mine.length) continue;
-    const on = prop.chans.some((c) => PR.keyed(chanOf(part, c)));
-    for (const c of on || A.autokey ? prop.chans : mine) {
-      st.parts[part][c] = PR.setValue(chanOf(part, c), { t: A.t, v: c in vals ? vals[c] : now[c], frames: F, autokey: A.autokey || on });
-      touched.push(c);
+const setChans = (part, vals) => setChansOf({ [part]: vals }, part);
+// The same for several parts, saved (and undone) as one change.
+function setChansOf(all, select = A.layer) {
+  const st = stateOf(), F = st.frames, touched = [];
+  for (const [part, vals] of Object.entries(all)) {
+    const now = Object.fromEntries(CHS.map((c) => [c, valueNow(part, c)]));
+    st.parts[part] = st.parts[part] || {};
+    for (const prop of PR.PROPS) {
+      const mine = prop.chans.filter((c) => c in vals); if (!mine.length) continue;
+      const on = prop.chans.some((c) => PR.keyed(chanOf(part, c)));
+      for (const c of on || A.autokey ? prop.chans : mine) {
+        st.parts[part][c] = PR.setValue(chanOf(part, c), { t: A.t, v: c in vals ? vals[c] : now[c], frames: F, autokey: A.autokey || on });
+        touched.push(`${part}|${c}`);
+      }
     }
   }
-  A.layer = part;
-  return commit(touched.map((c) => `${part}|${c}`));
+  A.layer = select;
+  return commit(touched);
 }
 function setAnchorXY(part, pv) {
   const pivots = JSON.parse(JSON.stringify(D.edits.pivots || {}));

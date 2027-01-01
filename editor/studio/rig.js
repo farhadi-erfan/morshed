@@ -6,7 +6,7 @@ let J = null; // {puppet, pivots (working copy), sel, bend}
 function fit(el, room = 1.25) {
   const [w, h] = D.art.meta.box, st = el.closest('.stage').getBoundingClientRect();
   const k = Math.min((st.width * 0.9) / w, (st.height * 0.9) / (h * room));
-  el.dataset.fit = Math.max(80, w * k);
+  el.dataset.fit = Math.max(80, w * k); el.dataset.room = room;
   zoomTo(el.closest('.stage'));
 }
 // ---- Stage zoom (Rig and Animate) -------------------------------------------------
@@ -29,7 +29,7 @@ function zoomTo(stage, k = Z.k, at) {
   art.style.transform = Z.x || Z.y ? `translate(${Z.x}px, ${Z.y}px)` : '';
   let bar = stage.querySelector('.zoombar');
   if (!bar) {
-    stage.insertAdjacentHTML('beforeend', '<div class="zoombar" role="group" aria-label="Stage zoom"><button type="button" data-z="out" title="Zoom out (−)" aria-label="Zoom out">−</button><button type="button" class="zpct" data-z="fit" title="Fit the stage (0)"></button><button type="button" data-z="in" title="Zoom in (+)" aria-label="Zoom in">+</button></div>');
+    stage.insertAdjacentHTML('beforeend', '<div class="zoombar" role="group" aria-label="Stage zoom"><button type="button" data-z="out" title="Zoom out (−)" aria-label="Zoom out">' + UI.icon('minus') + '</button><button type="button" class="zpct" data-z="fit" title="Fit the stage (0)"></button><button type="button" data-z="in" title="Zoom in (+)" aria-label="Zoom in">' + UI.icon('plus') + '</button></div>');
     bar = stage.querySelector('.zoombar');
     bar.onclick = (e) => { const b = e.target.closest('[data-z]'); if (b) zoomStep(stage, b.dataset.z); };
   }
@@ -42,6 +42,8 @@ function zoomStep(stage, how) {
 }
 function panBy(stage, dx, dy) { Z.x += dx; Z.y += dy; zoomTo(stage, Z.k); }
 for (const stage of document.querySelectorAll('#tab-rig .stage, #aStage')) {
+  // The stage changed size (the timeline filled in, a panel was dragged): fit again.
+  new ResizeObserver(() => { const art = zoomArt(stage); if (D && art && art.dataset.fit && stage.clientWidth) fit(art, +art.dataset.room || undefined); }).observe(stage);
   // Ctrl/⌘ + wheel, or a trackpad pinch: zoom at the cursor. A plain wheel pans once zoomed in.
   stage.addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); const d = e.deltaMode ? e.deltaY * 16 : e.deltaY; zoomTo(stage, Z.k * Math.exp(-Math.max(-25, Math.min(25, d)) * 0.01), e); }

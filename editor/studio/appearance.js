@@ -358,7 +358,7 @@ $('aRevertState').onclick = async () => {
 $('aNew').onclick = async () => {
   const from = stateOf();
   const v = await UI.form({
-    title: 'New state', ok: 'Make it',
+    title: 'New animation', ok: 'Make it',
     intro: 'A copy of another animation to start from.',
     fields: [{ k: 'name', label: 'Name', placeholder: 'hop' }, { k: 'from', label: 'Start from', value: from.name, options: D.states.map((x) => x.name) }],
     check: ({ name }) => (!/^[\w-]+$/.test(name) ? 'Name it with letters, digits and -.' : D.art.meta.states.includes(name) ? `"${name}" exists already.` : null),

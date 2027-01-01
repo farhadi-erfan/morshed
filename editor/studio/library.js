@@ -118,12 +118,14 @@ function libViews() {
     $('libSuits').querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === LIB.suits)));
   }
 }
-async function libOpen(open) {
+// rec: a recording of yours is on show, so the panel is about it, without the clips.
+async function libOpen(open, { rec = false } = {}) {
+  $('aLib').classList.toggle('rec', open && rec); $('libTitle').textContent = rec ? 'Your recording' : 'Motion library';
   if (open === LIB.open) return;
   LIB.open = open;
   if (open) libViews();
   $('aLib').hidden = !open; $('aSide').hidden = open;
-  $('aImport').setAttribute('aria-pressed', String(open)); $('aImport').classList.toggle('on', open);
+  $('aImport').setAttribute('aria-pressed', String(open && !rec)); $('aImport').classList.toggle('on', open && !rec);
   if (!open) { await libDiscard(); return; }
   if (!LIB.clips) {
     $('libList').innerHTML = '<p class="hint" style="padding:8px">Loading…</p>';
@@ -133,7 +135,7 @@ async function libOpen(open) {
   libPaint(); $('libQ').focus();
   drawStage();
 }
-$('aImport').onclick = () => libOpen(!LIB.open);
+$('aImport').onclick = () => libOpen(!LIB.open || $('aLib').classList.contains('rec'));
 $('libClose').onclick = () => libOpen(false);
 $('libQ').oninput = () => { LIB.shown = 150; libPaint(); };
 $('libQ').onkeydown = (e) => {
@@ -174,6 +176,7 @@ $('libCap').onclick = async () => {
   if (!D || !cur) return;
   const take = await RigCapture.open({ face: true });
   if (!take) return;
+  await libOpen(true, { rec: true });
   try {
     $('libInfo').textContent = 'Reading the capture…';
     const r = await fetch(U('/studio/motion-upload?name=capture.pose.json'), { method: 'POST', body: JSON.stringify(take) });

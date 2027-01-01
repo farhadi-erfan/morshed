@@ -38,9 +38,11 @@ iframe { border: 0; flex: 1; width: 100%; height: 100%; background: var(--bg); }
 .work[hidden] { display: none; }
 .stage { flex: 1; min-width: 0; background: var(--stage-bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 1px 2px var(--shadow-soft); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
 .holder { position: relative; width: 92%; }
-.zoombar { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 2px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 3px; z-index: 4; font-size: 12px; box-shadow: 0 4px 12px var(--shadow-soft); }
-.zoombar button { min-width: 26px; padding: 2px 6px; }
-.zoombar .zpct { min-width: 46px; font-variant-numeric: tabular-nums; }
+.zoombar { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: stretch; height: 30px; background: var(--panel); border: 1px solid var(--line); border-radius: 15px; overflow: hidden; z-index: 4; box-shadow: 0 2px 8px var(--shadow-soft); }
+.zoombar button { border: 0; background: none; color: var(--ink); cursor: pointer; width: 32px; padding: 0; display: grid; place-items: center; font: inherit; font-size: 12px; }
+.zoombar button:hover { background: var(--hover); }
+.zoombar button:focus-visible { outline: 2px solid var(--sel-line); outline-offset: -2px; border-radius: 15px; }
+.zoombar .zpct { width: 50px; border: solid var(--line); border-width: 0 1px; font-variant-numeric: tabular-nums; }
 .stage.zpan { cursor: grabbing; }
 .holder > svg.overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
 aside { width: 330px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; overflow-y: auto; box-shadow: 0 1px 2px var(--shadow-soft); }
@@ -57,7 +59,24 @@ aside h2:first-child { margin-top: 0; }
 .pv:active { cursor: grabbing; }
 .pvl { font: 2px system-ui, sans-serif; fill: var(--stage-ink); pointer-events: none; paint-order: stroke; stroke: var(--stage-halo); stroke-width: .5px; }
 /* Animate: the States panel (like Animate's scene list) */
-#aStates { width: 190px; flex: none; display: flex; flex-direction: column; gap: 6px; }
+#aStates { width: 210px; flex: none; display: flex; flex-direction: column; gap: 10px; }
+#aStates h2 { margin: 0; }
+#aStates .phd { display: flex; align-items: center; justify-content: space-between; }
+#aView[hidden] { display: none; }
+#aView button { flex: 1; }
+.aadd { display: grid; gap: 6px; }
+.aadd .b { width: 100%; }
+#aTry { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+#aTry[hidden] { display: none; }
+#aInputs { display: grid; gap: 6px; }
+#aInputs .inp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin: 0; font-size: 12.5px; }
+#aInputs input[type=range] { flex: 1 1 100%; min-width: 0; }
+#aHead { position: absolute; left: 12px; top: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--stage-ink); }
+#aHead label[hidden], #aHead .hint[hidden], #aHead button[hidden] { display: none; }
+.b.ic { padding: 0; width: 28px; min-height: 28px; display: inline-grid; place-items: center; }
+.tlzoom { display: inline-flex; align-items: center; gap: 4px; }
+.tlzoom input { width: 90px; }
+#aLib.rec > p, #aLib.rec > #libQ, #aLib.rec > #libCats, #aLib.rec > #libList, #aLib.rec > .row:has(#libSrc), #aLib.rec #libFile, #aLib.rec .tick:has(#libDrawn) { display: none; }
 #states { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; background: var(--field); overflow-y: auto; min-height: 80px; max-height: 46vh; }
 #states button { font: inherit; font-size: 12.5px; text-align: left; padding: 4px 8px; min-height: 26px; border: 0; border-bottom: 1px solid var(--rowline); background: none; color: var(--ink); cursor: pointer; display: flex; gap: 6px; align-items: center; }
 #states button:hover { background: var(--hover); }
@@ -101,7 +120,7 @@ aside h2:first-child { margin-top: 0; }
 .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .seg button { border: 0; border-radius: 6px; padding: 3px 10px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .seg button:hover { color: var(--ink); }
-.seg button[aria-pressed=true] { background: var(--field); color: var(--ink); font-weight: 650; box-shadow: 0 1px 2px var(--shadow), inset 0 0 0 1px var(--sel-line); }
+.seg button[aria-pressed=true], .seg button[aria-selected=true] { background: var(--field); color: var(--ink); font-weight: 650; box-shadow: 0 1px 2px var(--shadow), inset 0 0 0 1px var(--sel-line); }
 /* Rig: Joints on the left, Properties on the right */
 #jLeft { width: 230px; }
 #jLeft #jList { flex: 1; }
@@ -221,13 +240,25 @@ code { background: var(--field); border: 1px solid var(--line); border-radius: 4
 /* The assistant: one drawer on the right, for every tab; the page makes room for it. */
 #asst { width: 380px; flex: none; display: flex; flex-direction: column; gap: 6px; margin: 10px 10px 10px 0; min-height: 0; }
 #asst[hidden] { display: none; }
-#asst .asst-areas { display: flex; }
-#asst .asst-areas button { flex: 1 1 auto; padding: 4px 6px; font-size: 12px; white-space: nowrap; }
+/* A narrower window: over the side panel, so the stage keeps its room. */
+@media (max-width: 1380px) { #asst { position: absolute; right: 0; top: 0; bottom: 0; z-index: 30; box-shadow: 0 8px 30px var(--shadow-soft); } }
+#asst .wbar { gap: 6px; }
+#asstEffort { margin-left: auto; font-size: 11.5px; padding: 2px 8px; min-height: 26px; }
+#asst .asst-areas { display: flex; margin: 4px 0 2px; }
+#asst .asst-areas button { flex: 1 1 auto; padding: 5px 4px; font-size: 12px; white-space: nowrap; }
 #asst .asst-areas button[hidden] { display: none; }
-#asst .asst-coord { display: flex; }
-#asst .asst-coord button { flex: 0 0 auto; padding: 4px 10px; font-weight: 600; }
 #asst .asst-areas button.touched::after { content: ' •'; color: var(--blue-ink); }
-#asst .asst-sub { font-size: 11px; color: var(--muted); margin: 2px 0 -2px; }
+#asst:not(.paid) .paidask { display: none; }
+#asst .pane > .hint { margin: 0; font-size: 12px; }
+#asst .pane > textarea { min-height: 64px; resize: vertical; border-radius: 10px; padding: 9px 11px; }
+#asst .empty { margin: auto 12px; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.msg .did { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--rowline); color: var(--muted); font-size: 12px; white-space: normal; display: grid; gap: 3px; }
+.mimgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.mimgs.one { grid-template-columns: 1fr; }
+.mimg { padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field); cursor: zoom-in; height: 130px; overflow: hidden; }
+.mimgs.one .mimg { height: 190px; }
+.mimg img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.mpick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 #asstBusy { display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; border: 1px solid var(--tag-line); border-radius: 8px; background: var(--tag-bg); font-size: 12px; }
 #asstBusy[hidden] { display: none; }
 #asstBusy .top { display: flex; align-items: center; gap: 6px; }
@@ -306,8 +337,8 @@ main { position: relative; }
 #pPreview[hidden] { display: none; }
 #pPrevArt { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 #pPrevArt svg { max-width: 100%; max-height: 100%; background: var(--stage-bg); border-radius: 6px; }
-#chatLog, .chatlog { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
-.msg { border-radius: 10px; padding: 7px 10px; font-size: 12.5px; white-space: pre-line; }
+#chatLog, .chatlog { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; min-height: 120px; }
+.msg { border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; flex: none; }
 .msg.you { background: var(--you); align-self: flex-end; max-width: 90%; }
 .msg.ai { background: var(--field); border: 1px solid var(--line); }
 .msg.err { background: var(--err-bg); color: var(--err-ink); }

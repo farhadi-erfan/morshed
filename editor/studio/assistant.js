@@ -93,7 +93,7 @@ window.studioAI = () => AI; // the Scenarios tab (a frame) asks who answers
 // The area follows the tab; picking an area goes to its tab, where its
 // proposals show.
 const AREA_OF = { generate: 'generate', parts: 'parts', rig: 'parts', animate: 'animate', behavior: 'behavior', build: 'any' };
-const AREA_NAME = { any: 'The coordinator', generate: 'Generate', parts: 'Parts', animate: 'Animate', behavior: 'Behavior', scenarios: 'Scenarios' };
+const AREA_NAME = { any: 'Everything', generate: 'Generate', parts: 'Parts', animate: 'Animate', behavior: 'Behavior', scenarios: 'Scenarios' };
 const TAB_OF = { generate: 'generate', parts: 'parts', animate: 'animate', behavior: 'behavior' };
 let AREA = null;
 const agentOn = () => !!(AI && AI.chat && AI.chat.kind === 'agent');
@@ -106,8 +106,12 @@ function asstClose() {
   $('asst').hidden = true; $('asstBtn').setAttribute('aria-expanded', 'false');
   $('asstBtn').focus();
 }
+// Enter sends; Shift+Enter starts a new line.
+function sendKey(e, send) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $(send).click(); } }
+// Asking before a paid message only makes sense when messages are paid.
+const paidChat = () => $('asst').classList.toggle('paid', !!(AI && AI.chat && AI.chat.kind === 'provider'));
 async function setArea(area, { focus = true, follow = true } = {}) {
-  AREA = area;
+  AREA = area; paidChat();
   const tb = document.querySelector(`#asst .asst-areas button[data-area="${area}"]`); if (tb) tb.classList.remove('touched');
   busyRender();
   document.querySelectorAll('#asst .asst-areas button').forEach((b) => { b.classList.toggle('on', b.dataset.area === area); b.setAttribute('aria-selected', String(b.dataset.area === area)); });
@@ -136,7 +140,7 @@ function gHeader() {
   for (const m of GCHATS[cur.dir] || []) { const d = document.createElement('div'); d.className = 'msg ' + m.role; d.textContent = m.text; log.append(d); }
   log.scrollTop = log.scrollHeight;
 }
-$('gChatIn').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('gChatSend').click(); };
+$('gChatIn').onkeydown = (e) => sendKey(e, 'gChatSend');
 $('gChatSend').onclick = async () => {
   const text = $('gChatIn').value.trim(); if (!text) return;
   if (!(await inScope('generate', text))) return;
@@ -198,8 +202,8 @@ async function inScope(area, text) {
   const can = { generate: 'make images and style ideas for the character you\'re on', parts: 'change this character\'s drawing', animate: 'change this character\'s animation', behavior: 'change this behavior' }[area];
   const v = await UI.win({
     title: what === 'character' ? `${name} can't create a character` : `${name} can't make images`,
-    body: `${name} can only ${can} (${here}).\n\n${what === 'character' ? 'To start a new character, ask the coordinator (it can create it and then generate for it), or create one yourself.' : 'The coordinator can ask Generate for images, or use Generate yourself.'}\n\nOr should ${name} do its part on ${here} instead?`,
-    buttons: [{ label: 'Cancel', value: null }, ...(what === 'character' ? [{ label: 'Create it myself', value: 'manual' }] : []), { label: `Use ${here}`, value: 'here' }, { label: 'Ask the coordinator', value: 'coord', primary: true }],
+    body: `${name} can only ${can} (${here}).\n\n${what === 'character' ? 'To start a new character, ask under Everything (it can create it and then generate for it), or create one yourself.' : 'Everything can ask Generate for images, or use Generate yourself.'}\n\nOr should ${name} do its part on ${here} instead?`,
+    buttons: [{ label: 'Cancel', value: null }, ...(what === 'character' ? [{ label: 'Create it myself', value: 'manual' }] : []), { label: `Use ${here}`, value: 'here' }, { label: 'Ask under Everything', value: 'coord', primary: true }],
   });
   if (v === 'here') return true;
   if (v === 'manual') newCharacter();
@@ -367,21 +371,21 @@ async function importCharacter(f, { open = true } = {}) {
 function xHeader() {
   saveChats();
   const c = AI && AI.chat;
-  const who = !c ? 'nothing' : c.kind === 'agent' ? `<b>${esc(c.label)}</b>, which can also do the work itself with Morshed's tools` : c.kind === 'provider' ? (c.ready ? `<b>${esc(c.label)}</b> (each message is a paid request)` : `nothing yet: it needs ${esc(keyWords(c.needs))} (Project tab)`) : `<b>${esc(c.label)}</b>`;
-  $('xChatWho').innerHTML = `Across the whole project: it creates characters, asks Generate for images (your image provider, paid per image), and hands work to Parts, Animate, Behavior and Scenarios, which you can follow in their tabs. Answered by ${who}.`;
+  const agent = c && c.kind === 'agent';
+  $('xChatWho').innerHTML = !c ? 'Nothing answers here yet. Connect your agent in the Project tab.' : agent ? `${esc(cap1(c.label.replace(/\s*\(.*\)$/, '')))} answers here. Only images cost money.` : c.ready ? `<b>${esc(c.label)}</b> answers here. Each message is a paid request.` : `It needs ${esc(keyWords(c.needs))} first (Project tab).`;
   $('xChatSend').disabled = !c || (c.kind === 'provider' && !c.ready); // open while it works: new messages reach the running task
-  const log = $('xChatLog'); log.innerHTML = '';
+  const log = $('xChatLog'); log.innerHTML = XCHAT.length ? '' : '<p class="empty">Ask for a new character, a change to a part, a movement or a scene. You\u2019ll see it happen in its tab.</p>';
   for (const m of XCHAT) {
     const d = document.createElement('div'); d.className = 'msg ' + m.role; d.textContent = m.text;
     if (m.note) { const n = document.createElement('div'); n.className = 'mnote'; n.style.cssText = 'font-size:11px;opacity:.7;margin-top:2px'; n.textContent = m.note; d.append(n); }
     const lines = [...(m.changed || []), ...(m.steps || [])];
-    if (lines.length) { const p = document.createElement('div'); p.className = 'prop'; p.style.whiteSpace = 'pre-wrap'; p.textContent = lines.join('\n'); d.append(p); }
+    if (lines.length) { const p = document.createElement('div'); p.className = 'did'; p.innerHTML = lines.map((x) => `<div>${esc(x)}</div>`).join(''); d.append(p); }
     // The images it made or points at: click to look closely (Generate's viewer).
     if ((m.images || []).length) {
-      const row = document.createElement('div'); row.className = 'mimgs'; row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px';
+      const row = document.createElement('div'); row.className = 'mimgs' + (m.images.length === 1 ? ' one' : '');
       for (const im of m.images) {
-        const b = document.createElement('button'); b.className = 'mimg'; b.title = `${im.label}: click to look closely`; b.style.cssText = 'padding:0;border:1px solid var(--line);border-radius:6px;background:var(--field);cursor:zoom-in;width:110px;height:110px;overflow:hidden';
-        b.innerHTML = `<img src="${esc(U(`/${im.dir}/${im.file}`.replace(/\/+/g, '/')))}" alt="${esc(im.label)}" style="width:100%;height:100%;object-fit:contain;display:block" loading="lazy">`;
+        const b = document.createElement('button'); b.className = 'mimg'; b.title = `${im.label}: click to look closely`;
+        b.innerHTML = `<img src="${esc(U(`/${im.dir}/${im.file}`.replace(/\/+/g, '/')))}" alt="${esc(im.label)}">`;
         b.onclick = () => lookAt(im);
         row.append(b);
       }
@@ -390,7 +394,7 @@ function xHeader() {
     // The coordinator's question, answered with a click (the last message only),
     // always with a way to say something else first.
     if (m === XCHAT[XCHAT.length - 1] && (m.choices || []).length) {
-      const row = document.createElement('div'); row.className = 'row'; row.style.flexWrap = 'wrap';
+      const row = document.createElement('div'); row.className = 'mpick';
       for (const ch of m.choices) { const b = document.createElement('button'); b.className = 'b'; b.textContent = ch; b.onclick = () => { $('xChatIn').value = ch; $('xChatSend').click(); }; row.append(b); }
       if (!m.choices.some((ch) => /^change something/i.test(ch))) { const b = document.createElement('button'); b.className = 'b'; b.textContent = 'Change something…'; b.title = 'Say what to change before going on'; b.onclick = () => { $('xChatIn').focus(); $('xChatIn').placeholder = 'What should change?'; }; row.append(b); }
       d.append(row);
@@ -407,7 +411,7 @@ async function lookAt(im) {
   const w = $('genFrame').contentWindow; const L = w.galleryList(); const i = L.findIndex((x) => x.pick === im.label || x.file === im.file);
   w.look(i >= 0 ? L : [{ file: im.file, label: im.label }], Math.max(0, i));
 }
-$('xChatIn').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('xChatSend').click(); };
+$('xChatIn').onkeydown = (e) => sendKey(e, 'xChatSend');
 // Messages while the coordinator works: to the running task when an agent has
 // it (it gets them with its next step), else held and sent when the answer is in.
 let TELL = { task: null, held: [] };
@@ -446,8 +450,8 @@ $('xChatSend').onclick = async () => {
     if (a.changed && a.changed.length) { D = null; $('partsFrame').contentWindow.location.reload(); $('genFrame').contentWindow.location.reload(); if (typeof BV !== 'undefined') BV.char = null; await loadChars(); }
     await runActions(a.actions || [], msg);
     refreshStatus(); if (!(a.actions || []).length) await show(tab);
-    say(a.actions && a.actions.length ? 'The coordinator\'s steps are done.' : '');
-  } catch (e) { XCHAT.push({ role: 'err', text: String(e.message || e), character: cur ? cur.name : null }); say('The coordinator couldn\'t do it: see the assistant.', true); }
+    say(a.actions && a.actions.length ? 'The assistant\'s steps are done.' : '');
+  } catch (e) { XCHAT.push({ role: 'err', text: String(e.message || e), character: cur ? cur.name : null }); say('The assistant couldn\'t do it: its chat says why.', true); }
   busyEnd(); xHeader();
   tellLeftover();
 };
@@ -473,7 +477,7 @@ async function runActions(actions, msg) {
         const done = new Promise((ok) => { const on = (ev) => { if (ev.source === $('genFrame').contentWindow && ev.data && ev.data.morshed === 'gen-done') { removeEventListener('message', on); ok(ev.data); } }; addEventListener('message', on); });
         $('genFrame').contentWindow.postMessage({ morshed: 'gen-run', dir: gc.dir, prompt: a.prompt, count: a.count, turnaround: '', useRef: !!a.reference, references: Array.isArray(a.references) ? a.references : null }, location.origin);
         const r = await done;
-        (GCHATS[cur.dir] = GCHATS[cur.dir] || []).push({ role: 'you', text: `(from the coordinator) ${a.prompt}` }, r.ok ? { role: 'ai', text: `Made ${r.count} image${r.count === 1 ? '' : 's'} (${r.id}).` } : { role: 'err', text: r.error || 'Nothing was made.' });
+        (GCHATS[cur.dir] = GCHATS[cur.dir] || []).push({ role: 'you', text: `${a.prompt}` }, r.ok ? { role: 'ai', text: `Made ${r.count} image${r.count === 1 ? '' : 's'} (${r.id}).` } : { role: 'err', text: r.error || 'Nothing was made.' });
         note(r.ok ? `✓ ${r.count} image${r.count === 1 ? '' : 's'} for ${who} (${r.id})` : `✗ images for ${who}: ${r.error || 'nothing was made'}`);
         if (r.ok) { try { const g = ($('genFrame').contentWindow.S.generations || []).find((x) => x.id === r.id); if (g) (msg.images = msg.images || []).push(...g.files.map((f, i) => ({ dir: gc.dir, file: f, label: `${r.id}:${i + 1}`, character: gc.name }))); } catch (e) { /* no pictures */ } }
       } else if (a.do === 'import') {
@@ -534,7 +538,7 @@ function frameReady(f, want) {
   });
 }
 $('asst').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.stopPropagation(); asstClose(); } });
-$('chatIn').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('chatSend').click(); };
+$('chatIn').onkeydown = (e) => sendKey(e, 'chatSend');
 $('chatSend').onclick = async (o) => {
   const text = $('chatIn').value.trim(); if (!text) return;
   if (!(o && o.fromCoordinator) && !(await inScope('animate', text))) return;
