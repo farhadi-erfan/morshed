@@ -111,6 +111,7 @@ morshed parts pip hands [--size 1.2] [--color "#f6f1e6"]   # a hand on every arm
                                                          # --wrist: the arms are drawn to the wrist, so the hands start there; else they cover the drawn ones
 morshed parts pip hands --style fingerless               # a mitten with a thumb: open, fist, hold. On a character
                                                          # with hands, it redraws them and keeps the animations
+morshed parts pip hands --style round                    # a round paddle, no thumb: a puppet's hand
 morshed parts pip hands remove
 ```
 

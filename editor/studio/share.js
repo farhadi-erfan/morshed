@@ -19,7 +19,7 @@ async function handsDialog() {
     title: 'Hands', ok: has ? 'Apply' : 'Draw them',
     intro: has ? 'Changing them draws the hands again in the arm\u2019s colours and line. Animations keep their hand shapes and wrist turns; changes you made to the hands\u2019 own drawings don\u2019t carry over. A version is saved first.'
       : 'Each arm gets a hand that turns at the wrist, in the arm\u2019s own colours and line. Pick its shape in Animate: open, a fist or holding, and pointing if it has fingers. Whether its back or its palm shows follows the arm (Project, Rules). You can redraw, move and recolour them like any part.',
-    fields: [{ k: 'style', label: 'Hands', value: now ? now.style : 'fingers', options: [['fingers', 'With fingers'], ['fingerless', 'Fingerless'], ...(has ? [['none', 'No hands']] : [])] },
+    fields: [{ k: 'style', label: 'Hands', value: now ? now.style : 'fingers', options: [['fingers', 'With fingers'], ['fingerless', 'Fingerless, with a thumb'], ['round', 'Round, no thumb'], ...(has ? [['none', 'No hands']] : [])] },
       { k: 'size', label: 'Size', value: String(now ? now.size : 1), options: [...new Map([['0.7', 'Small'], ['1', 'Usual'], ['1.3', 'Large'], ['1.7', 'Very large'], ...(now && !['0.7', '1', '1.3', '1.7'].includes(String(now.size)) ? [[String(now.size), `As it is (${Math.round(now.size * 100)}%)`]] : [])])] }],
   });
   if (!v) return;

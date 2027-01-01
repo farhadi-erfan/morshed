@@ -41,7 +41,14 @@ const MITTS = {
     back: [], palm: ['M 0.44 0.27 C 0.24 0.23 0.00 0.29 -0.12 0.39 C -0.20 0.49 -0.06 0.57 0.06 0.53 C 0.20 0.49 0.34 0.49 0.45 0.49'] },
   hold: { label: 'Holding', line: SHAPES.hold.line, back: [], palm: ['M 0.32 0.15 C 0.16 0.18 0.06 0.26 0.02 0.38'] },
 };
-const STYLES = { fingers: SHAPES, fingerless: MITTS };
+// Simpler still, a round paddle with no thumb: a puppet's or a doll's hand.
+const ROUNDS = {
+  open: { label: 'Open', line: 'M -0.24 0 C -0.32 0.14 -0.42 0.34 -0.42 0.60 C -0.42 0.88 -0.25 1.05 0.00 1.05 C 0.25 1.05 0.42 0.88 0.42 0.60 C 0.42 0.34 0.32 0.14 0.24 0',
+    back: [], palm: ['M 0.27 0.34 C 0.06 0.37 -0.02 0.53 0.07 0.72'] },
+  fist: { label: 'Fist', line: MITTS.fist.line, back: [], palm: ['M -0.26 0.44 C -0.10 0.55 0.12 0.55 0.28 0.44'] },
+  hold: { ...MITTS.hold },
+};
+const STYLES = { fingers: SHAPES, fingerless: MITTS, round: ROUNDS };
 const SIDED = ['back', 'palm'];
 // An open hand's sides keep their plain names (a project may pick them already).
 const artOf = (shape, side) => (shape === 'open' ? side : `${shape}-${side}`);
@@ -89,10 +96,10 @@ function looks({ kind, hand, near = hand === 'L' }) {
   return { down: 'back', up: 'palm', thumb: { back: inward, palm: -inward } };
 }
 
-// Draw them. style: fingers or fingerless. wrist: the arm ends at its wrist (no drawn hand to cover), so the hand starts there. size: times the usual (an arm's own proportions). color: the fill,
+// Draw them. style: fingers, fingerless (a mitten) or round (no thumb). wrist: the arm ends at its wrist (no drawn hand to cover), so the hand starts there. size: times the usual (an arm's own proportions). color: the fill,
 // else the arm's end's. -> {added: [part names], groups: {handL: ...}}
 function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false, style = 'fingers' } = {}) {
-  const SHAPES = STYLES[style]; if (!SHAPES) throw new Error(`hands come ${Object.keys(STYLES).join(' or ')}`);
+  const SHAPES = STYLES[style]; if (!SHAPES) throw new Error(`hands come ${Object.keys(STYLES).join(', ')}`);
   const C = require('./config'), E = require('./edits'), VK = require('./viewkinds');
   const charDir = path.dirname(ch.rig);
   const rig = C.readRig(ch, { far: false }), setup = C.setupFor(cfg, ch);
@@ -166,7 +173,7 @@ function restyle(cfg, ch, how) {
   const E = require('./edits'), charDir = path.dirname(ch.rig), was = madeOf(ch);
   if (!was) throw new Error(`${ch.name} has no hands made here`);
   const want = { ...was, ...Object.fromEntries(Object.entries(how).filter(([, v]) => v !== undefined && v !== null)) };
-  if (!STYLES[want.style]) throw new Error(`hands come ${Object.keys(STYLES).join(' or ')}`);
+  if (!STYLES[want.style]) throw new Error(`hands come ${Object.keys(STYLES).join(', ')}`);
   const poses = JSON.parse(JSON.stringify(E.read(ch, 'poses'))), order = PE.read(charDir).order, usual = Object.fromEntries(Object.entries(E.read(ch, 'expressions')).filter(([, g]) => Array.isArray(g.turn)).map(([n, g]) => [n, g.default]));
   const { removed } = remove(cfg, ch), r = add(cfg, ch, want);
   E.write(ch, 'poses', poses);
