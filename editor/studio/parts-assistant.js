@@ -4,12 +4,13 @@
 const PCHATS = {}; // per character, this page session
 const PHIST = {}; // per character: snapshots of the parts edits before each Apply
 let PPROP = null;
+const partsView = (v) => { try { $('partsFrame').contentWindow.postMessage({ morshed: 'show-view', view: v }, location.origin); } catch (e) { /* not open */ } };
 async function pOpen() {
   if (!D) await loadChar();
   if (!D) return;
   const keep = $('pView').value;
   $('pView').innerHTML = ''; for (const v of D.views) $('pView').add(new Option(viewLabel(v), v));
-  $('pView').onchange = () => { try { $('partsFrame').contentWindow.postMessage({ morshed: 'show-view', view: $('pView').value }, location.origin); } catch (e) { /* not open */ } };
+  $('pView').onchange = () => partsView($('pView').value);
   if (D.views.includes(keep)) $('pView').value = keep;
   const c = AI && AI.chat;
   $('pChatWho').innerHTML = !c ? '' : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
@@ -92,6 +93,9 @@ addEventListener('message', (ev) => {
 // The view Parts shows: the assistant works on the same one.
 addEventListener('message', (ev) => {
   if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'view-shown') return;
+  const want = seenView(); // it just opened: on the view you were looking at
+  if (!ev.data.picked && want && want !== ev.data.view) return partsView(want);
+  if (ev.data.picked) sawView(ev.data.view);
   if ([...$('pView').options].some((o) => o.value === ev.data.view)) $('pView').value = ev.data.view;
 });
 addEventListener('message', async (ev) => {

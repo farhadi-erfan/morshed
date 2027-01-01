@@ -269,5 +269,24 @@
   const icon = (n, size = 16) => `<svg viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
   if (typeof document !== 'undefined' && document.querySelectorAll) { const fill = () => document.querySelectorAll('[data-icon]').forEach((b) => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon)); }); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill(); }
 
-  window.UI = { resizable, resetPanels, icon, esc, fmt, scrub, typeIn, wireHot, hot, toast, win, confirm, form, menu, shortcuts, onCharacterDrop };
+  // The view buttons over a stage (Animate, Rig, Parts): a menu when there are many.
+  // still: faded, nothing moves there; label: a button's text; words: what it says when pointed at.
+  function viewButtons(box, views, now, pick, { still = () => false, words = (v) => v, label = (v) => v } = {}) {
+    box.innerHTML = '';
+    if (box.hidden) return;
+    if (views.length > 4) {
+      const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Look at a view');
+      sel.innerHTML = views.map((v) => `<option value="${esc(v)}">${esc(label(v))}${still(v) ? ' (no movement yet)' : ''}</option>`).join('');
+      sel.value = now; sel.onchange = () => { sel.blur(); pick(sel.value); }; box.append(sel);
+      return;
+    }
+    for (const v of views) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.view = v; b.textContent = label(v);
+      b.classList.toggle('still', still(v)); b.setAttribute('aria-pressed', String(v === now));
+      b.title = `Look at ${words(v)}`; b.setAttribute('aria-label', words(v)); b.onclick = () => pick(v);
+      box.append(b);
+    }
+  }
+
+  window.UI = { viewButtons, resizable, resetPanels, icon, esc, fmt, scrub, typeIn, wireHot, hot, toast, win, confirm, form, menu, shortcuts, onCharacterDrop };
 })();

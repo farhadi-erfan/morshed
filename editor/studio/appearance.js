@@ -226,6 +226,7 @@ $('aAutokey').onclick = () => {
   A.autokey = !A.autokey;
   try { localStorage.setItem('morshed-autokey', A.autokey ? '1' : '0'); } catch (e) { /* this page only */ }
   autokeyButton(); timeline();
+  toast(A.autokey ? 'Auto-key is on: what you move is remembered at this moment of the animation.' : 'Auto-key is off: a part that isn\'t animated yet is set for the whole animation.');
 };
 function autokeyButton() { $('aAutokey').classList.toggle('on', A.autokey); $('aAutokey').setAttribute('aria-pressed', String(A.autokey)); }
 autokeyButton();

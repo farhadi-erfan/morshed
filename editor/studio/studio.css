@@ -62,7 +62,6 @@ aside h2:first-child { margin-top: 0; }
 #aStates { width: 210px; flex: none; display: flex; flex-direction: column; gap: 10px; }
 #aStates h2 { margin: 0; }
 #aStates .phd { display: flex; align-items: center; justify-content: space-between; }
-.sthead .seg button.still { opacity: .55; font-style: italic; }
 #states .vw { color: var(--muted); font-size: 11px; white-space: nowrap; margin-left: auto; }
 #states .vw.off { color: var(--warn-ink); font-weight: 650; }
 #states .vw + .sm { margin-left: 8px; }
@@ -75,8 +74,6 @@ aside h2:first-child { margin-top: 0; }
 #aInputs { display: grid; gap: 6px; }
 #aInputs .inp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin: 0; font-size: 12.5px; }
 #aInputs input[type=range] { flex: 1 1 100%; min-width: 0; }
-.sthead { position: absolute; left: 12px; top: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--stage-ink); }
-.sthead .seg[hidden], .sthead .hint[hidden], .sthead button[hidden] { display: none; }
 .b.ic { padding: 0; width: 28px; min-height: 28px; display: inline-grid; place-items: center; }
 .tlzoom { display: inline-flex; align-items: center; gap: 4px; }
 .tlzoom input { width: 90px; }
@@ -121,10 +118,6 @@ aside h2:first-child { margin-top: 0; }
 #libCats button[aria-pressed=true] { background: var(--blue); color: var(--on-blue); border-color: var(--blue); font-weight: 600; }
 #libCats button .n { opacity: .65; margin-left: 3px; }
 #libList .more { width: 100%; justify-content: center; color: var(--muted); }
-.seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-.seg button { border: 0; border-radius: 6px; padding: 3px 10px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
-.seg button:hover { color: var(--ink); }
-.seg button[aria-pressed=true], .seg button[aria-selected=true] { background: var(--field); color: var(--ink); font-weight: 650; box-shadow: 0 1px 2px var(--shadow), inset 0 0 0 1px var(--sel-line); }
 /* Rig: Joints on the left, Properties on the right */
 #jLeft { width: 230px; }
 #jLeft #jList { flex: 1; }

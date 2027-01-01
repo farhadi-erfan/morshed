@@ -43,7 +43,7 @@ if (!pw) { console.log('layer expressions: skipped (run `morshed render --setup`
     await page.evaluate(() => show('parts'));
     await page.waitForFunction(() => { const f = document.getElementById('partsFrame'); return f && f.contentWindow && f.contentWindow.document.querySelector('#layers .ly.src'); }, null, { timeout: 15000 });
     const parts = page.frame({ url: /\/parts|\/edit/ });
-    assert.strictEqual(await parts.evaluate(() => [...document.querySelectorAll('#groups select')].length <= 1), true, 'only the view has a menu');
+    assert.strictEqual(await parts.evaluate(() => document.querySelectorAll('#left select:not(#char)').length), 0, 'no menus in Layers');
     await parts.click('#layers .ly.src .tw'); // the mouth opens to its looks
     // Clicking a look's layer shows and picks it, and saves nothing.
     const row = (o) => parts.evaluateHandle((x) => { const n = lookNode('mouth', x); return [...document.querySelectorAll('#layers .ly')].find((r) => r.classList.contains('look') && r.querySelector('.nm').textContent.trim().toLowerCase() === x.toLowerCase()); }, o);

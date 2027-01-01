@@ -75,7 +75,7 @@ function joints() {
   fit(hold);
   const p = puppet(hold);
   p.svg.dataset.state = '__rest'; // no state's rules: every part at rest
-  J = { p, pivots: JSON.parse(JSON.stringify(D.pivots)), sel: null, dirty: false, view: J && D.views.includes(J.view) ? J.view : A.look && D.views.includes(A.look.view) ? A.look.view : D.views[0] };
+  J = { p, pivots: JSON.parse(JSON.stringify(D.pivots)), sel: null, dirty: false, view: J && D.views.includes(J.view) ? J.view : D.views.includes(seenView()) ? seenView() : D.views[0] };
   $('jMore').hidden = !!D.preview;
   $('jSave').title = 'Save the joints you moved (Ctrl/⌘ S). They sit on top of the drawing, which stays as it is; Build puts them in the app.';
   const ov = document.createElementNS(NS, 'svg');
@@ -86,7 +86,7 @@ function joints() {
   showView();
 }
 // Its views, as over Animate's stage, and a menu to copy one or remove a copy.
-function rigView(v) { if (!J || !D.views.includes(v)) return; if (J.sel) bend(J.sel, 0); J.view = v; J.sel = null; J.bend = 0; showView(); }
+function rigView(v) { if (!J || !D.views.includes(v)) return; if (J.sel) bend(J.sel, 0); sawView(v); J.sel = null; J.bend = 0; showView(); }
 function rigViews() {
   const copies = D.copies || {};
   $('jView').hidden = D.views.length < 2;

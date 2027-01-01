@@ -19,9 +19,6 @@
   #wrap { flex: 1; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 1px 2px var(--shadow-soft); background: var(--stage-bg); }
   canvas { position: absolute; left: 0; top: 0; cursor: default; }
   #left select { width: 100%; }
-  #groups label { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 12.5px; }
-  #groups label span { display: none; }
-  #groups select { flex: 1; min-width: 0; }
   #askPart { display: none; }
   body.embedded #askPart { display: inline-flex; }
   body.embedded { padding: 0; }
@@ -77,8 +74,6 @@
   <h2 class="chr">Character</h2>
   <select id="char" aria-label="Character"></select>
   <a id="sourceLink" href="/source" style="color:var(--accent-ink)">Source artwork (image, video frame, AI)…</a>
-  <h2 title="The view of the character on the stage">View</h2>
-  <div id="groups"></div>
   <h2>Layers <button class="b" id="showAll" hidden title="Show the parts you hid (hiding is only for looking, never saved)">Show hidden</button><button class="b help" id="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button></h2>
   <div id="layers" role="tree" aria-label="Layers: the view's parts, front at the top" title="Front at the top. Drag a layer to change what it's in front of; double-click or F2 to rename it"></div>
   <div id="layersHint" class="hint"></div>
@@ -95,7 +90,7 @@
     <button class="b ib" id="drawBtn" data-icon="redraw" title="From drawing: draw this character again from its drawing and refresh its parts. Parts you edited by hand keep their edits." aria-label="From drawing" hidden></button><button class="b ib" id="previewBtn" data-icon="previews" title="Previews: the drawing beside its reference, and every view" aria-label="Previews" hidden></button><button class="b" id="colorsBtn" data-icon="colours" title="Colours: near and far limbs, and other looks for the same drawing">Colours</button><button class="b ib" id="handsBtn" data-icon="hand" title="Two-sided hands: a palm and a back, turning with the arm" aria-label="Two-sided hands"></button>
     <button class="b agent" id="askPart" title="Ask the assistant to split a part in two, redraw or recolour parts, or add new ones (a frowning mouth, a winking eye), about the selected part if any. You see a preview first.">✦ Ask</button>
   </div>
-  <div id="wrap"><canvas id="cv" aria-label="The parts on the stage: drag to move, wheel to scale, Shift+wheel to rotate"></canvas></div>
+  <div id="wrap"><div class="sthead"><span id="views" class="seg" role="group" aria-label="Look at a view" hidden></span></div><canvas id="cv" aria-label="The parts on the stage: drag to move, wheel to scale, Shift+wheel to rotate"></canvas></div>
 </div>
 <aside id="right" class="panel" aria-label="Properties">
   <h2>Properties</h2>
@@ -212,34 +207,19 @@ function showView(v) {
   picked.add('view');
   if (sel >= 0 && !visible(layout[sel])) sel = -1;
   buildGroups(); renderLayers(); draw();
-  tellView();
+  tellView(true);
   status(c ? `${v} is a copy of ${c.from} until it's drawn on its own: these are ${c.from}'s parts${refHas(v) ? `, over ${v}'s reference` : ''}.` : '');
 }
-const tellView = () => { try { window.parent.postMessage({ morshed: 'view-shown', view: shown.copy || curView() }, location.origin); } catch (e) { /* standalone */ } };
+// picked: someone chose it (not: this character just opened).
+const tellView = (picked = false) => { try { window.parent.postMessage({ morshed: 'view-shown', picked, view: shown.copy || curView() }, location.origin); } catch (e) { /* standalone */ } };
 const refHas = (v) => !!(ref && ((ref.views && ref.views[v]) || refByView[v]));
+// The views over the stage, as in Animate and Rig: the drawn ones and the copies.
 function buildGroups() {
-  const box = $('groups'); box.innerHTML = '';
-  const opts = {};
-  for (const e of layout) if (group(e)) (opts[group(e)] ||= new Set()).add(option(e));
-  // A group's options from the layers tree too (a group made in the studio,
-  // whose default look the layout files under the view).
-  let tree = null; try { tree = LY.tree; } catch (e) { /* not loaded yet */ }
-  const walk = (n) => { if (n.expr) for (const o of n.expr.options || [n.expr.option]) (opts[n.expr.group] ||= new Set()).add(o); (n.children || []).forEach(walk); };
-  if (tree) Object.values(tree.views || {}).forEach(walk);
-  if (!opts.view) box.textContent = 'One view.';
-  for (const [g, set] of Object.entries(opts)) {
-    if (g !== 'view') continue; // expressions are picked in Layers
-    const l = document.createElement('label'); const t = document.createElement('span'); t.textContent = (tree && tree.names && tree.names.expressions[g]) || g; l.append(t);
-    const s = document.createElement('select');
-    if (g === 'view') {
-      t.textContent = 'view';
-      for (const o of set) s.add(new Option(viewName(o), o, false, !shown.copy && o === shown[g]));
-      for (const [c, e] of Object.entries((tree && tree.clones) || {})) if (set.has(e.from)) s.add(new Option(`${viewName(c)}: a copy of ${e.from}`, c, false, shown.copy === c));
-      s.onchange = () => { s.blur(); showView(s.value); };
-      l.append(s); box.append(l);
-      continue;
-    }
-  }
+  const box = $('views'), tree = LY.tree, clones = (tree && tree.clones) || {};
+  const drawn = tree ? Object.keys(tree.views || {}) : [...new Set(layout.filter((e) => group(e) === 'view').map(option))];
+  const all = [...drawn, ...Object.keys(clones)], name = (v) => { const n = viewName(v); return n[0].toUpperCase() + n.slice(1); };
+  box.hidden = all.length < 2;
+  UI.viewButtons(box, all, shown.copy || (tree ? curView() : shown.view), showView, { label: name, words: (v) => (clones[v] ? `${name(v)}, a copy of ${name(clones[v].from)}` : name(v)) });
 }
 
 function fit() {
