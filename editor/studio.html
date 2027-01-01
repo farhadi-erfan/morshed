@@ -67,18 +67,19 @@
   </div></section>
 
   <section class="tab" id="tab-animate"><div class="work" id="aWork" style="gap:10px;position:relative">
-    <aside id="aStates" aria-label="States">
-      <div id="aView" class="row" style="margin:0 0 6px;gap:6px;align-items:center" hidden><h2 style="margin:0">View</h2><span id="aViewBtns" role="group" aria-label="Show the animations of one view"></span></div>
-      <h2 style="margin-top:0">Preview inputs</h2>
-      <div id="aInputs"></div>
-      <div id="aInputsOff" class="hint" hidden></div>
-      <div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">States</h2><button class="b sm" id="aNew" title="A new state, starting from one of these">+ New</button></div>
-      <div class="sacts"><button class="b sm" id="aImport" title="Browse motion capture clips and play each one on this character as you click it; keep the ones you like. Files too: BVH, FBX, Stick Nodes">Motion library</button> <button class="b sm" id="aCopy" title="Copy this state's motion to other characters (the parts they share)">Copy to…</button><button class="b sm" id="aShare" title="Save animations as a file to put on characters in other projects (drop the file on the studio to use it)">Share…</button></div>
-      <div id="states" role="listbox" aria-label="States"></div>
-      <div class="row" style="margin:6px 0 0;gap:8px;align-items:center"><label class="inp" id="aPlaysOn" hidden title="The view this animation plays on. One made for a view this character doesn't have plays on the nearest one it has.">Plays on <select aria-label="The view this state plays on"></select></label><span class="hint" id="aStandIn" hidden></span><button class="b" id="aRevertState" hidden title="Remove every edit to this state (Undo brings them back)">Revert this state</button></div>
+    <aside id="aStates" aria-label="Animations">
+      <div class="phd"><h2>Animations</h2><button class="b sm" id="aNew" title="A new animation, starting from one of these">+ New</button></div>
+      <div id="aView" class="seg" role="group" aria-label="Show the animations of one view" hidden></div>
+      <div id="states" role="listbox" aria-label="Animations"></div>
+      <div class="aadd" role="group" aria-label="Add motion">
+        <button class="b" id="aImport" title="Ready-made movement: click a clip and it plays on this character; keep the ones you like">Motion library</button>
+        <button class="b" id="libCap" title="Move in front of the webcam, or pick a video of a person: the body and face go onto this character">Record yourself…</button>
+      </div>
+      <div id="aTry"><h2>Try it</h2><div id="aInputs"></div></div>
+      <div hidden><button id="aCopy"></button><button id="aShare"></button><button id="aRevertState"></button></div>
     </aside>
     <div class="acol">
-      <div class="stage" id="aStage"><div id="aHold"></div><div id="aBanner" hidden></div></div>
+      <div class="stage" id="aStage"><div id="aHead"><b id="aName"></b><label id="aPlaysOn" hidden title="The view this animation plays on. One made for a view this character doesn't have plays on the nearest one it has.">plays on <select aria-label="The view this animation plays on"></select></label><span class="hint" id="aStandIn" hidden></span><button class="b ic" id="aMore" title="More for this animation (or right-click it)" aria-label="More for this animation">⋯</button></div><div id="aHold"></div><div id="aBanner" hidden></div></div>
       <div id="tl" tabindex="0" aria-label="Timeline">
         <div class="tlbar">
           <button class="b" id="aPlay" aria-label="Play or pause">⏸</button>
@@ -87,14 +88,14 @@
           <span style="flex:1"></span>
           <button class="b tool" id="aAutokey" aria-pressed="false" title="Auto-key: a change to a property that isn't animated keys it at the playhead (like Animate's and Blender's auto-key). Off: the change holds in this state.">● Auto-key</button>
           <button class="b" id="aTiming" aria-pressed="false" title="The state as a timing table: part, channel, start, duration, values, easing (editable)">Timing table</button>
-          <label class="tick">zoom <input type="range" id="aZoom" min="2" max="30" value="8" aria-label="Timeline zoom"></label>
+          <span class="tlzoom" role="group" aria-label="Timeline zoom"><button class="b ic" data-tz="-3" data-icon="minus" title="Show more of the timeline" aria-label="Zoom the timeline out"></button><input type="range" id="aZoom" min="2" max="30" value="8" aria-label="Timeline zoom"><button class="b ic" data-tz="3" data-icon="plus" title="Look closer at the keys" aria-label="Zoom the timeline in"></button></span>
         </div>
         <div id="tlGrid"></div>
         <div id="tlTable" hidden></div>
       </div>
     </div>
     <aside id="aLib" aria-label="Motion library" hidden>
-      <div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Motion library</h2><button class="b" id="libClose" title="Close (Esc); a clip you haven't kept is dropped" aria-label="Close the motion library">✕</button></div>
+      <div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0" id="libTitle">Motion library</h2><button class="b" id="libClose" title="Close (Esc); a clip you haven't kept is dropped" aria-label="Close the motion library">✕</button></div>
       <p class="hint" style="margin:0">Our own animations, then every 100STYLE and CMU clip. ★ ones are built in and listed first; the rest download the first time (free). Click one (or ↑ ↓) to play it on this character; nothing is saved until you Keep it.</p>
       <input id="libQ" type="search" placeholder="Search every clip: zombie, salsa, basketball…" aria-label="Search the motion library">
       <div id="libCats" role="group" aria-label="Categories"></div>
@@ -106,8 +107,8 @@
       <div id="libList" role="listbox" aria-label="Clips"></div>
       <div class="row" style="margin:0;gap:6px;align-items:center"><span class="hint">Play on</span><span class="seg" id="libView" role="group" aria-label="Play on which view"></span></div>
       <div id="libInfo" class="hint" aria-live="polite"></div>
-      <div class="row" style="margin:0;gap:4px"><input id="libName" placeholder="state name" aria-label="Keep it as the state" style="flex:1"><button class="b primary" id="libKeep" disabled title="Save it as this state (a version is saved first)">Keep</button><button class="b" id="libDrop" disabled title="Drop the preview">Discard</button></div>
-      <div class="row" style="margin:0;gap:6px"><button class="b" id="libCap" title="Record yourself on the webcam, or pick a video of a person: the body and face go onto this character">Capture…</button><button class="b" id="libAgent" title="Have your agent do this import: it previews the motion, checks it on the character, fixes the view, trimming and limbs, and puts it in a state">Ask the agent…</button><button class="b" id="libLimbs" title="Which part of a person moves each of this character's parts, for captures and clips; your changes are kept for later ones">Limbs…</button><button class="b" id="libFile" title="A BVH, FBX/glTF/DAE (needs Blender), or Stick Nodes .nodemc/.stknds/.nodes file">From a file…</button><input type="file" id="libFileIn" accept=".bvh,.fbx,.glb,.gltf,.dae,.nodemc,.stknds,.nodes,.piv" hidden><label class="tick" title="Long captures: use one loop of it. Library clips are trimmed already"><input type="checkbox" id="libCycle"> one loop</label><label class="tick" title="Stick Nodes: the figure is drawn face on"><input type="checkbox" id="libDrawn"> drawn face on</label></div>
+      <div class="row" style="margin:0;gap:4px"><input id="libName" placeholder="name it" aria-label="Keep it as the state" style="flex:1"><button class="b primary" id="libKeep" disabled title="Save it as this state (a version is saved first)">Keep</button><button class="b" id="libDrop" disabled title="Drop the preview">Discard</button></div>
+      <div class="row" style="margin:0;gap:6px"><button class="b" id="libAgent" title="Have your agent do this import: it previews the motion, checks it on the character, fixes the view, trimming and limbs, and puts it in a state">Ask the agent…</button><button class="b" id="libLimbs" title="Which part of a person moves each of this character's parts, for captures and clips; your changes are kept for later ones">Limbs…</button><button class="b" id="libFile" title="A BVH, FBX/glTF/DAE (needs Blender), or Stick Nodes .nodemc/.stknds/.nodes file">From a file…</button><input type="file" id="libFileIn" accept=".bvh,.fbx,.glb,.gltf,.dae,.nodemc,.stknds,.nodes,.piv" hidden><label class="tick" title="Long captures: use one loop of it. Library clips are trimmed already"><input type="checkbox" id="libCycle"> one loop</label><label class="tick" title="Stick Nodes: the figure is drawn face on"><input type="checkbox" id="libDrawn"> drawn face on</label></div>
     </aside>
     <aside id="aSide" aria-label="Properties">
       <h2>Properties</h2>
@@ -158,13 +159,9 @@
 
   <section class="tab" id="tab-scenarios"><iframe id="scFrame" title="Scenarios: characters on a timeline"></iframe></section>
   <aside id="asst" class="dock" hidden aria-label="Assistant">
-    <div class="wbar"><span class="wtitle">✦ Assistant</span><button class="b" type="button" id="asstEffort" style="margin-left:auto;font-size:11.5px;padding:1px 7px"></button><button class="wx" type="button" id="asstClose" aria-label="Close the assistant" title="Close (Esc)">×</button></div>
-    <div class="sub asst-coord asst-areas" role="tablist" aria-label="Who you talk to">
-      <button data-area="any" role="tab" id="areaAny" title="The coordinator: your agent, across the whole project. It creates characters, asks for images, changes parts, animation and behavior, and builds">✦ Coordinator</button>
-    </div>
-    <div class="asst-sub">or one area, for its own work only:</div>
-    <div class="sub asst-areas" role="tablist" aria-label="One area">
-      <button data-area="generate" role="tab" title="Images and ideas for the character you're on (the Generate tab)">Generate</button><button data-area="parts" role="tab" title="Parts: move, recolour, redraw, split, new parts and expressions">Parts</button><button data-area="animate" role="tab" title="States, keys and inputs">Animate</button><button data-area="behavior" role="tab" title="The behavior graph">Behavior</button>
+    <div class="wbar"><span class="wtitle">✦ Assistant</span><button class="b" type="button" id="asstEffort"></button><button class="wx" type="button" id="asstClose" aria-label="Close the assistant" title="Close (Esc)">×</button></div>
+    <div class="seg asst-areas" role="tablist" aria-label="What to work on">
+      <button data-area="any" role="tab" id="areaAny" title="The whole project: new characters, images, parts, animation, behavior and scenarios">Everything</button><button data-area="generate" role="tab" title="Images and ideas for the character you're on">Generate</button><button data-area="parts" role="tab" title="Parts: move, recolour, redraw, split, new parts and expressions">Parts</button><button data-area="animate" role="tab" title="Animations, keys and inputs">Animate</button><button data-area="behavior" role="tab" title="The behavior graph">Behavior</button>
     </div>
     <div id="asstBusy" hidden aria-live="polite"><div class="top"><span class="dot"></span><span id="asstBusyText"></span></div><ol id="asstBusySteps"></ol></div>
     <div class="pane" data-pane="generate">
@@ -178,25 +175,25 @@
       <p class="hint" id="pChatWho"></p>
       <div id="pChatLog" class="chatlog"></div>
       <textarea id="pChatIn" rows="3" placeholder="Split the eyebrow and the whiskers out of the side head · Make the ears bigger · Recolour the scarf red · Add a frowning mouth"></textarea>
-      <div class="row"><label class="tick"><input type="checkbox" id="pChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="pChatSend">Send</button></div>
+      <div class="row"><label class="tick paidask"><input type="checkbox" id="pChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="pChatSend">Send</button></div>
     </div>
     <div class="pane" data-pane="animate">
       <p class="hint" id="chatWho"></p>
       <div id="chatLog"></div>
       <textarea id="chatIn" rows="3" placeholder="Make the wave bigger and faster · Add a state where it hops twice · Add a tail-wag input"></textarea>
-      <div class="row"><label class="tick"><input type="checkbox" id="chatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="chatSend">Send</button></div>
+      <div class="row"><label class="tick paidask"><input type="checkbox" id="chatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="chatSend">Send</button></div>
     </div>
     <div class="pane" data-pane="behavior">
       <p class="hint" id="bChatWho"></p>
       <div id="bChatLog" class="chatlog"></div>
       <textarea id="bChatIn" rows="3" placeholder="When the pointer is shaken, hide behind the left edge · Add a nap that a click interrupts · Make visits rarer"></textarea>
-      <div class="row"><label class="tick"><input type="checkbox" id="bChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="bChatSend">Send</button></div>
+      <div class="row"><label class="tick paidask"><input type="checkbox" id="bChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="bChatSend">Send</button></div>
     </div>
     <div class="pane" data-pane="any">
       <p class="hint" id="xChatWho"></p>
       <div id="xChatLog" class="chatlog"></div>
-      <textarea id="xChatIn" rows="3" placeholder="Create a new character called Shir and generate a few style ideas for it · Add a sleepy eyes expression and use it in the sleep state"></textarea>
-      <div class="row"><label class="tick" title="Only when a paid chat provider answers"><input type="checkbox" id="xChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="xChatSend">Send</button></div>
+      <textarea id="xChatIn" rows="3" placeholder="Ask for anything in this project"></textarea>
+      <div class="row"><label class="tick paidask" title="Only when a paid chat provider answers"><input type="checkbox" id="xChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="xChatSend">Send</button></div>
     </div>
   </aside>
 </main>
@@ -220,6 +217,7 @@
 <script src="/morshed/editor/studio/timeline.js"></script>
 <script src="/morshed/editor/studio/stage.js"></script>
 <script src="/morshed/editor/studio/appearance.js"></script>
+<script src="/morshed/editor/studio/pose.js"></script>
 <script src="/morshed/editor/studio/library.js"></script>
 <script src="/morshed/editor/studio/share.js"></script>
 <script src="/morshed/editor/studio/assistant.js"></script>

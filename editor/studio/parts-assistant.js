@@ -102,7 +102,7 @@ addEventListener('message', async (ev) => {
   if (part && !$('pChatIn').value.includes(part)) $('pChatIn').value = `${part}: ` + $('pChatIn').value;
   $('pChatIn').focus();
 });
-$('pChatIn').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('pChatSend').click(); };
+$('pChatIn').onkeydown = (e) => sendKey(e, 'pChatSend');
 $('pChatSend').onclick = async (o) => {
   const text = $('pChatIn').value.trim(); if (!text) return;
   if (!(o && o.fromCoordinator) && !(await inScope('parts', text))) return;

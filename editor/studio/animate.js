@@ -43,8 +43,8 @@ function animate() {
     const info = D.states.find((x) => x.name === s) || {};
     const isNew = (D.newStates || []).includes(s), ed = !!D.edits.poses[s];
     const lab = stateLabel(s);
-    b.innerHTML = `<span class="nm">${esc(lab)}</span><span class="sm">${info.frames || ''}f${info.loop ? ' ↻' : ''}</span>`;
-    b.title = `${lab}${lab !== s ? ` (key ${s})` : ''}: ${info.frames} frames${info.loop ? ', loops' : ''}${isNew ? ' (a new state, from the studio)' : ed ? ' (edited here)' : ''}. Double-click to rename.`;
+    b.innerHTML = `<span class="nm">${esc(lab)}</span><span class="sm">${info.loop ? '↻ ' : ''}${info.frames ? `${+(info.frames / 60).toFixed(1)} s` : ''}</span>`;
+    b.title = `${lab}${lab !== s ? ` (key ${s})` : ''}: ${info.frames} frames${info.loop ? ', loops' : ''}${isNew ? ' (a new state, from the studio)' : ed ? ' (edited here)' : ''}. Double-click to rename, right-click for more.`;
     b.ondblclick = (e) => { e.preventDefault(); if (A.state !== s) { A.state = s; A.t = 0; A.sel.clear(); applyAll(); } renameLabel('state', s, b.querySelector('.nm')); };
     b.classList.toggle('ed', ed || isNew);
     b.onclick = () => { A.state = s; A.t = 0; A.sel.clear(); applyAll(); };
@@ -53,6 +53,9 @@ function animate() {
   chatHeader();
   applyAll();
 }
+// What an input does, in words; one the project made up is its name, spaced.
+const INPUT_WORDS = { lookX: 'Look sideways', lookY: 'Look up and down', dir: 'Face the other way', facing: 'Facing', holding: 'Holding something' };
+const inputWord = (n) => INPUT_WORDS[n] || cap1(n.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ').toLowerCase());
 // The preview inputs that apply to the state's view: one that only moves parts
 // of other views (dir mirrors the side view) is listed under them, not shown.
 const stateView = () => (stateOf() && stateOf().view) || D.views[0];
@@ -61,11 +64,11 @@ const viewOfPart = (p) => D.viewOf[p] || (D.views.includes(p) ? p : D.views.find
 const inputViews = (name) => [...new Set(((D.inputParts || {})[name] || []).map(viewOfPart).filter(Boolean))];
 function inputsPanel() {
   $('aInputs').innerHTML = '';
-  const shown = stateView(), off = [];
+  const shown = stateView();
   for (const [name, def] of Object.entries(D.art.meta.inputs)) {
     const vs = inputViews(name);
-    if (vs.length && !vs.includes(shown) && !def.views) { off.push(`${name} works on the ${vs.join(' and ')} view${vs.length > 1 ? 's' : ''}`); continue; }
-    const l = document.createElement('label'); l.className = 'inp'; l.textContent = name + (D.edits.inputs && D.edits.inputs[name] ? ' (new)' : '');
+    if (vs.length && !vs.includes(shown) && !def.views) continue;
+    const l = document.createElement('label'); l.className = 'inp'; l.textContent = inputWord(name); l.title = `${name}: only how it looks here, nothing is saved`;
     let input;
     if (def.views) {
       input = document.createElement('select');
@@ -74,30 +77,29 @@ function inputsPanel() {
     } else if (def.type === 'boolean') { input = document.createElement('input'); input.type = 'checkbox'; input.onchange = () => setInput(name, input.checked); }
     else if (def.blend) { input = document.createElement('input'); input.type = 'range'; input.min = def.blend.from; input.max = def.blend.to; input.oninput = () => setInput(name, +input.value); }
     else { input = document.createElement('input'); input.type = 'checkbox'; const [op, v] = def.toggle.when; const on = op === 'lessThan' ? v - 1 : op === 'greaterThan' ? v + 1 : v; input.onchange = () => setInput(name, input.checked ? on : def.default); }
-    input.setAttribute('aria-label', name);
+    input.setAttribute('aria-label', inputWord(name));
     const v = name in A.inputs ? A.inputs[name] : def.default;
     if (input.type === 'checkbox') input.checked = def.type === 'boolean' ? !!v : v !== def.default; else input.value = v;
     l.append(input); $('aInputs').append(l);
   }
-  $('aInputsOff').hidden = !off.length;
-  $('aInputsOff').textContent = off.join(' · ');
+  $('aTry').hidden = !$('aInputs').children.length;
   viewPicker();
 }
 // View (top of the pane): which animations the list shows, all or one view's
-// (remembered in this browser). Plays on (under the list): the view this state
+// (remembered in this browser). Plays on (over the stage): the view this state
 // plays on, saved like any edit (Undo takes it back).
 try { A.vf = localStorage.getItem('morshed-viewfilter') || 'all'; } catch (e) { A.vf = 'all'; }
 const viewsPick = () => !viewInput() && D.views.length > 1;
 const viewOfState = (s) => (D.states.find((x) => x.name === s) || {}).view || D.views[0];
 function viewPicker() {
-  const box = $('aView'), btns = $('aViewBtns'), po = $('aPlaysOn');
+  const box = $('aView'), btns = box, po = $('aPlaysOn');
   $('aStandIn').hidden = true;
   box.hidden = po.hidden = !viewsPick();
   if (box.hidden) return;
   btns.innerHTML = '';
   for (const v of ['all', ...D.views]) {
     const n = v === 'all' ? D.art.meta.states.length : D.art.meta.states.filter((x) => viewOfState(x) === v).length;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (v === A.vf ? ' on' : '');
+    const b = document.createElement('button'); b.type = 'button'; b.className = v === A.vf ? 'on' : '';
     b.textContent = v === 'all' ? 'All' : cap1(v); b.setAttribute('aria-pressed', String(v === A.vf));
     b.title = v === 'all' ? `Every animation (${n})` : `Only the animations that play on ${viewLabel(v)} (${n})`;
     b.onclick = () => {
@@ -114,13 +116,13 @@ function viewPicker() {
   const st = stateOf(), si = $('aStandIn');
   si.hidden = !(st && st.asked && st.view && st.asked !== st.view);
   if (!si.hidden) si.textContent = `made for ${st.asked}, which ${D.name} doesn't have`;
-  sel.onchange = async () => {
-    const v = sel.value;
-    const poses = JSON.parse(JSON.stringify(D.edits.poses || {}));
-    poses[A.state] = { ...(poses[A.state] || {}), view: v };
-    if (A.vf !== 'all') { A.vf = v; try { localStorage.setItem('morshed-viewfilter', v); } catch (e) { /* this page only */ } } // the list follows it, so the state stays in view
-    await saveEdits({ poses, inputs: D.edits.inputs });
-  };
+  sel.onchange = () => playOn(sel.value);
+}
+async function playOn(v) {
+  const poses = JSON.parse(JSON.stringify(D.edits.poses || {}));
+  poses[A.state] = { ...(poses[A.state] || {}), view: v };
+  if (A.vf !== 'all') { A.vf = v; try { localStorage.setItem('morshed-viewfilter', v); } catch (e) { /* this page only */ } } // the list follows it, so the state stays in view
+  await saveEdits({ poses, inputs: D.edits.inputs });
 }
 function setInput(name, v) { A.inputs[name] = v; A.p.set(name, v); }
 function applyAll() {
@@ -128,7 +130,7 @@ function applyAll() {
   inputsPanel();
   A.p.svg.dataset.state = ''; A.p.state = null; A.p.setState(A.state);
   for (const b of $('states').children) { b.classList.toggle('on', b.dataset.state === A.state); b.setAttribute('aria-selected', String(b.dataset.state === A.state)); b.hidden = A.vf !== 'all' && viewOfState(b.dataset.state) !== A.vf; }
-  $('aRevertState').hidden = !D.edits.poses[A.state] || !!D.preview;
+  $('aName').textContent = stateLabel(A.state); $('aMore').hidden = !!D.preview;
   timeline();
   requestAnimationFrame(() => { if (!D) return; seek(A.t); if (A.playing) play(); else pause(); }); // D: gone if the character reloaded meanwhile
 }
@@ -183,6 +185,8 @@ function loop() { if (!A.playing || tab !== 'animate') return; tick(); requestAn
 $('aPlay').onclick = () => (A.playing ? pause() : play());
 $('aLoop').onchange = () => (A.loop = $('aLoop').checked);
 $('aZoom').oninput = () => { A.zoom = +$('aZoom').value; timeline(); };
+for (const b of document.querySelectorAll('[data-tz]')) b.onclick = () => { $('aZoom').value = +$('aZoom').value + +b.dataset.tz; $('aZoom').oninput(); };
+$('aMore').onclick = () => { const r = $('aMore').getBoundingClientRect(); stateMenu(r.left, r.bottom + 4, A.state); };
 
 // Easing as the build plays it (CSS cubic-beziers; hold = step).
 const BEZ = { inout: [0.42, 0, 0.58, 1], in: [0.42, 0, 1, 1], out: [0, 0, 0.58, 1] };

@@ -60,7 +60,7 @@ for (const f of fs.readdirSync(ED).filter((f) => /\.(html|js)$/.test(f))) {
 const uijs = read('ui.js');
 assert.ok(/function trap\(e, root\)/.test(uijs) && /e\.key === 'Tab'\) trap\(e, d\)/.test(uijs), 'UI.win keeps the focus inside');
 assert.ok(!studio.includes('id="dlg"') && !studio.includes('id="aForm"') && !studio.includes('showModal'), 'the studio has no windows of its own');
-assert.ok(/UI\.form\(\{\s*title: 'New state'/.test(studio) && /UI\.form\(\{\s*title: 'New character'/.test(studio) && /UI\.menu\(x, y,/.test(studio), 'New state, New character and the keyframe menu are the shared ones');
+assert.ok(/UI\.form\(\{\s*title: 'New animation'/.test(studio) && /UI\.form\(\{\s*title: 'New character'/.test(studio) && /UI\.menu\(x, y,/.test(studio), 'New state, New character and the keyframe menu are the shared ones');
 // One assistant, opened from the header on every tab: a docked window with an
 // area for each step, and the header names the AI once (no other AI labels).
 assert.ok(/<aside id="asst" class="dock"[^>]*>\s*<div class="wbar">/.test(studio), 'the assistant: a docked window');

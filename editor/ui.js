@@ -255,6 +255,7 @@
 
   // ---- icons: line drawings in the text's colour ----
   const ICONS = {
+    plus: '<path d="M8 3.5v9M3.5 8h9"/>', minus: '<path d="M3.5 8h9"/>',
     undo: '<path d="M6 3.5 2.5 7 6 10.5"/><path d="M2.5 7H10a3.5 3.5 0 0 1 0 7H7"/>', redo: '<path d="M10 3.5 13.5 7 10 10.5"/><path d="M13.5 7H6a3.5 3.5 0 0 0 0 7h3"/>',
     mirror: '<path d="M8 2v12" stroke-dasharray="1.6 1.8"/><path d="M6 4.5v7L1.8 11.5z"/><path d="M10 4.5v7l4.2 0z"/>', straighten: '<path d="M3.2 6.2A5.3 5.3 0 1 1 2.7 9"/><path d="M2.6 3v3.4H6"/><path d="M8 5.5V8"/>',
     back: '<rect x="6" y="6" width="8" height="8" rx="1.4" fill="currentColor" stroke="none" opacity=".35"/><rect x="6" y="6" width="8" height="8" rx="1.4"/><path d="M3.5 2v7M1.3 6.8 3.5 9l2.2-2.2"/>', front: '<rect x="2" y="6" width="8" height="8" rx="1.4" fill="currentColor" stroke="none" opacity=".35"/><rect x="2" y="6" width="8" height="8" rx="1.4"/><path d="M12.5 9V2M10.3 4.2 12.5 2l2.2 2.2"/>',

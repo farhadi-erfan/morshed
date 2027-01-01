@@ -4,6 +4,12 @@
 // The page's own writes (and the parts editor's) are ignored for a moment.
 let OWN = 0;
 { const f0 = window.fetch; window.fetch = (u, o) => { if (o && o.method && o.method !== 'GET') { OWN = Date.now(); return f0(u, o).finally(() => { OWN = Date.now(); }); } return f0(u, o); }; }
+// A hand on something (a part being dragged): what came in waits until it lets go,
+// since a reload would put the part back under the pointer.
+let HELD = 0;
+addEventListener('pointerdown', () => { HELD = Date.now(); }, true);
+for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, (ev) => { if (e !== 'blur' || ev.target === window) HELD = 0; }, true); // a field losing focus isn't the window losing it
+const handsOff = async () => { while (HELD && Date.now() - HELD < 30000) await new Promise((r) => setTimeout(r, 60)); };
 // Only a tab on screen keeps the stream open: a browser allows six connections
 // per host, and every studio tab left open in the background held one, until a
 // new tab couldn't load at all. A tab back on screen reconnects and reloads what
@@ -33,7 +39,7 @@ function liveUpdates() {
       if (w && kind === 'show') { w.change = m.change; return; }
       if (w) { w.files = [...new Set([...w.files, ...m.files])]; w.by = [...new Set([...(w.by || []), ...(m.by || [])])]; return; }
       if (kind) waiting[kind] = m;
-      q = q.then(() => { if (kind) waiting[kind] = null; return onLive(m); }).catch(() => {});
+      q = q.then(handsOff).then(() => { if (kind) waiting[kind] = null; return onLive(m); }).catch(() => {});
     };
     // Lost (the server restarted, the computer slept). The browser gives up for good when the
     // answer isn't a stream, as while a project's studio starts: so keep trying here.
