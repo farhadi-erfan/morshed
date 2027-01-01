@@ -1,4 +1,4 @@
-// The Build tab and the project steps the server runs.
+// What is up to date (the header's Built), and the project steps the server runs.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
 // ---- the toolbar: rigkit's project steps, run by the studio's server ------------
 // What's going on behind the scenes (a save, a redraw, a build), shown in the header until it's done.
@@ -23,27 +23,37 @@ async function refreshStatus() {
   const others = chars.filter((c) => !c.noConfig && c !== cur && STATUS[c.name] && !STATUS[c.name].ok).length + (st.projectOk ? 0 : 1);
   h.hidden = !mine;
   if (mine) {
-    const ok = mine.ok && !others;
-    h.className = 'b' + (mine.ok ? '' : ' primary');
-    h.textContent = mine.ok ? 'Built ✓' : 'Build';
-    h.title = (!mine.ok ? `Build ${cur.name}: its art is behind its edits:\n` + mine.problems.join('\n') : `${cur.name}'s art is up to date (Build again anyway)`) + (others ? `\n${others} other output${others > 1 ? 's' : ''} need Build: the Build tab has them all` : '');
-    void ok;
+    const ok = mine.ok && !FAILED;
+    h.className = 'b' + (ok ? '' : ' primary');
+    h.textContent = FAILED ? 'Build failed' : ok ? 'Built ✓' : 'Build';
+    h.title = FAILED ? 'See what went wrong' : !mine.ok ? `Build ${charLabel(cur.name)}: its art is behind its edits` : `${charLabel(cur.name)} is up to date${others ? `; ${others} other${others > 1 ? 's' : ''} need${others > 1 ? '' : 's'} building` : ''}. Click to see everything.`;
   }
   paintWork();
   buildCards();
   const has = cur && !cur.noConfig;
-  $('tBuild').disabled = !has; $('tRive').disabled = !has;
   // The Rive export is a fallback: shown only where the project opted in (rive: true).
-  $('tRive').hidden = !(has && cur.rive);
-  $('tBuildName').textContent = has ? cur.name : '';
-  $('tDraw').disabled = !(has && cur.draw); $('tPreview').disabled = !(has && cur.draw);
-  $('tDraw').title = has && cur.draw ? 'Redraw this character from its drawing code and refresh its parts' : 'This character has no drawing code to run';
+  $('tRive').disabled = !has; $('tRive').hidden = !(has && cur.rive);
+  partsSteps();
 }
+let FAILED = false; // the last step failed: the header says so until one works
+// From drawing and Previews sit in the Parts tab: shown there for a character that has a drawing.
+function partsSteps() { try { $('partsFrame').contentWindow.postMessage({ rigkit: 'has-drawing', on: !!(cur && !cur.noConfig && cur.draw) }, location.origin); } catch (e) { /* not loaded */ } }
+$('partsFrame').addEventListener('load', partsSteps);
 let PROJECT = null;
-$('hStatus').onclick = () => { if (cur && !cur.noConfig) run('build', { character: cur.name }, reloadChar); };
+// Behind its edits: one click builds it. Otherwise it opens the window with everything.
+$('hStatus').onclick = () => { if (!FAILED && cur && !cur.noConfig && STATUS[cur.name] && !STATUS[cur.name].ok) return run('build', { character: cur.name }, reloadChar); openBuild(); };
+// The window's contents stay in the page (the log is written there whether or not it's open).
+const BUILD_BODY = $('buildBody'), buildOpen = () => !!BUILD_BODY.closest('dialog');
+async function openBuild() {
+  if (buildOpen()) return;
+  if (FAILED) $('bLogBox').open = true;
+  const shut = UI.win({ title: 'What is up to date', body: BUILD_BODY, wide: true, buttons: [{ label: 'Close', value: true, primary: true, plain: true }] });
+  buildCards(); remoteCards(); refreshStatus();
+  await shut; $('buildHold').append(BUILD_BODY);
+}
 // A short note that fades.
 const toast = (text) => UI.toast(text);
-// The Build tab: a card per character and one for the project.
+// The window: a card per character and one for the project.
 function buildCards() {
   const box = $('bCards'); if (!box) return;
   box.innerHTML = '';
@@ -72,26 +82,12 @@ function buildCards() {
   };
   for (const c of chars.filter((x) => !x.noConfig)) {
     const s = STATUS[c.name] || { ok: true, rows: [] };
-    card(c.name, s.ok, s.rows || [], c);
+    card(charLabel(c.name), s.ok, s.rows || [], c);
   }
   if (PROJECT && PROJECT.project.length) card('Project: runtime and behaviors', PROJECT.projectOk, PROJECT.project, null);
   const list = chars.filter((x) => !x.noConfig), stale = list.filter((c) => STATUS[c.name] && !STATUS[c.name].ok).length + (PROJECT && PROJECT.project.length && !PROJECT.projectOk ? 1 : 0);
-  $('bSum').textContent = stale ? `· ${stale} need${stale === 1 ? 's' : ''} Build` : `· all ${list.length} up to date`;
+  $('bSum').textContent = stale ? `${stale} need${stale === 1 ? 's' : ''} building.` : list.length === 1 ? '' : `All ${list.length} are up to date.`;
 }
-// The "?" window: what this tab checks (it was standing text), and the command behind each button.
-function buildHelp() {
-  UI.shortcuts('Build: what it checks, and the buttons', [
-    'Status',
-    ['What is up to date', "each character's art (and its copy in the app), the player and the behaviors"], ['needs Build', 'something it reads changed after it was built: Build brings it up to date'], ['Click a card\'s name', 'switch to that character'],
-    'The buttons',
-    ['Build', "this character's animated art"], ['Build all', 'every character, the player and the behaviors'], ['From drawing', 'redraw from the drawing code and refresh the parts'], ['Previews', 'pictures of the drawing beside its reference, and every view at game size'], ['New character…', 'start a new character'],
-    'Keys',
-    ['?', 'this list'],
-  ]);
-}
-$('buildHelp').onclick = buildHelp;
-$('logClear').onclick = () => { $('log').textContent = 'Nothing run yet: Build and the other buttons above write what they did here.'; $('log').classList.add('idle'); };
-addEventListener('keydown', (e) => { if (tab === 'build' && e.key === '?' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); buildHelp(); } });
 // Run one step; the log shows as it goes, and the page catches up after.
 async function run(step, extra = {}, after) {
   const r = await fetch(U('/studio/run'), { method: 'POST', body: JSON.stringify({ step, ...extra }) });
@@ -107,22 +103,22 @@ async function run(step, extra = {}, after) {
     $('log').textContent = j.log; $('log').scrollTop = $('log').scrollHeight;
     if (j.done) {
       $('bJobs').textContent = '';
+      FAILED = j.code !== 0;
       await refreshStatus();
       if (after && j.code === 0) await after();
-      say(j.code === 0 ? `${label}: done.` : `${label} failed (exit ${j.code}): see the log in the Build tab.`, j.code !== 0);
+      say(j.code === 0 ? `${label}: done.` : `${label} failed: press Build failed at the top to see why.`, j.code !== 0);
       return j.code === 0;
     }
   }
   } finally { working('job' + job); }
 }
 const reloadChar = async () => { D = null; await show(tab); };
-$('tBuild').onclick = () => run('build', { character: cur.name }, reloadChar);
 $('tBuildAll').onclick = () => run('build', {}, reloadChar);
-$('tDraw').onclick = () => run('draw', { character: cur.name, flags: ['--parts'] }, async () => {
+const fromDrawing = () => run('draw', { character: cur.name, flags: ['--parts'] }, async () => {
   chars = chars.map((c) => (c.name === cur.name ? { ...c, parts: true } : c)); cur = chars.find((c) => c.name === cur.name);
   $('partsFrame').src = U(`/parts#${cur.dir}`); await reloadChar();
 });
-$('tPreview').onclick = () => run('draw', { character: cur.name, flags: ['--preview', '--turn'] }, showPreviews);
+const previews = () => run('draw', { character: cur.name, flags: ['--preview', '--turn'] }, showPreviews);
 async function showPreviews() {
   const list = await (await fetch(U(`/studio/previews/${encodeURIComponent(cur.name)}`))).json();
   const b = document.createElement('div'); b.className = 'previews';
@@ -143,4 +139,3 @@ $('tRive').onclick = async () => {
   if (go === 'one') run('rive', { character: cur.name }, reloadChar);
   if (go === 'all') run('rive', {}, reloadChar);
 };
-$('tNew').onclick = () => newCharacter();

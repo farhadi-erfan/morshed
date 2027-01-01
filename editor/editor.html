@@ -92,7 +92,7 @@
     <span class="sep"></span>
     <button class="b ib" id="tShapes" data-icon="shapes" title="Edit its shapes (E, or double-click it)" aria-label="Edit shapes"></button><button class="b ib" id="tSplit" data-icon="split" title="Split it into two parts (S)" aria-label="Split"></button>
     <span class="grow"></span>
-    <button class="b" id="colorsBtn" data-icon="colours" title="Colours: near and far limbs, and other looks for the same drawing">Colours</button><button class="b ib" id="handsBtn" data-icon="hand" title="Two-sided hands: a palm and a back, turning with the arm" aria-label="Two-sided hands"></button>
+    <button class="b ib" id="drawBtn" data-icon="redraw" title="From drawing: draw this character again from its drawing and refresh its parts. Parts you edited by hand keep their edits." aria-label="From drawing" hidden></button><button class="b ib" id="previewBtn" data-icon="previews" title="Previews: the drawing beside its reference, and every view" aria-label="Previews" hidden></button><button class="b" id="colorsBtn" data-icon="colours" title="Colours: near and far limbs, and other looks for the same drawing">Colours</button><button class="b ib" id="handsBtn" data-icon="hand" title="Two-sided hands: a palm and a back, turning with the arm" aria-label="Two-sided hands"></button>
     <button class="b agent" id="askPart" title="Ask the assistant to split a part in two, redraw or recolour parts, or add new ones (a frowning mouth, a winking eye), about the selected part if any. You see a preview first.">✦ Ask</button>
   </div>
   <div id="wrap"><canvas id="cv" aria-label="The parts on the stage: drag to move, wheel to scale, Shift+wheel to rotate"></canvas></div>
@@ -1248,7 +1248,7 @@ function saveButton() {
 }
 setInterval(saveButton, 200);
 // The studio says when the saved layout is in the character.
-addEventListener('message', (ev) => { if (ev.source === parent && ev.data && ev.data.rigkit === 'parts-applied') { SAVING = ''; saveButton(); if (ev.data.ok && !dirty) loadLayers({ quiet: true }); ev.data.ok ? savedSay('Saved, in every tab.') : status('Saved, but applying it failed: ' + (ev.data.error || 'see the Build tab')); } });
+addEventListener('message', (ev) => { if (ev.source === parent && ev.data && ev.data.rigkit === 'parts-applied') { SAVING = ''; saveButton(); if (ev.data.ok && !dirty) loadLayers({ quiet: true }); ev.data.ok ? savedSay('Saved, in every tab.') : status('Saved, but applying it failed: ' + (ev.data.error || 'press Build failed at the top to see why')); } });
 $('refop').oninput = draw; $('refTop').onchange = draw;
 $('char').onchange = async () => { if (!dirty || (await UI.confirm('Discard the unsaved changes?', 'The changes to these parts aren\'t saved.', { ok: 'Discard', danger: true }))) open($('char').value); else $('char').value = ch; };
 addEventListener('resize', () => { fit(); draw(); });
@@ -1258,7 +1258,7 @@ addEventListener('beforeunload', (ev) => { if (dirty) ev.preventDefault(); });
 (async () => {
   const list = await (await fetch(U('/characters'))).json();
   for (const c of list) $('char').add(new Option(c, c));
-  if (!list.length) return status('No parts to edit yet: press From drawing in the Build tab.');
+  if (!list.length) return status('No parts to edit yet: press From drawing above.');
   const start = decodeURIComponent(location.hash.slice(1));
   $('char').value = list.includes(start) ? start : list[0];
   open($('char').value);
@@ -1277,6 +1277,9 @@ if (window.top !== window) document.body.classList.add('embedded');
 UI.resizable($('left'), { key: 'pLeft', edge: 'right' }); UI.resizable($('right'), { key: 'pRight', edge: 'left', min: 210 });
 
 // Colour variants live in the studio (it builds and previews them).
+// The character's drawing (the studio says whether it has one).
+for (const [id, msg] of [['drawBtn', 'from-drawing'], ['previewBtn', 'previews']]) document.getElementById(id).onclick = () => parent.postMessage({ rigkit: msg }, location.origin);
+addEventListener('message', (ev) => { if (ev.source === parent && parent !== window && ev.data && ev.data.rigkit === 'has-drawing') for (const id of ['drawBtn', 'previewBtn']) document.getElementById(id).hidden = !ev.data.on; });
 (() => { const b = document.getElementById('handsBtn'); if (parent === window) { b.hidden = true; return; } b.onclick = () => parent.postMessage({ rigkit: 'hands' }, '*'); })();
 (() => { const b = document.getElementById('colorsBtn'); if (!b) return; if (parent === window) { b.hidden = true; return; } b.onclick = () => parent.postMessage({ rigkit: 'colors' }, '*'); })();
 </script>

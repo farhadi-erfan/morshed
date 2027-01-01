@@ -1,5 +1,5 @@
 // The checks beyond the art stamps (stamp.js), shared by `rigkit check` and
-// the studio's Build tab: part renames, behavior files, and the behavior
+// the studio's Built window: part renames, behavior files, and the behavior
 // outputs the app loads. Rows as stamp.check's: {name, riv (the file), problem,
 // note, ok?, character?}; problem null means it's fine.
 'use strict';

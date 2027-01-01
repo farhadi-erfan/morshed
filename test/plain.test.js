@@ -8,7 +8,7 @@ const cases = {
   "cat isn't built: rigkit build cat": "cat isn't built: press Build",
   'arm: no such part in parts/ any more (draw.py changed?); its edit is kept but not shown': 'arm: no such part in the parts any more; its edit is kept but not shown',
   'edits/parts.json: "x" has no shapes (edits/parts/x.svg); skipped': '"x" has no shapes; skipped',
-  'cat has no parts/layout.json: run draw.py --parts (rigkit draw)': 'cat has no parts: press From drawing in the Build tab',
+  'cat has no parts/layout.json: run draw.py --parts (rigkit draw)': 'cat has no parts: press From drawing in the Parts tab',
   'no image provider is ready: set OPENAI_API_KEY or GEMINI_API_KEY in the project’s .env': 'no image provider is ready: add an OpenAI or Gemini key in the Project tab',
   'no rigkit.config.js in this folder: the Rig joints and Animate tabs need one (rigkit init makes it)': "this folder isn't a rigkit project: the Rig joints and Animate tabs need one",
   'updated pivots.json, poses.json, labels.json': 'updated joints, animations, layer names',

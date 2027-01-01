@@ -74,10 +74,12 @@ addEventListener('message', (ev) => {
 // in it right away (no separate Build), then tell the Parts tab.
 addEventListener('message', (ev) => {
   if (ev.source === $('partsFrame').contentWindow && ev.data && ev.data.rigkit === 'colors' && cur && !cur.noConfig) { colorsDialog(cur.name); return; }
+  if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.rigkit === 'from-drawing') { const why = unsavedHere(); if (why) return toast(`Save or undo first: ${why}.`); fromDrawing(); return; }
+  if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.rigkit === 'previews') { previews(); return; }
   if (ev.source === $('partsFrame').contentWindow && ev.data && ev.data.rigkit === 'hands' && cur && !cur.noConfig) { handsDialog(); return; }
   if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.rigkit !== 'parts-saved' || !cur || cur.noConfig) return;
   const tell = (ok, error) => $('partsFrame').contentWindow.postMessage({ rigkit: 'parts-applied', ok, error }, '*');
-  run('build', { character: cur.name }, async () => { D = null; }).then((ok) => tell(!!ok, ok ? null : 'see the Build tab'));
+  run('build', { character: cur.name }, async () => { D = null; }).then((ok) => tell(!!ok, ok ? null : 'press Build failed at the top to see why'));
 });
 // A part renamed in the Parts tab's Layers: the other tabs reload the character.
 addEventListener('message', (ev) => {

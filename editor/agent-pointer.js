@@ -60,7 +60,6 @@ const AgentPointer = (() => {
     },
     assets: () => spot($('asGrid')) || spot($('tab-assets')),
     project: () => spot($('pjPage')),
-    build: () => spot($('tab-build')),
   };
   const elsewhere = () => (place.character && cur && place.character !== cur.name ? 'character' : place.tab !== tab ? 'tab' : '');
   function words() {
@@ -71,7 +70,7 @@ const AgentPointer = (() => {
       parts: `drawing ${part || who || 'parts'}`, rig: `setting ${part ? `${part}'s joint` : 'joints'}`,
       animate: `animating ${[state, part].filter(Boolean).join(': ') || who}`, behavior: 'editing the behavior',
       generate: place.making ? `making ${place.making > 1 ? `${place.making} pictures` : 'a picture'}` : 'working on pictures',
-      scenarios: 'editing the scenario', assets: 'sorting assets', project: 'changing settings', build: 'building',
+      scenarios: 'editing the scenario', assets: 'sorting assets', project: 'changing settings',
     }[place.tab] || 'working';
     const name = place.by === 'mcp' || place.agent ? 'Assistant' : place.by === 'cli' ? 'Command' : 'Outside edit';
     return `${name}: ${what}${far === 'character' && !what.includes(who) ? ` (${who})` : ''}`;

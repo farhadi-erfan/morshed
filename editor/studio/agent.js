@@ -29,7 +29,7 @@ function assistantWho(task) {
   else { who.classList.remove('busy'); aiLabel(); }
 }
 let AGL = null, AGL_AT = null; // AGL_AT: the last call already seen (null before the first message)
-const TOOL_TAB = { rigkit_anim: 'animate', rigkit_parts: 'parts', rigkit_rig: 'rig', rigkit_behavior: 'behavior', rigkit_build: 'build' }; // the rest follow their change (onChange)
+const TOOL_TAB = { rigkit_anim: 'animate', rigkit_parts: 'parts', rigkit_rig: 'rig', rigkit_behavior: 'behavior' }; // the rest follow their change (onChange)
 // What the agent is doing, in words: "animating cat" rather than its raw tool call.
 const TOOL_WORDS = { anim: 'animating', parts: 'editing parts of', rig: 'rigging', build: 'building', behavior: 'editing the behavior of', render_frame: 'looking at', verify: 'checking', status: 'checking', generate: 'making images for', reference: 'setting up a reference for', new_character: 'starting', source: 'working on images for', project: 'changing the project settings', import: 'importing', export: 'exporting' };
 function agentWhat(l) {

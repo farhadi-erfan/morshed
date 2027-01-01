@@ -13,7 +13,7 @@ async function gitWatch() {
     chip.title = `Saves go to ${GIT.draft} (never ${GIT.base}) in ${GIT.repo}${GIT.pr ? `; pull request ${GIT.pr.url}` : ''}${GIT.error ? `\n${GIT.error}` : ''}`;
     if (GIT.pr) chip.href = GIT.pr.url; else chip.removeAttribute('href');
   }
-  if (tab === 'build') remoteCards();
+  if (buildOpen()) remoteCards();
 }
 async function remoteCards() {
   const box = $('bRemote'); if (!box) return;

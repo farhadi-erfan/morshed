@@ -49,7 +49,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
   const rebuild = (files) => {
     try { known = require('../config').load(config).characters; } catch (e) { /* that change broke it: the build says how */ }
     for (const f of files) {
-      if (path.basename(f) === 'behavior.json') continue; // read as it is; its own build is the Build tab's
+      if (path.basename(f) === 'behavior.json') continue; // read as it is; its own build is in the Built window
       const c = known.find((x) => f.startsWith(path.dirname(x.rig) + path.sep));
       if (c && fs.existsSync(c.rig)) due.add(c.name);
     }

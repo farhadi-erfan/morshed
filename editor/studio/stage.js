@@ -164,7 +164,7 @@ async function editKeyShape(part, file, label, key) {
   ed.say(made.created ? `"${key}" starts as ${label}'s drawing: move its points into the new shape. Adding or removing points stops it blending.` : `${label}'s key shape "${key}": move its points.`);
 }
 async function isolatePart(part, file = null) {
-  if (!cur.parts) return say(`${cur.name} has no parts to edit yet: press From drawing in the Build tab.`, true);
+  if (!cur.parts) return say(`${cur.name} has no parts to edit yet: press From drawing in the Parts tab.`, true);
   if (A.playing && A.p) pause();
   const runs = baseRuns(part);
   if (!runs.length) return say(`${labelOf(part)} has no art of its own to edit (its children do)`, true);

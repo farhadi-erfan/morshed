@@ -37,7 +37,7 @@ if (!pw) { console.log('agent pointer: skipped (run `rigkit render --setup` to t
       if (near) { const ok = await page.evaluate(([q, sel]) => { const r = document.querySelector(sel).getBoundingClientRect(); return q.x >= r.left - 2 && q.x <= r.right + 2 && q.y >= r.top - 2 && q.y <= r.bottom + 2; }, [p, near]); assert.ok(ok, `${what}: at ${JSON.stringify(p)}, not on ${near}`); }
       return p;
     };
-    await page.evaluate(() => pickByName('pip', 'build'));
+    await page.evaluate(() => pickByName('pip', 'behavior'));
     did('rigkit_parts', 'pip', 'label', 'head', 'Head');
     const a = await see('drawing', 'a part', '#partsFrame');
     const want = await page.evaluate(() => { const f = $('partsFrame'), r = f.getBoundingClientRect(), p = f.contentWindow.partPoint('head'); return { x: r.left + p.x, y: r.top + p.y }; });
