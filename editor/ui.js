@@ -204,13 +204,13 @@
   }
 
   // Dropping a character file (.golzar) or animations (.ezati) anywhere imports it: the studio page
-  // does it (window.rigkitImport); a page inside it passes the file up. A page
+  // does it (window.morshedImport); a page inside it passes the file up. A page
   // can take a drop itself first (UI.onCharacterDrop(fn): fn(file, event) -> true when handled).
   const isChar = (f) => /\.(golzar|zip|ezati|ayish|modiri|hatami)$/i.test(f.name || ''); // characters; animations, limb mappings and behaviors for the open one
   const hasFiles = (e) => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes('Files');
   let ownDrop = null;
   function onCharacterDrop(fn) { ownDrop = fn; }
-  function importer() { try { if (window.rigkitImport) return window.rigkitImport; if (window.parent !== window && window.parent.rigkitImport) return window.parent.rigkitImport; } catch (e) { /* another origin */ } return null; }
+  function importer() { try { if (window.morshedImport) return window.morshedImport; if (window.parent !== window && window.parent.morshedImport) return window.parent.morshedImport; } catch (e) { /* another origin */ } return null; }
   if (typeof addEventListener === 'function') addEventListener('dragover', (e) => { if (hasFiles(e) && importer() && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
   if (typeof addEventListener === 'function') addEventListener('drop', async (e) => {
     if (!hasFiles(e) || e.defaultPrevented) return;
@@ -222,7 +222,7 @@
 
   // ---- panels: drag an edge to resize, double-click it (or Reset panels) for the usual size ----
   // resizable(el, {key, edge: 'right' | 'left' | 'top', min, max}): kept in this browser, per key.
-  const PANELS = [], PKEY = 'rigkit-panels';
+  const PANELS = [], PKEY = 'morshed-panels';
   const sizes = () => { try { return JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) { return {}; } };
   const fitted = () => window.dispatchEvent(new Event('resize'));
   function resizable(el, { key, edge = 'right', min = 170, max = 620 }) {

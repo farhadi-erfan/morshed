@@ -1,11 +1,11 @@
 // The studio's Behavior tab: each character's behavior (and the project's
 // multi-character ones) as a state machine graph, edited in place, checked as
-// you go, previewed with rigkit's behavior runner on the real characters, and
+// you go, previewed with morshed's behavior runner on the real characters, and
 // saved to the behavior file (<character>/behavior.json, or behavior.files in
-// rigkit.config.js). Uses the studio's globals: $, esc, say, cur, AI.
+// morshed.config.js). Uses the studio's globals: $, esc, say, cur, AI.
 (function () {
 'use strict';
-const U = (p) => (window.RIGKIT_BASE || '') + p; // under the studio's base path (rigkit editor --base)
+const U = (p) => (window.MORSHED_BASE || '') + p; // under the studio's base path (morshed editor --base)
 
 const BV = {
   data: null, // /studio/behavior: files, actions, events, vars, states
@@ -66,7 +66,7 @@ async function bOpen(id) {
   const f = BV.data.files.find((x) => x.id === id);
   if (!f) return;
   BV.id = id; $('bFile').value = id;
-  BV.doc = clone(f.doc || { 'rigkit-behavior': 1, actors: f.actors.slice(0, 1), nodes: {}, edges: [] });
+  BV.doc = clone(f.doc || { 'morshed-behavior': 1, actors: f.actors.slice(0, 1), nodes: {}, edges: [] });
   BV.past = []; BV.future = []; BV.sel = null; BV.prop = null;
   layout(BV.doc, false);
   BV.saved = JSON.stringify(BV.doc); // laid out: positions alone don't count as a change; nor does an untouched new file
@@ -132,7 +132,7 @@ async function bSave() {
   const f = bFileInfo(); f.exists = true; f.doc = clone(BV.doc);
   bOptions();
   $('bSave').title = `Save ${f.name}'s behavior (Ctrl/⌘ S); Build puts it in the app`;
-  say(`Saved to ${a.saved}${a.problems.errors.length ? ` (with ${a.problems.errors.length} problem${a.problems.errors.length > 1 ? 's' : ''}: rigkit check will fail until they're fixed)` : ''}. Build writes it for the app.`, !!a.problems.errors.length);
+  say(`Saved to ${a.saved}${a.problems.errors.length ? ` (with ${a.problems.errors.length} problem${a.problems.errors.length > 1 ? 's' : ''}: morshed check will fail until they're fixed)` : ''}. Build writes it for the app.`, !!a.problems.errors.length);
   bRender();
 }
 $('bSave').onclick = bSave;
@@ -240,7 +240,7 @@ const stepText = (s) => s.do === 'state' ? `${s.actor || '?'} ▸ ${s.state || '
 function problemsOf(d) {
   if (!d) return { errors: [], warnings: [] };
   const ctx = { states: BV.data.states, actions: BV.data.actions, events: BV.data.events, vars: BV.data.vars };
-  const r = rigkit.behavior.validate(d, ctx);
+  const r = morshed.behavior.validate(d, ctx);
   for (const a of d.actors || []) if (!BV.data.states[a]) r.errors.unshift(`actors: there's no character "${a}" in this project`);
   return r;
 }
@@ -602,7 +602,7 @@ function stepsEditor(pth, steps, ro) {
     const sp = [...pth, i];
     const row = el('div', { class: 'step' });
     const head = el('div', { class: 'row' });
-    head.append(sel(rigkit.behavior.STEPS, s.do, (v) => setAt(sp, v === 'wait' ? { do: 'wait', ms: 500 } : v === 'state' ? { do: 'state', actor: actors[0], state: '' } : v === 'together' ? { do: 'together', branches: [[], []] } : v === 'set' ? { do: 'set', var: '', value: 0 } : { do: v }), 'step'));
+    head.append(sel(morshed.behavior.STEPS, s.do, (v) => setAt(sp, v === 'wait' ? { do: 'wait', ms: 500 } : v === 'state' ? { do: 'state', actor: actors[0], state: '' } : v === 'together' ? { do: 'together', branches: [[], []] } : v === 'set' ? { do: 'set', var: '', value: 0 } : { do: v }), 'step'));
     const fields = [];
     const upd = (k, v) => edit((x) => { const o = at(x, sp); if (v === undefined || v === '') delete o[k]; else o[k] = v; });
     if (s.do === 'state') {
@@ -681,7 +681,7 @@ function edgeInspector(box, i, ro) {
     const setC = (k, v) => edit((x) => (x.edges[i].when[j][k] = v));
     box.append(el('div', { class: 'cond' }, [
       inp(c.var, (v) => setC('var', v.trim()), { list: 'bVarList', placeholder: 'var' }),
-      sel(rigkit.behavior.OPS, c.op || '==', (v) => setC('op', v)),
+      sel(morshed.behavior.OPS, c.op || '==', (v) => setC('op', v)),
       inp(JSON.stringify(c.value), (v) => setC('value', parseVal(v)), { placeholder: 'value', title: 'JSON: 1, true, "text"' }),
       el('button', { class: 'b', text: '✕', onclick: () => edit((x) => { x.edges[i].when.splice(j, 1); if (!x.edges[i].when.length) delete x.edges[i].when; }) }),
     ]));
@@ -742,7 +742,7 @@ async function bRunStart() {
     stage.append(box);
     try {
       const art = await artOf(a);
-      const p = rigkit.puppet(box.firstChild, { ...art, meta: { ...art.meta, name: `${art.meta.name}#b${++pvN}` } }, { blendMs: 110 });
+      const p = morshed.puppet(box.firstChild, { ...art, meta: { ...art.meta, name: `${art.meta.name}#b${++pvN}` } }, { blendMs: 110 });
       actors[a] = { setState: (s) => p.setState(s), puppet: p };
     } catch (e) { box.firstChild.textContent = '(not built)'; actors[a] = { setState() {} }; }
   }
@@ -756,7 +756,7 @@ async function bRunStart() {
       if (ctx.signal && ctx.signal.addEventListener) ctx.signal.addEventListener('abort', () => { clearTimeout(t); ok(false); });
     });
   }
-  BV.run = rigkit.behavior(clone(d), { actors, actions, vars: BV.pvars || {} });
+  BV.run = morshed.behavior(clone(d), { actors, actions, vars: BV.pvars || {} });
   const docEdges = shown().edges || [];
   BV.run.on('node', (n, from, via) => {
     BV.live = n;
@@ -784,7 +784,7 @@ $('bStop').onclick = bStop;
 // ---- the assistant -----------------------------------------------------------------------------
 function bChatHeader() {
   const c = AI && AI.chat;
-  $('bChatWho').innerHTML = !c ? 'The assistant needs a rigkit project.'
+  $('bChatWho').innerHTML = !c ? 'The assistant needs a Morshed project.'
     : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
     : c.kind === 'command' ? 'Uses your project\'s chat command.'
     : c.ready ? `${esc(c.label)}: it sees this behavior, the actors' states and the project's actions and events, and proposes a revised behavior. Each message is one paid request; nothing changes until you Apply.`

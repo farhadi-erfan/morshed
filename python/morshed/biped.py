@@ -35,7 +35,7 @@ def front(P, J, mouths=None, prefix=''):
     prefix: for another front-like view of the same character (a three-quarter
     or back view): every part is named prefix + its front name
     ("quarter_armL", the root "quarter_rig"), so names stay unique and the
-    preset's poses reach it (rigkit's viewkinds.js maps the names)."""
+    preset's poses reach it (morshed's viewkinds.js maps the names)."""
     a = lambda n: P.get(n, [])
     mouth = lambda n: a(f'mouth-{n}') or a('mouth-flat')
     mouths = mouths or {'mSmile': mouth('smile'), 'mFlat': mouth('flat'), 'mWavy': mouth('wavy'),

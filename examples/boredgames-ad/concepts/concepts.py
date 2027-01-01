@@ -12,8 +12,8 @@ from shapely import affinity
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'python'))
-from rigkit.vec import set_style, poly_d  # noqa: E402
-from rigkit.preview import render  # noqa: E402
+from morshed.vec import set_style, poly_d  # noqa: E402
+from morshed.preview import render  # noqa: E402
 
 INK = '#2B2233'
 LINE = 5
@@ -245,7 +245,7 @@ def mouth(kind, x, y, w, e):
 
 
 def _pts(d):
-    from rigkit.vec import sample
+    from morshed.vec import sample
     return sample(d, 2)[0]
 
 

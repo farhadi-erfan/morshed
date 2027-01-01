@@ -13,7 +13,7 @@
 // segments, in the same order: move points, don't add or remove them) and puts
 // what the player needs in meta.dynamic. The animated SVG keys the amounts as
 // CSS custom properties (--rk-k-<key> on the part, keyframed like any channel),
-// and the runtime (runtime/rigkit.js) blends the points each frame from them,
+// and the runtime (runtime/morshed.js) blends the points each frame from them,
 // so state changes, seeking and the render clock stay the CSS animation's.
 'use strict';
 

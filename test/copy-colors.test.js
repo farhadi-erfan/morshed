@@ -10,11 +10,11 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-copy-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-copy-'));
 const P = path.join(tmp, 'p');
-fs.cpSync(ROOT, P, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|mocap|rigkit-verify|rigkit-render|rigkit-versions|characters)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, P, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|morshed-versions|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(P, '.env'), { force: true });
-const cli = (...a) => { const r = spawnSync('node', [path.join(P, 'bin/rigkit.js'), ...a], { cwd: P, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`rigkit ${a.join(' ')}: ${r.stderr}`); return r.stdout; };
+const cli = (...a) => { const r = spawnSync('node', [path.join(P, 'bin/morshed.js'), ...a], { cwd: P, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`morshed ${a.join(' ')}: ${r.stderr}`); return r.stdout; };
 const poses = (n) => JSON.parse(fs.readFileSync(path.join(P, `examples/${n}/edits/poses.json`), 'utf8'));
 
 try {
@@ -51,7 +51,7 @@ try {
   assert.throws(() => cli('parts', 'cat', 'slot', 'x', '--colors', '#123456'), /has no #123456/, 'only colours the character has');
   assert.throws(() => cli('parts', 'cat', 'slot', 'fur', 'option', 'bad', '#111111,#222222,#333333'), /at most 2/);
   cli('build', '--only', 'cat');
-  const file = path.join(P, 'examples/build/cat.rigkit.js');
+  const file = path.join(P, 'examples/build/cat.morshed.js');
   delete require.cache[file];
   const art = require(file);
   assert.deepStrictEqual(Object.keys(art.meta.colors.fur.options).sort(), ['drawn', 'ginger']);
@@ -61,9 +61,9 @@ try {
   const props = {};
   const fake = { style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } } };
   global.window = global; // the runtime attaches to globalThis
-  delete require.cache[require.resolve(path.join(P, 'js/runtime/rigkit.js'))];
-  require(path.join(P, 'js/runtime/rigkit.js'));
-  const proto = Object.values(global.rigkit).find((v) => typeof v === 'function' && v.prototype && v.prototype.setColors);
+  delete require.cache[require.resolve(path.join(P, 'js/runtime/morshed.js'))];
+  require(path.join(P, 'js/runtime/morshed.js'));
+  const proto = Object.values(global.morshed).find((v) => typeof v === 'function' && v.prototype && v.prototype.setColors);
   const one = proto ? Object.assign(Object.create(proto.prototype), { art, svg: fake }) : null;
   if (one) {
     one.setColors({ fur: 'ginger' });
@@ -84,12 +84,12 @@ try {
   if (process.exitCode) return;
   const { serve } = require(path.join(P, 'js/lib/serve'));
   const log = console.log; console.log = () => {};
-  const s = await new Promise((ok) => { const x = serve({ root: P, out: '', port: 0, page: 'editor/studio.html', config: path.join(P, 'rigkit.config.js') }); x.on('listening', () => ok(x)); });
+  const s = await new Promise((ok) => { const x = serve({ root: P, out: '', port: 0, page: 'editor/studio.html', config: path.join(P, 'morshed.config.js') }); x.on('listening', () => ok(x)); });
   console.log = log;
   const url = (p) => `http://127.0.0.1:${s.address().port}${p}`;
   const post = async (p, body) => { const r = await fetch(url(p), { method: 'POST', body }); const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { j = { error: t }; } if (!r.ok && !j.error) j.error = t || r.statusText; return j; };
   try {
-    const C = require(path.join(P, 'js/lib/config')), cfg = C.load(path.join(P, 'rigkit.config.js'));
+    const C = require(path.join(P, 'js/lib/config')), cfg = C.load(path.join(P, 'morshed.config.js'));
     const up = await post('/studio/motion-upload?name=walk.bvh', require(path.join(P, 'js/lib/bvhout')).exportBvh(cfg, cfg.characters.find((c) => c.name === 'cat'), 'walk', {}).text);
     assert.ok((await post('/studio/motion-upload?name=walk.piv', 'x')).error, 'Pivot files aren\u2019t read');
     assert.ok(/^[\w.-]+\.bvh$/.test(up.token), JSON.stringify(up));

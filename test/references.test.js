@@ -11,14 +11,14 @@ const http = require('http');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-refs-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|mocap|rigkit-verify|rigkit-render|characters)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-refs-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(tmp, '.env'), { force: true });
 const S = require(path.join(tmp, 'js/lib/source'));
 const ACT = require(path.join(tmp, 'js/lib/actions'));
 const OPS = require(path.join(tmp, 'js/lib/ops'));
 const PNG = fs.readFileSync(path.join(ROOT, 'docs/examples.png'));
-const ctx = { config: path.join(tmp, 'rigkit.config.js'), root: tmp, by: 'test' };
+const ctx = { config: path.join(tmp, 'morshed.config.js'), root: tmp, by: 'test' };
 const dir = path.join(tmp, 'examples/cat');
 
 (async () => {
@@ -76,9 +76,9 @@ const dir = path.join(tmp, 'examples/cat');
       const st = await fetch(`${U}/studio/import-ref`, { method: 'POST', body: JSON.stringify({ character: 'mouse', url: `http://127.0.0.1:${site.address().port}/style.png`, licence: 'CC BY 4.0' }) });
       assert.ok(st.ok, await st.clone().text());
       assert.strictEqual((await st.json()).ref.licence, 'CC BY 4.0');
-      const im = await call('rigkit_source', { character: 'mouse', args: ['import', 'docs/topdown.png', '--note', 'a layout idea'] });
+      const im = await call('morshed_source', { character: 'mouse', args: ['import', 'docs/topdown.png', '--note', 'a layout idea'] });
       assert.ok(!im.isError && /kept source\/media\/topdown\.png/.test(im.content[0].text), im.content[0].text);
-      const gen = await call('rigkit_generate', { character: 'mouse', prompt: 'mouse in that style', provider: 'placeholder', references: ['style.png', 'topdown.png'] });
+      const gen = await call('morshed_generate', { character: 'mouse', prompt: 'mouse in that style', provider: 'placeholder', references: ['style.png', 'topdown.png'] });
       assert.ok(!gen.isError, gen.content[0].text);
       const last = S.read(path.join(tmp, 'examples/mouse')).generations.slice(-1)[0];
       assert.deepStrictEqual(last.references, ['source/media/style.png', 'source/media/topdown.png']);

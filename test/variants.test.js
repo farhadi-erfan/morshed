@@ -14,15 +14,15 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-variants-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-variants-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
-const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
+const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
 const cat = path.join(tmp, 'examples', 'cat');
 const C = require(path.join(tmp, 'js/lib/config'));
 const PE = require(path.join(tmp, 'js/lib/partedits'));
 const { resolve, partsOf } = require(path.join(tmp, 'js/lib/states'));
-const cfgOf = () => C.load(path.join(tmp, 'rigkit.config.js'));
+const cfgOf = () => C.load(path.join(tmp, 'morshed.config.js'));
 const chOf = () => cfgOf().characters.find((c) => c.name === 'cat');
 
 try {
@@ -79,7 +79,7 @@ try {
   // It builds (SVG).
   r = rk('build', 'cat');
   assert.ok(r.ok, r.out);
-  const built = fs.readFileSync(path.join(tmp, 'examples', 'build', 'cat.rigkit.js'), 'utf8');
+  const built = fs.readFileSync(path.join(tmp, 'examples', 'build', 'cat.morshed.js'), 'utf8');
   assert.ok(built.includes('torso_puffed') && built.includes('torso_drawn'), 'the build has both looks');
 
   // ---- showing the drawing in a state, dropping the variant -------------------------

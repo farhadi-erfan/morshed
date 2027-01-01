@@ -1,11 +1,11 @@
 # A character: one or more views (front, side, ...), each a tree of pivoted
 # parts holding vector art. Draw in stage pixels (any canvas size; the
 # examples use 700 x 1000, the size of their reference images), then export to
-# <name>.rig.json for the Node builder (rigkit build), which makes the
+# <name>.rig.json for the Node builder (morshed build), which makes the
 # animated SVG (and, only if asked, the optional Rive fallback file).
 #
-#   from rigkit import Character, Part, Mask
-#   from rigkit.vec import fill, ellipse
+#   from morshed import Character, Part, Mask
+#   from morshed.vec import fill, ellipse
 #
 #   head = Part('head', (350, 400), [fill(ellipse(350, 300, 120, 110), '#FCB656')])
 #   cat = Character('cat', box=(120, 140), scale=124 / 818, stroke_scale=2.2)
@@ -23,7 +23,7 @@ from .vec import to_cubics, bbox
 
 class Part:
     """A named pivot. `children` are art (SVG <path> element strings, as made
-    by rigkit.vec) and other Parts, listed back to front. Nested lists are
+    by morshed.vec) and other Parts, listed back to front. Nested lists are
     flattened, and None entries are skipped, so optional pieces are easy.
 
     opacity: resting opacity (0 for parts that states switch on, like an
@@ -198,7 +198,7 @@ class Character:
     def rig(self):
         """The exported description (what <name>.rig.json holds)."""
         return {
-            'rigkit': 1,
+            'morshed': 1,
             'name': self.name,
             'box': list(self.box),
             'feet': list(self.feet),
@@ -396,7 +396,7 @@ class Character:
         return out
 
     def parts(self, folder=None):
-        """One SVG per part plus layout.json, for the editor (rigkit editor).
+        """One SVG per part plus layout.json, for the editor (morshed editor).
         Entries: [name, left, top, scale, rotate, group] plus, for an option
         of a group other than the views in a character with several views,
         the view it belongs to.

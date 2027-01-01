@@ -1,8 +1,8 @@
-// rigkit as a desktop app: the home page (your projects) in a window, each
-// project's studio opened with the project's own rigkit when it has one
+// morshed as a desktop app: the home page (your projects) in a window, each
+// project's studio opened with the project's own morshed when it has one
 // (js/lib/home.js), native Open dialogs, a menu with recent projects, project
 // files opened from Finder or the command line, and an update offer when a
-// project needs a newer rigkit than the app's.
+// project needs a newer morshed than the app's.
 'use strict';
 const path = require('path');
 const { spawn } = require('child_process');
@@ -10,7 +10,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = requir
 const L = require('./lib');
 const U = require('./update');
 
-// A downloaded rigkit that doesn't load is put aside, and the app starts again on the one before it.
+// A downloaded morshed that doesn't load is put aside, and the app starts again on the one before it.
 const home = (() => { try { return require(path.join(L.KIT, 'js', 'lib', 'home')); } catch (e) { if (L.KIT === L.OWN || !U.reject(L.KIT)) throw e; app.relaunch(); app.exit(0); return null; } })();
 
 const mac = process.platform === 'darwin';
@@ -53,8 +53,8 @@ function newWindow(url = base + '/') {
   return w;
 }
 
-// Before a project opens: a project file saved by a newer rigkit stops here;
-// a project whose own rigkit is newer than the app's opens, with an offer to update.
+// Before a project opens: a project file saved by a newer morshed stops here;
+// a project whose own morshed is newer than the app's opens, with an offer to update.
 function checkVersions(id, w) {
   const p = home.get(id);
   if (!p) return true;
@@ -95,7 +95,7 @@ function shownIn(w) { const m = w && !w.isDestroyed() && /\/p\/([0-9a-f]{10})\//
 function again(project) { app.relaunch({ args: [...process.argv.slice(1).filter((a) => a.startsWith('-')), ...(project ? [project] : [])] }); app.quit(); }
 
 let updating = false;
-// The installed app: see if there's a newer rigkit, get it, start again on it.
+// The installed app: see if there's a newer morshed, get it, start again on it.
 async function updateInstalled(w, project, { asked = false } = {}) {
   if (updating) return;
   updating = true;
@@ -133,7 +133,7 @@ function act(item) {
     case 'home': if (w) w.loadURL(base + '/'); else newWindow(); break;
     case 'window': newWindow(); break;
     case 'update': update(w); break;
-    case 'docs': shell.openExternal('https://github.com/farhadi-erfan/rigkit#readme'); break;
+    case 'docs': shell.openExternal('https://github.com/farhadi-erfan/morshed#readme'); break;
   }
 }
 function build(items) { return items.map((it) => { const o = { ...it }; delete o.action; delete o.id; if (it.submenu) o.submenu = build(it.submenu); if (it.action) o.click = () => act(it); return o; }); }

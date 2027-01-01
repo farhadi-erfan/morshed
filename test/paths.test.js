@@ -1,8 +1,8 @@
 // Path editing (isolation mode): a part's edited shapes remember the drawing
 // they were made on ("drawn" in edits/parts.json), so when draw.py draws the
-// part differently the build, rigkit check, the CLI and the studio say so;
+// part differently the build, morshed check, the CLI and the studio say so;
 // Revert to drawing drops the edit, Keep takes today's drawing. The CLI
-// (rigkit parts <char> path | edited | revert | keep), the server routes, and
+// (morshed parts <char> path | edited | revert | keep), the server routes, and
 // the pages. On a temporary copy of the repo (the example cat).
 //   node test/paths.test.js
 'use strict';
@@ -13,10 +13,10 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-paths-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-paths-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
-const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
+const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
 const cat = path.join(tmp, 'examples', 'cat');
 const PE = require(path.join(tmp, 'js/lib/partedits'));
 const OPS = require(path.join(tmp, 'js/lib/ops'));
@@ -52,7 +52,7 @@ try {
   assert.ok(/torso\s+DRAWING CHANGED/.test(r.out), r.out);
   r = rk('build', 'cat');
   assert.ok(r.ok && /draw\.py draws torso differently since its shapes were edited; the edit is kept/.test(r.out), r.out);
-  assert.ok(fs.readFileSync(path.join(tmp, 'examples', 'build', 'cat.rigkit.js'), 'utf8').length > 1000);
+  assert.ok(fs.readFileSync(path.join(tmp, 'examples', 'build', 'cat.morshed.js'), 'utf8').length > 1000);
   r = rk('check');
   assert.ok(/note\s+cat torso shapes: .*draws torso differently/.test(r.out), r.out);
   r = rk('parts', 'cat', 'keep', 'torso');
@@ -89,7 +89,7 @@ try {
   redraw();
   const { serve } = require(path.join(tmp, 'js/lib/serve'));
   const log = console.log; console.log = () => {};
-  const s = await new Promise((ok) => { const x = serve({ root: tmp, out: '', port: 0, page: 'editor/studio.html', config: path.join(tmp, 'rigkit.config.js') }); x.on('listening', () => ok(x)); });
+  const s = await new Promise((ok) => { const x = serve({ root: tmp, out: '', port: 0, page: 'editor/studio.html', config: path.join(tmp, 'morshed.config.js') }); x.on('listening', () => ok(x)); });
   try {
     const base = `http://127.0.0.1:${s.address().port}`;
     const id = encodeURIComponent('examples/cat');
@@ -107,13 +107,13 @@ try {
     res = await fetch(`${base}/drawing/${id}/torso?do=nope`, { method: 'POST' });
     assert.strictEqual(res.status, 400);
     // The pages: isolation from the Parts layout and the Animate stage.
-    const editor = await (await fetch(`${base}/rigkit/editor/editor.html`)).text();
-    for (const f of ["cv.addEventListener('dblclick'", "rigkit !== 'isolate'", 'ShapeEditor.open', 'function splitOff', 'function breakUp', 'function vdrawnShow', 'Reattach to the drawing', 'RIGKIT_READY = name']) assert.ok(editor.includes(f), f);
+    const editor = await (await fetch(`${base}/morshed/editor/editor.html`)).text();
+    for (const f of ["cv.addEventListener('dblclick'", "morshed !== 'isolate'", 'ShapeEditor.open', 'function splitOff', 'function breakUp', 'function vdrawnShow', 'Reattach to the drawing', 'MORSHED_READY = name']) assert.ok(editor.includes(f), f);
     const studio = await require('./page-text').served(base);
     for (const f of ["$('aStage').addEventListener('dblclick'", 'async function isolatePart', 'function partUnder']) assert.ok(studio.includes(f), f);
   } finally { s.close(); console.log = log; }
-  const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'rigkit.js'), 'help'], { encoding: 'utf8' }).stdout;
-  for (const cmd of ['path <part> <i> --d', 'edited', 'revert <part> | keep <part>']) assert.ok(help.includes(cmd), `rigkit help names ${cmd}`);
+  const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'morshed.js'), 'help'], { encoding: 'utf8' }).stdout;
+  for (const cmd of ['path <part> <i> --d', 'edited', 'revert <part> | keep <part>']) assert.ok(help.includes(cmd), `morshed help names ${cmd}`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

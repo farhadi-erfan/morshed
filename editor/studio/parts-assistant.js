@@ -9,7 +9,7 @@ async function pOpen() {
   if (!D) return;
   const keep = $('pView').value;
   $('pView').innerHTML = ''; for (const v of D.views) $('pView').add(new Option(viewLabel(v), v));
-  $('pView').onchange = () => { try { $('partsFrame').contentWindow.postMessage({ rigkit: 'show-view', view: $('pView').value }, location.origin); } catch (e) { /* not open */ } };
+  $('pView').onchange = () => { try { $('partsFrame').contentWindow.postMessage({ morshed: 'show-view', view: $('pView').value }, location.origin); } catch (e) { /* not open */ } };
   if (D.views.includes(keep)) $('pView').value = keep;
   const c = AI && AI.chat;
   $('pChatWho').innerHTML = !c ? '' : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
@@ -67,23 +67,23 @@ async function partsTo(dir) {
 }
 // Generate's "Open in Parts".
 addEventListener('message', (ev) => {
-  if (ev.source !== $('genFrame').contentWindow || !ev.data || ev.data.rigkit !== 'open-tab') return;
+  if (ev.source !== $('genFrame').contentWindow || !ev.data || ev.data.morshed !== 'open-tab') return;
   if (ev.data.tab === 'parts') partsTo(cur.dir);
 });
 // Save layout in the Parts tab: build the character so the saved layout is
 // in it right away (no separate Build), then tell the Parts tab.
 addEventListener('message', (ev) => {
-  if (ev.source === $('partsFrame').contentWindow && ev.data && ev.data.rigkit === 'colors' && cur && !cur.noConfig) { colorsDialog(cur.name); return; }
-  if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.rigkit === 'from-drawing') { const why = unsavedHere(); if (why) return toast(`Save or undo first: ${why}.`); fromDrawing(); return; }
-  if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.rigkit === 'previews') { previews(); return; }
-  if (ev.source === $('partsFrame').contentWindow && ev.data && ev.data.rigkit === 'hands' && cur && !cur.noConfig) { handsDialog(); return; }
-  if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.rigkit !== 'parts-saved' || !cur || cur.noConfig) return;
-  const tell = (ok, error) => $('partsFrame').contentWindow.postMessage({ rigkit: 'parts-applied', ok, error }, '*');
+  if (ev.source === $('partsFrame').contentWindow && ev.data && ev.data.morshed === 'colors' && cur && !cur.noConfig) { colorsDialog(cur.name); return; }
+  if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.morshed === 'from-drawing') { const why = unsavedHere(); if (why) return toast(`Save or undo first: ${why}.`); fromDrawing(); return; }
+  if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.morshed === 'previews') { previews(); return; }
+  if (ev.source === $('partsFrame').contentWindow && ev.data && ev.data.morshed === 'hands' && cur && !cur.noConfig) { handsDialog(); return; }
+  if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'parts-saved' || !cur || cur.noConfig) return;
+  const tell = (ok, error) => $('partsFrame').contentWindow.postMessage({ morshed: 'parts-applied', ok, error }, '*');
   run('build', { character: cur.name }, async () => { D = null; }).then((ok) => tell(!!ok, ok ? null : 'press Build failed at the top to see why'));
 });
 // A part renamed in the Parts tab's Layers: the other tabs reload the character.
 addEventListener('message', (ev) => {
-  if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.rigkit !== 'parts-renamed') return;
+  if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'parts-renamed') return;
   D = null; refreshStatus();
   say(`Renamed ${ev.data.from} to ${ev.data.to}; every tab follows.`);
 });
@@ -91,11 +91,11 @@ addEventListener('message', (ev) => {
 // the part's view, with the part named in the message box.
 // The view Parts shows: the assistant works on the same one.
 addEventListener('message', (ev) => {
-  if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.rigkit !== 'view-shown') return;
+  if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'view-shown') return;
   if ([...$('pView').options].some((o) => o.value === ev.data.view)) $('pView').value = ev.data.view;
 });
 addEventListener('message', async (ev) => {
-  if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.rigkit !== 'ask-part') return;
+  if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'ask-part') return;
   await asstOpen('parts', { focus: false });
   const part = String(ev.data.part || '');
   if (ev.data.view && [...$('pView').options].some((o) => o.value === ev.data.view)) $('pView').value = ev.data.view;

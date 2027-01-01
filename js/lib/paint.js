@@ -1,5 +1,5 @@
 // Appearance edits: colours and outline widths, from the studio's Appearance
-// panel or `rigkit parts <char> paint | palette`, merged into the rig by the
+// panel or `morshed parts <char> paint | palette`, merged into the rig by the
 // build (after the parts edits and renames), so the SVG and the Rive file both
 // get them. draw.py stays the source of the shapes.
 //
@@ -27,7 +27,7 @@
 // colour (--rk-c-<slot>-<i>), and the runtime's setColors({hair: 'red'}) or
 // randomColors() picks an option for one copy on screen.
 //
-// Paths are numbered per part run as `rigkit parts <char> paths <part>` lists
+// Paths are numbered per part run as `morshed parts <char> paths <part>` lists
 // them (a part whose art is split by its children has runs <part>, <part>-2, ...).
 // width is in rig units (the Properties panel's); "none" removes a fill or an
 // outline. was: the path's paint as drawn when it was edited. If draw.py has
@@ -168,7 +168,7 @@ function apply(rig, paint, warn = () => {}) {
       if (!s) { warn(`edits/paint.json: ${file} has no path ${i} now (it has ${shapes.length}); skipped`); continue; }
       const p = s.paint || {};
       if (e.was && !(same(e.was.fill, p.fill) && same(e.was.stroke, p.stroke) && sameWidth(e.was.width, p.stroke ? p.width : 0))) {
-        warn(`edits/paint.json: ${file} path ${i} was drawn differently when it was painted (draw.py changed?); skipped. rigkit parts <char> paint ${file} ${i} --clear drops it`);
+        warn(`edits/paint.json: ${file} path ${i} was drawn differently when it was painted (draw.py changed?); skipped. morshed parts <char> paint ${file} ${i} --clear drops it`);
         continue;
       }
       targets.push([s, e]);

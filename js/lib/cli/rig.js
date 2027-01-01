@@ -1,4 +1,4 @@
-// rigkit rig: joints and views.
+// morshed rig: joints and views.
 'use strict';
 const { load, readRig, setupFor } = require('../config');
 const E = require('../edits');
@@ -54,7 +54,7 @@ function rigCmd(argv) {
         }
         if (copied) E.write(ch, 'poses', poses);
       }
-      return console.log(`view ${name}: a clone of ${e.from} (parts ${e.prefix}*)${e.input ? `, ${e.input} ${e.at}${e.mirrorAt != null ? ` (mirrored ${e.mirrorAt})` : ''}` : ''}; ${e.tracks === 'reuse' ? `it moves with ${e.from} (edit ${e.from}'s keys; --tracks copy keys it on its own)` : `${copied} tracks copied to edit on their own`}; saved to ${where}. Rebuild (rigkit build ${ch.name}) to use it; then re-pose the clone for its direction (rigkit parts / rigkit anim)`);
+      return console.log(`view ${name}: a clone of ${e.from} (parts ${e.prefix}*)${e.input ? `, ${e.input} ${e.at}${e.mirrorAt != null ? ` (mirrored ${e.mirrorAt})` : ''}` : ''}; ${e.tracks === 'reuse' ? `it moves with ${e.from} (edit ${e.from}'s keys; --tracks copy keys it on its own)` : `${copied} tracks copied to edit on their own`}; saved to ${where}. Rebuild (morshed build ${ch.name}) to use it; then re-pose the clone for its direction (morshed parts / morshed anim)`);
     }
     if (op === 'rm') {
       const name = pos[3];

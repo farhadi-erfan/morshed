@@ -1,11 +1,11 @@
-// rigkit render and rigkit verify: frames of the built art on render.js's
+// morshed render and morshed verify: frames of the built art on render.js's
 // virtual clock, compared SVG against the Rive export and/or the current build
 // against a saved baseline, written up as a report an agent can loop on.
 //
-//   rigkit render <char> [--states a,b] [--frames 0,30 | --every 10] [--view quarter] [--size 240] [--rive] [--out rigkit-render]
-//   rigkit verify [char...] [--states a,b] [--every N] [--size 240]
+//   morshed render <char> [--states a,b] [--frames 0,30 | --every 10] [--view quarter] [--size 240] [--rive] [--out morshed-render]
+//   morshed verify [char...] [--states a,b] [--every N] [--size 240]
 //                 [--rive] [--baseline dir] [--save-baseline]
-//                 [--threshold PCT] [--tolerance 0-255] [--out rigkit-verify] [--json]
+//                 [--threshold PCT] [--tolerance 0-255] [--out morshed-verify] [--json]
 //
 // A frame's mismatch is the share of its drawn pixels (not the white page)
 // whose colour differs by more than the tolerance; a frame passes at or under
@@ -26,8 +26,8 @@ const call = (v, o) => (typeof v === 'function' ? v(o) : v);
 function plan(cfg, names, opt) {
   const chars = names.length ? names.map((n) => { const c = cfg.characters.find((x) => x.name === n); if (!c) throw new Error(`no character "${n}"`); return c; }) : cfg.characters;
   return chars.map((ch) => {
-    const art = path.join(cfg.out, `${ch.name}.rigkit.js`);
-    if (!fs.existsSync(art)) throw new Error(`${ch.name} isn't built (${path.relative(process.cwd(), art)}): run rigkit build`);
+    const art = require('./oldname').art(cfg, ch.name);
+    if (!fs.existsSync(art)) throw new Error(`${ch.name} isn't built (${path.relative(process.cwd(), art)}): run morshed build`);
     const setup = setupFor(cfg, ch);
     const table = call(setup.poses, ch.options) || {};
     const all = Object.keys(setup.states);
@@ -37,11 +37,11 @@ function plan(cfg, names, opt) {
   });
 }
 
-// rigkit render: PNGs of chosen frames.
+// morshed render: PNGs of chosen frames.
 async function render(opt, names, { log = console.log } = {}) {
   const cfg = load(opt.config);
   const jobs = plan(cfg, names, opt);
-  const out = opt.out ? path.resolve(opt.out) : path.join(besideOf(cfg.root), 'rigkit-render');
+  const out = opt.out ? path.resolve(opt.out) : path.join(besideOf(cfg.root), 'morshed-render');
   const size = +opt.size || 240;
   // Input overrides (--input facing=2): checked for every character first.
   const inputs = Object.fromEntries(jobs.map((j) => [j.ch.name, R.inputsFor(cfg, j.ch, opt.input || opt.inputs)]));
@@ -55,7 +55,7 @@ async function render(opt, names, { log = console.log } = {}) {
   try {
     for (const j of jobs) {
       const useRive = opt.rive && j.riv && s.engine === 'chromium';
-      if (opt.rive && !j.riv) log(`${j.ch.name}: no .riv to render (rigkit build --rive makes one)`);
+      if (opt.rive && !j.riv) log(`${j.ch.name}: no .riv to render (morshed build --rive makes one)`);
       if (opt.rive && j.riv && s.engine !== 'chromium') log(`${j.ch.name}: the ${s.engine} renderer draws the SVG only`);
       const v = onView[j.ch.name];
       await s.load(j.ch.name, v ? v.art : j.art, useRive && !(v && v.temp) ? j.riv : null, { cfg, ch: j.ch });
@@ -79,14 +79,14 @@ async function render(opt, names, { log = console.log } = {}) {
   return { out, files: written, renderer: s.label };
 }
 
-// rigkit verify: compare, write the report. -> report (also report.json)
+// morshed verify: compare, write the report. -> report (also report.json)
 async function verify(opt, names, { log = console.log } = {}) {
   const cfg = load(opt.config);
   const jobs = plan(cfg, names, opt);
-  // Defaults live in the project (beside rigkit.config.js); given paths are the caller's.
-  const out = opt.out ? path.resolve(opt.out) : path.join(besideOf(cfg.root), 'rigkit-verify');
-  const inProject = path.join(cfg.root, 'rigkit-baseline');
-  const baseDir = opt.baseline ? path.resolve(opt.baseline) : fs.existsSync(inProject) ? inProject : path.join(besideOf(cfg.root), 'rigkit-baseline');
+  // Defaults live in the project (beside morshed.config.js); given paths are the caller's.
+  const out = opt.out ? path.resolve(opt.out) : path.join(besideOf(cfg.root), 'morshed-verify');
+  const inProject = require('./oldname').baseline(cfg.root);
+  const baseDir = opt.baseline ? path.resolve(opt.baseline) : fs.existsSync(inProject) ? inProject : require('./oldname').baseline(besideOf(cfg.root));
   const size = +opt.size || 240;
   const modes = [];
   if (opt['save-baseline']) modes.push('save');
@@ -99,7 +99,7 @@ async function verify(opt, names, { log = console.log } = {}) {
   fs.mkdirSync(path.join(out, 'sheets'), { recursive: true });
   fs.mkdirSync(path.join(out, 'diffs'), { recursive: true });
   const rel = (f) => path.relative(out, f).split(path.sep).join('/');
-  const report = { tool: 'rigkit verify', generated: new Date().toISOString(), size, modes: modes.filter((m) => m !== 'save'), settings: {}, pass: true, characters: [], notes: [] };
+  const report = { tool: 'morshed verify', generated: new Date().toISOString(), size, modes: modes.filter((m) => m !== 'save'), settings: {}, pass: true, characters: [], notes: [] };
   for (const m of report.modes) report.settings[m] = t(m);
   const s = await R.open({ root: cfg.root, size, engine: opt.engine, browser: opt.browser });
   report.renderer = { engine: s.engine, browser: s.browserName, label: s.label };
@@ -116,7 +116,7 @@ async function verify(opt, names, { log = console.log } = {}) {
     for (const j of jobs) {
       const cr = { name: j.ch.name, states: [] };
       const rive = modes.includes('rive') && j.riv && s.engine === 'chromium';
-      if (modes.includes('rive') && !j.riv) report.notes.push(`${j.ch.name}: no .riv, so no SVG vs Rive comparison (rigkit build --rive makes one)`);
+      if (modes.includes('rive') && !j.riv) report.notes.push(`${j.ch.name}: no .riv, so no SVG vs Rive comparison (morshed build --rive makes one)`);
       if (modes.includes('rive') && j.riv && s.engine !== 'chromium') report.notes.push(`${j.ch.name}: the ${s.engine} renderer draws the SVG only, so no SVG vs Rive comparison`);
       await s.load(j.ch.name, j.art, rive ? j.riv : null, { cfg, ch: j.ch });
       for (const st of j.states) {
@@ -165,7 +165,7 @@ async function verify(opt, names, { log = console.log } = {}) {
         const missing = sr.frames.filter((x) => x.baseline && x.baseline.missing).length;
         if (missing) {
           sr.missingBaseline = missing === sr.frames.length ? 'all' : missing;
-          report.notes.push(`${j.ch.name} ${st.name}: ${missing === sr.frames.length ? 'no baseline at all (a new state?)' : `${missing} frame${missing > 1 ? 's' : ''} without a baseline`}: save one with rigkit verify --save-baseline${opt['allow-missing'] ? '' : ', or pass --allow-missing'}`);
+          report.notes.push(`${j.ch.name} ${st.name}: ${missing === sr.frames.length ? 'no baseline at all (a new state?)' : `${missing} frame${missing > 1 ? 's' : ''} without a baseline`}: save one with morshed verify --save-baseline${opt['allow-missing'] ? '' : ', or pass --allow-missing'}`);
           if (!opt['allow-missing']) sr.pass = false;
         }
         sr.compared = sr.frames.filter((x) => (x.baseline && x.baseline.mismatch != null) || (x.rive && x.rive.mismatch != null)).length;
@@ -186,11 +186,11 @@ async function verify(opt, names, { log = console.log } = {}) {
       report.characters.push(cr);
     }
   } finally { await s.close(); }
-  if (modes.includes('save')) report.notes.push(`baseline saved to ${path.relative(besideOf(cfg.root), baseDir)}: commit it, then rigkit verify compares builds against it`);
+  if (modes.includes('save')) report.notes.push(`baseline saved to ${path.relative(besideOf(cfg.root), baseDir)}: commit it, then morshed verify compares builds against it`);
   else {
     // A run that compared nothing doesn't pass (no baseline, no --rive): it would look green having checked nothing.
     report.compared = report.characters.reduce((n, c) => n + c.states.reduce((m, st) => m + (st.compared || 0), 0), 0);
-    if (!report.compared) { report.pass = false; report.nothingCompared = true; report.notes.unshift('nothing was compared: there is no baseline (rigkit verify --save-baseline) and no --rive comparison'); }
+    if (!report.compared) { report.pass = false; report.nothingCompared = true; report.notes.unshift('nothing was compared: there is no baseline (morshed verify --save-baseline) and no --rive comparison'); }
   }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   fs.writeFileSync(path.join(out, 'index.html'), html(report));
@@ -200,18 +200,18 @@ async function verify(opt, names, { log = console.log } = {}) {
 
 function html(r) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  return `<!doctype html><meta charset="utf-8"><title>rigkit verify</title><style>body{font:14px system-ui,sans-serif;margin:20px;color:#222}h2{margin:24px 0 6px}.f{color:#b3261e}.ok{color:#2f7d4f}img{max-width:100%;border:1px solid #ddd}</style>
-<h1>rigkit verify: <span class="${r.pass ? 'ok' : 'f'}">${r.pass ? 'pass' : 'fail'}</span></h1>
+  return `<!doctype html><meta charset="utf-8"><title>morshed verify</title><style>body{font:14px system-ui,sans-serif;margin:20px;color:#222}h2{margin:24px 0 6px}.f{color:#b3261e}.ok{color:#2f7d4f}img{max-width:100%;border:1px solid #ddd}</style>
+<h1>morshed verify: <span class="${r.pass ? 'ok' : 'f'}">${r.pass ? 'pass' : 'fail'}</span></h1>
 <p>${esc(r.generated)} · ${esc(r.renderer ? r.renderer.label : '')} · ${r.modes.map((m) => `${m}: tolerance ${r.settings[m].tolerance}, threshold ${r.settings[m].threshold}%`).join(' · ') || 'baseline saved'}</p>
 ${r.notes.map((n) => `<p>${esc(n)}</p>`).join('')}
 ${r.characters.map((c) => c.states.map((s) => `<h2>${esc(c.name)} · ${esc(s.state)} <span class="${s.pass ? 'ok' : 'f'}">${s.pass ? 'ok' : 'mismatch'}</span></h2><img src="${esc(s.sheet)}" alt="${esc(c.name)} ${esc(s.state)}">`).join('')).join('')}`;
 }
 
 // Where a project's baseline and reports go: its folder, or, for a project kept
-// as one file (root is its working copy, .rigkit/work), the folder that file is in.
+// as one file (root is its working copy, .morshed/work), the folder that file is in.
 function besideOf(root) {
   const up = path.dirname(root);
-  return path.basename(root) === 'work' && path.basename(up) === '.rigkit' ? path.dirname(up) : root;
+  return path.basename(root) === 'work' && require('./oldname').isState(up) ? path.dirname(up) : root;
 }
 
 module.exports = { render, verify, plan, DEFAULTS };

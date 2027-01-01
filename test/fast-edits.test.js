@@ -1,5 +1,5 @@
 // Many edits in a row from outside an open studio: the Scenarios tab keeps up,
-// ends on the last one, and its messages don't pile up. Needs `rigkit render --setup`.
+// ends on the last one, and its messages don't pile up. Needs `morshed render --setup`.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -15,11 +15,11 @@ assert.strictEqual(C.parseArgs(['hero', 'step', 'n', 'add', '--exit', 'set', 'a=
 
 const pw = require('../js/lib/render').find('playwright-core', KIT);
 (async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-fast-')));
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-fast-')));
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   require('../js/lib/newchar').create(cf, { name: 'pip' });
-  const run = (...a) => { const r = spawnSync(process.execPath, [path.join(KIT, 'bin/rigkit.js'), ...a], { cwd: tmp, encoding: 'utf8' }); assert.strictEqual(r.status, 0, `${a.join(' ')}: ${r.stderr || r.stdout}`); return r.stdout; };
+  const run = (...a) => { const r = spawnSync(process.execPath, [path.join(KIT, 'bin/morshed.js'), ...a], { cwd: tmp, encoding: 'utf8' }); assert.strictEqual(r.status, 0, `${a.join(' ')}: ${r.stderr || r.stdout}`); return r.stdout; };
   // An action played once: after its last key a part stays there; in a loop it comes back.
   for (const [st, how, end] of [['once', '--no-loop', 5], ['round', '--loop', 0]]) {
     run('anim', 'pip', 'new-state', st, '--frames', '60', how);
@@ -32,8 +32,8 @@ const pw = require('../js/lib/render').find('playwright-core', KIT);
   run('scenario', 'new', 'busy', '--duration', '20');
   run('scenario', 'crowd', 'busy', 'add', 'pip', '--id', 'many', '--rows', '6', '--gap', '90', '--exit', 'state=idle,for=1,drop=300');
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'scenarios/busy.json'))).crowds[0].exit.drop, 300);
-  if (!pw) { console.log('fast edits: the page part skipped (run `rigkit render --setup` to test it)'); fs.rmSync(tmp, { recursive: true, force: true }); return; }
-  const ed = require('child_process').spawn(process.execPath, [path.join(KIT, 'bin/rigkit.js'), 'editor', '--port', '0'], { cwd: tmp });
+  if (!pw) { console.log('fast edits: the page part skipped (run `morshed render --setup` to test it)'); fs.rmSync(tmp, { recursive: true, force: true }); return; }
+  const ed = require('child_process').spawn(process.execPath, [path.join(KIT, 'bin/morshed.js'), 'editor', '--port', '0'], { cwd: tmp });
   const url = await new Promise((ok, no) => { let o = ''; for (const s of [ed.stdout, ed.stderr]) s.on('data', (d) => { o += d; const m = o.match(/http:\/\/[\w.:]+\/[^\s]*/); if (m) ok(m[0]); }); ed.on('exit', () => no(new Error(o))); });
   const { browser: b } = await require('../js/lib/render').launch(require(pw).chromium);
   try {
@@ -45,7 +45,7 @@ const pw = require('../js/lib/render').find('playwright-core', KIT);
     await f.waitForFunction(() => typeof S !== 'undefined' && S && MON && document.querySelector('#mon').contentDocument.querySelector('.rk-actor'), null, { timeout: 20000 });
     await f.evaluate(() => { window.mounts = 0; const m = MON.mount; MON.mount = (...a) => { window.mounts++; return m(...a); }; });
     // Commands run beside the page, as an agent's do.
-    const cp = require('child_process'), go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [path.join(KIT, 'bin/rigkit.js'), ...a], { cwd: tmp }, (e) => (e ? no(e) : ok())));
+    const cp = require('child_process'), go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [path.join(KIT, 'bin/morshed.js'), ...a], { cwd: tmp }, (e) => (e ? no(e) : ok())));
     const N = 40;
     await go('scenario', 'actor', 'busy', 'add', 'pip', '--id', 'one');
     for (let i = 1; i <= N; i++) await go('scenario', 'key', 'busy', 'one', 'x', String(i / 4), String(i * 10));

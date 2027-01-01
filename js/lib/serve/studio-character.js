@@ -11,7 +11,7 @@ function libraryMotionRoute({ ch, json, readRig, req }) {
   return json(require('../mocaplib').oursProposal(name, ch, readRig(ch), as));
 }
 
-// Animate's Apply: the assistant's proposal merged into the saved edits (ops.js, shared with rigkit ask --apply).
+// Animate's Apply: the assistant's proposal merged into the saved edits (ops.js, shared with morshed ask --apply).
 async function applyAnimationRoute({ ch, configFile, json, readBody, req }) {
   if (req.method !== 'POST') throw new Error('POST it');
   const a = JSON.parse((await readBody()) || '{}');

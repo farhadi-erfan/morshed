@@ -1,9 +1,9 @@
 {
-  "name": "rigkit-example-boredgames-ad",
+  "name": "morshed-example-boredgames-ad",
   "private": true,
-  "description": "rigkit example: a multi-character animated commercial played live in the browser",
+  "description": "morshed example: a multi-character animated commercial played live in the browser",
   "scripts": {
-    "build": "node ../../bin/rigkit.js build",
+    "build": "node ../../bin/morshed.js build",
     "serve": "python3 scene/serve.py 8812",
     "video": "node scene/render.js full.html ad.mp4"
   },

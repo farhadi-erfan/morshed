@@ -1,11 +1,11 @@
 // The studio page: shared helpers, the characters and the tabs.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
 // A file the studio heard about, as the thing it holds ("animations", not edits/poses.json).
-const FILE_WORDS = [[/draw\.py$/, 'the drawing'], [/\/parts\/[^/]+\.svg$/, 'parts'], [/edits\/parts\/[^/]+\.svg$|edits\/parts\.json$/, 'part edits'], [/poses\.json$/, 'animations'], [/pivots\.json$/, 'joints'], [/labels\.json$/, 'layer names'], [/inputs\.json$/, 'inputs'], [/expressions\.json$/, 'expressions'], [/paint\.json$/, 'colours'], [/names\.json$/, 'renames'], [/views\.json$/, 'copied views'], [/\.rig\.json$/, 'the rig'], [/source\.json$|\.(png|jpe?g|webp)$/, 'images'], [/behaviou?r[^/]*\.json$/, 'behavior'], [/rigkit\.config\.js$/, "the project's settings"], [/rigkit\.project\.json$/, "the project's settings"], [/\.rigkit\.js$/, 'the built art']];
+const FILE_WORDS = [[/draw\.py$/, 'the drawing'], [/\/parts\/[^/]+\.svg$/, 'parts'], [/edits\/parts\/[^/]+\.svg$|edits\/parts\.json$/, 'part edits'], [/poses\.json$/, 'animations'], [/pivots\.json$/, 'joints'], [/labels\.json$/, 'layer names'], [/inputs\.json$/, 'inputs'], [/expressions\.json$/, 'expressions'], [/paint\.json$/, 'colours'], [/names\.json$/, 'renames'], [/views\.json$/, 'copied views'], [/\.rig\.json$/, 'the rig'], [/source\.json$|\.(png|jpe?g|webp)$/, 'images'], [/behaviou?r[^/]*\.json$/, 'behavior'], [/morshed\.config\.js$/, "the project's settings"], [/morshed\.project\.json$/, "the project's settings"], [/\.morshed\.js$/, 'the built art']];
 const fileWord = (f) => { for (const [re, w] of FILE_WORDS) if (re.test(f)) return w; return 'other files'; };
 const fileWords = (files) => [...new Set(files.map(fileWord))].join(', ');
 const keyWords = (n) => (/OPENAI/.test(n || '') ? 'an OpenAI key' : /GEMINI/.test(n || '') ? 'a Gemini key' : 'a key');
-const U = (p) => (window.RIGKIT_BASE || '') + p; // under the studio's base path (rigkit editor --base)
+const U = (p) => (window.MORSHED_BASE || '') + p; // under the studio's base path (morshed editor --base)
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -48,8 +48,8 @@ async function pickByName(name, toTab) {
   return c;
 }
 // The project's name on the settings button: its saved name, else the folder's.
-// Opened from rigkit home: a way back to every project.
-if (window.RIGKIT_HOME) { $('homeBtn').href = window.RIGKIT_HOME; $('homeBtn').hidden = false; }
+// Opened from morshed home: a way back to every project.
+if (window.MORSHED_HOME) { $('homeBtn').href = window.MORSHED_HOME; $('homeBtn').hidden = false; }
 async function projectName(j) {
   try { j = j || await (await fetch(U('/studio/project'))).json(); } catch (e) { return null; }
   const full = (j.settings && j.settings.name) || j.folder || '';
@@ -92,7 +92,7 @@ function partsTab() {
     if (!m) { m = document.createElement('p'); m.id = 'partsEmpty'; m.className = 'empty'; f.after(m); }
     m.hidden = false;
     if (!cur.built && !cur.draw && !cur.noConfig) {
-      m.innerHTML = `<b>${esc(cur.name)} isn't drawn for this project yet.</b> Its references (in Generate) may include a drawing for another setup to work from. <button class="b primary" type="button" id="startDraw">Start a drawing</button> writes rigkit's starter for this project's setup, or ask the assistant.`;
+      m.innerHTML = `<b>${esc(cur.name)} isn't drawn for this project yet.</b> Its references (in Generate) may include a drawing for another setup to work from. <button class="b primary" type="button" id="startDraw">Start a drawing</button> writes Morshed's starter for this project's setup, or ask the assistant.`;
       $('startDraw').onclick = async () => {
         say('Drawing a starter…');
         const r = await fetch(U('/studio/project/start'), { method: 'POST', body: JSON.stringify({ character: cur.name }) });
@@ -144,7 +144,7 @@ function puppet(el, opts = {}) {
   const art = { ...D.art, meta: { ...D.art.meta, name: `${D.art.meta.name}#${++version}` } }; // its own style element
   const before = new Set(document.querySelectorAll('style'));
   el.innerHTML = '';
-  const p = rigkit.puppet(el, art, { blendMs: 0, ...opts });
+  const p = morshed.puppet(el, art, { blendMs: 0, ...opts });
   const added = [...document.querySelectorAll('style')].filter((s) => !before.has(s));
   for (const s of added) s.dataset.rk = D.name;
   for (const s of document.querySelectorAll(`style[data-rk="${CSS.escape(D.name)}"]`)) if (!added.includes(s) && !s.dataset.keep) s.remove();

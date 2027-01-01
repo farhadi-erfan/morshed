@@ -1,6 +1,6 @@
 // Waking an agent for the studio's work: the background watch that ends when
 // work comes, and the studio starting the person's agent itself (a stand-in
-// program here, never the real one): rigkit's tools only, no API keys given,
+// program here, never the real one): morshed's tools only, no API keys given,
 // one at a time, only from the studio's own page.
 'use strict';
 const assert = require('assert');
@@ -9,12 +9,12 @@ const os = require('os');
 const http = require('http');
 const path = require('path');
 const { spawn } = require('child_process');
-const ROOT = path.join(__dirname, '..'), RK = path.join(ROOT, 'bin', 'rigkit.js');
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-wake-')));
+const ROOT = path.join(__dirname, '..'), RK = path.join(ROOT, 'bin', 'morshed.js');
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-wake-')));
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const until = async (f, ms = 8000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + f); await sleep(50); } };
-fs.writeFileSync(path.join(tmp, 'rigkit.config.js'), `module.exports = { ...require(${JSON.stringify(path.join(ROOT, 'js/presets/biped'))}), out: 'rigkit-build', characters: [] };\n`);
-fs.writeFileSync(path.join(tmp, 'rigkit.project.json'), JSON.stringify({ 'rigkit-project': 1, ai: { mode: 'harness', harness: 'claude' } }));
+fs.writeFileSync(path.join(tmp, 'morshed.config.js'), `module.exports = { ...require(${JSON.stringify(path.join(ROOT, 'js/presets/biped'))}), out: 'morshed-build', characters: [] };\n`);
+fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ 'morshed-project': 1, ai: { mode: 'harness', harness: 'claude' } }));
 
 (async () => {
   const AG = require('../js/lib/agent'), W = require('../js/lib/agentwake'), ST = require('../js/lib/state');
@@ -24,7 +24,7 @@ fs.writeFileSync(path.join(tmp, 'rigkit.project.json'), JSON.stringify({ 'rigkit
   const ended = new Promise((ok) => w.on('close', ok));
   await until(() => AG.whereIs(tmp).state === 'oncall');
   const t = AG.submit(tmp, 'chat', { prompt: 'x', schema: {}, name: 'n' }, 'Parts: a hat');
-  assert.strictEqual(await ended, 0); assert.match(out, /rigkit_agent_tasks.*Parts: a hat/s);
+  assert.strictEqual(await ended, 0); assert.match(out, /morshed_agent_tasks.*Parts: a hat/s);
   assert.strictEqual(AG.whereIs(tmp).state, 'oncall', 'called: on its way');
   AG.beat(tmp, 'claude-code'); assert.strictEqual(AG.whereIs(tmp).state, 'active');
   ST.del(tmp, 'agent.oncall'); ST.del(tmp, 'agent.heartbeat');
@@ -45,14 +45,14 @@ fs.writeFileSync(path.join(tmp, 'rigkit.project.json'), JSON.stringify({ 'rigkit
   for (const k of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'CLAUDECODE', 'GH_TOKEN']) assert.ok(!got.env.includes(k), `${k} isn't given to it`);
   assert.ok(got.env.includes('PATH') && got.env.includes('HOME'));
   assert.strictEqual(got.cwd, tmp);
-  assert.strictEqual(got.args[got.args.indexOf('--allowedTools') + 1], 'mcp__rigkit');
+  assert.strictEqual(got.args[got.args.indexOf('--allowedTools') + 1], 'mcp__morshed');
   assert.ok(got.args.includes('--strict-mcp-config') && !got.args.some((x) => /bypass|dangerously/.test(x)));
-  assert.deepStrictEqual(JSON.parse(got.args[got.args.indexOf('--mcp-config') + 1]).mcpServers.rigkit.args.slice(1), ['mcp', tmp]);
+  assert.deepStrictEqual(JSON.parse(got.args[got.args.indexOf('--mcp-config') + 1]).mcpServers.morshed.args.slice(1), ['mcp', tmp]);
   await until(() => W.last(tmp).state === 'ended'); assert.strictEqual(W.last(tmp).said, 'no work found');
   // A project kept as one file: the server is given that file.
-  process.env.RIGKIT_PROJECT_FILE = path.join(tmp, 'p.barare');
-  assert.deepStrictEqual(JSON.parse(W.command(tmp, 'claude').args[4]).mcpServers.rigkit.args.slice(1), ['mcp', tmp, '--project', path.join(tmp, 'p.barare')]);
-  delete process.env.RIGKIT_PROJECT_FILE;
+  process.env.MORSHED_PROJECT_FILE = path.join(tmp, 'p.barare');
+  assert.deepStrictEqual(JSON.parse(W.command(tmp, 'claude').args[4]).mcpServers.morshed.args.slice(1), ['mcp', tmp, '--project', path.join(tmp, 'p.barare')]);
+  delete process.env.MORSHED_PROJECT_FILE;
   assert.strictEqual(W.command(tmp, 'other'), null);
 
   // 3. Over the studio: another site can't start it, its own page can.

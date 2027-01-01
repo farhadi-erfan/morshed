@@ -1,7 +1,7 @@
 // Changing a character's key (docs/design/keys-and-labels.md, stage 3): rare
 // and on purpose. A character's key is in five places, and all of them move:
 // its folder, its rig file, the name in its drawing code, its line in
-// rigkit.config.js, and its built file; then everything that names it
+// morshed.config.js, and its built file; then everything that names it
 // (scenarios, behaviors, project settings, versions). Its label stays what
 // people saw.
 'use strict';
@@ -28,7 +28,7 @@ function plan(cfgFile, cfg, ch, to) {
   const rel = posix(path.relative(root, ch.rig)), newRel = posix(path.relative(root, newRig));
   const pathRe = new RegExp(`(['"\`])(\\./)?${esc(rel)}\\1`, 'g');
   const hits = (src.match(pathRe) || []).length;
-  if (!hits) throw new Error(`rigkit.config.js doesn't name ${from}'s rig as "${rel}", so it can't be changed safely: change the key there by hand`);
+  if (!hits) throw new Error(`morshed.config.js doesn't name ${from}'s rig as "${rel}", so it can't be changed safely: change the key there by hand`);
   let next = src.replace(pathRe, (all, q, dot) => `${q}${dot || ''}${newRel}${q}`);
   const nameRe = new RegExp(`(name:\\s*)(['"\`])${esc(from)}\\2`, 'g');
   next = next.replace(nameRe, (all, k, q) => `${k}${q}${to}${q}`);
@@ -61,7 +61,7 @@ function rekey(cfgFile, cfg, ch, to) {
   }
   // Drawn parts keep their own name file; its stamp (the drawing code's hash) follows the edit.
   try { require('./redraw').stamp({ name: to, rig: P.newRig }); } catch (e) { /* not drawn */ }
-  fs.writeFileSync(cfgFile, P.cfgText); changed.push('rigkit.config.js');
+  fs.writeFileSync(cfgFile, P.cfgText); changed.push(path.basename(cfgFile));
   // Everything that names it.
   const SC = require('./scenario');
   for (const x of SC.list(cfgFile)) {
@@ -93,7 +93,7 @@ function rekey(cfgFile, cfg, ch, to) {
   if (cfg.out && fs.existsSync(cfg.out)) for (const f of fs.readdirSync(cfg.out)) {
     if (f.startsWith(`${from}.`)) { fs.renameSync(path.join(cfg.out, f), path.join(cfg.out, to + f.slice(from.length))); changed.push(`${rel(path.join(cfg.out, f))} -> ${to + f.slice(from.length)}`); }
   }
-  const notes = [...P.notes, `app code that loads ${from}'s built file or plays it by its key won't follow: rigkit build, then point it at ${to}`];
+  const notes = [...P.notes, `app code that loads ${from}'s built file or plays it by its key won't follow: morshed build, then point it at ${to}`];
   return { from, to, changed, notes };
 }
 

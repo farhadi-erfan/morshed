@@ -70,7 +70,7 @@ function prompt(ctx, doc, message, history) {
   const { layout, ...plain } = doc;
   const nodes = {};
   for (const [k, n] of Object.entries(plain.nodes || {})) { const { pos, ...r } = n; nodes[k] = r; }
-  return `You edit the behavior of a 2D character in rigkit: a state machine of routines, run by rigkit's behavior runner in an app.
+  return `You edit the behavior of a 2D character in morshed: a state machine of routines, run by morshed's behavior runner in an app.
 
 The behavior file (JSON):
 ${JSON.stringify({ ...plain, nodes })}

@@ -1,4 +1,4 @@
-// A layer's Transform properties, After Effects' way, on rigkit's channels:
+// A layer's Transform properties, After Effects' way, on morshed's channels:
 //   Position (x, y: offset from where it's drawn, rig units), Scale (sx, sy, as
 //   %), Rotation (rot, degrees), Opacity (opacity, as %). Anchor Point is the
 //   part's pivot (the Rig tab's joints, edits/pivots.json): it isn't animated.
@@ -9,11 +9,11 @@
 //                    on with one key at the playhead.
 // Turning the stopwatch on keys the value at the playhead; off drops the keys
 // and holds the value at the playhead.
-// Shared by the studio (editor/studio.html, as window.rigkitProps) and the CLI
-// (rigkit anim <char> set | stopwatch), so both edit the same way.
+// Shared by the studio (editor/studio.html, as window.morshedProps) and the CLI
+// (morshed anim <char> set | stopwatch), so both edit the same way.
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make();
-  else root.rigkitProps = make();
+  else root.morshedProps = make();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const PROPS = [
@@ -109,7 +109,7 @@
   const show = (prop, v) => round(v * prop.scale);
   const unshow = (prop, v) => round(+v / prop.scale);
 
-  // After Effects' keyframe assistants on rigkit's easing. A key's ease is its
+  // After Effects' keyframe assistants on morshed's easing. A key's ease is its
   // outgoing segment's, which slows leaving the key, arriving at the next, both
   // or neither: in = slow leaving (CSS ease-in), out = slow arriving, inout =
   // both, linear = neither, hold = a step. The assistants act on one key's sides:

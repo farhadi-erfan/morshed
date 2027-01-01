@@ -3,11 +3,11 @@
 // character doesn't have it (a side-only character plays idle in profile; a
 // front-only one walks facing us).
 //
-// A project names its views and their kinds (rigkit.project.json
+// A project names its views and their kinds (morshed.project.json
 // "views": {"drawn": [{"name": "front", "kind": "front"}, ...]}); without that,
 // a view's kind comes from its name.
 //
-// Part names follow rigkit.biped: the first front-like view (front, quarter or
+// Part names follow morshed.biped: the first front-like view (front, quarter or
 // back) has the plain names (armL, legR, torso), another front-like view the
 // same with its prefix ("quarter_armL", the root "quarter_rig"), and the side
 // view the s-names (sArmN for the near arm, which is the right one: facing
@@ -69,7 +69,7 @@ function pick(wanted, views, kinds = {}) {
   return null;
 }
 
-// rigkit.biped's front <-> side part names.
+// morshed.biped's front <-> side part names.
 const F2S = {
   rig: 'sRig', tail: 'sTail', torso: 'sTorso', head: 'sHead', eyes: 'sEyes', pupils: 'sPupil',
   armR: 'sArmN', foreR: 'sForeN', armL: 'sArmF', foreL: 'sForeF',

@@ -1,6 +1,6 @@
 // Appearance edits (edits/paint.json, js/lib/paint.js): per-path fill, outline
 // colour and outline width, and palette swaps, applied by the build after the
-// parts edits and renames. The rules, the CLI (rigkit parts <char> paint |
+// parts edits and renames. The rules, the CLI (morshed parts <char> paint |
 // palette | paints) on a temporary copy of the repo, the build, a rename, and
 // the studio's data.
 //   node test/paint.test.js
@@ -50,10 +50,10 @@ assert.strictEqual(warns.length, 3, warns.join('\n'));
 assert.ok(/drawn differently/.test(warns[0]) && /no path 5/.test(warns[1]) && /"gone" isn't a part/.test(warns[2]), warns.join('\n'));
 
 // ---- 2. the CLI, the build and a rename, on a copy -------------------------------
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-paint-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-paint-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
-const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
+const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
 const paintFile = path.join(tmp, 'examples', 'cat', 'edits', 'parts.json'); // its "paint" section
 const saved = () => JSON.parse(fs.readFileSync(paintFile, 'utf8')).paint;
 try {
@@ -95,10 +95,10 @@ try {
   // The build: the SVG and the Rive scene both carry the colours.
   r = rk('build', 'cat');
   assert.ok(r.ok, r.out);
-  const svg = fs.readFileSync(path.join(tmp, 'examples', 'build', 'cat.rigkit.js'), 'utf8');
+  const svg = fs.readFileSync(path.join(tmp, 'examples', 'build', 'cat.morshed.js'), 'utf8');
   assert.ok(svg.includes('#123456') && svg.includes('#abcdef'), 'the built SVG has the new colours');
   const C = require(path.join(tmp, 'js/lib/config'));
-  const cfg = C.load(path.join(tmp, 'rigkit.config.js'));
+  const cfg = C.load(path.join(tmp, 'morshed.config.js'));
   const ch = cfg.characters.find((c) => c.name === 'cat');
   const rml = require(path.join(tmp, 'js/lib/rive')).scene(C.readRig(ch), C.setupFor(cfg, ch), ch).rml.toLowerCase();
   assert.ok(rml.includes('123456') && rml.includes('abcdef'), 'the Rive scene has them too');
@@ -122,7 +122,7 @@ try {
 (async () => {
   const { serve } = require('../js/lib/serve');
   const log = console.log; console.log = () => {};
-  const s = await new Promise((ok) => { const x = serve({ root: ROOT, out: '', port: 0, page: 'editor/studio.html', config: path.join(ROOT, 'rigkit.config.js') }); x.on('listening', () => ok(x)); });
+  const s = await new Promise((ok) => { const x = serve({ root: ROOT, out: '', port: 0, page: 'editor/studio.html', config: path.join(ROOT, 'morshed.config.js') }); x.on('listening', () => ok(x)); });
   try {
     const base = `http://127.0.0.1:${s.address().port}`;
     const d = await (await fetch(`${base}/studio/cat`)).json();
@@ -132,8 +132,8 @@ try {
     assert.ok(bad.status >= 400, 'a bad colour is refused');
     const page = await require('./page-text').served(base);
     for (const f of ['function appearanceHtml', 'function setPaint', 'function setSwap']) assert.ok(page.includes(f), f);
-    const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'rigkit.js'), 'help'], { encoding: 'utf8' }).stdout;
-    for (const cmd of ['paint <part> <path>', 'palette <from> <to>', 'paints']) assert.ok(help.includes(cmd), `rigkit help names ${cmd}`);
+    const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'morshed.js'), 'help'], { encoding: 'utf8' }).stdout;
+    for (const cmd of ['paint <part> <path>', 'palette <from> <to>', 'paints']) assert.ok(help.includes(cmd), `morshed help names ${cmd}`);
   } finally { s.close(); console.log = log; }
   console.log('paint: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

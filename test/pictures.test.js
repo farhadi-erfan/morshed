@@ -1,4 +1,4 @@
-// Pictures as art (js/lib/pictures.js, python/rigkit/pictures.py): any SVG as
+// Pictures as art (js/lib/pictures.js, python/morshed/pictures.py): any SVG as
 // shapes, with what has no shape kept as a picture in its place; pixel art with
 // hard edges; pixels as shapes; both in one part; edits that keep pictures.
 'use strict';
@@ -71,10 +71,10 @@ const sprite = pixels(8, 8, (x, y) => (x < 2 ? [0, 0, 0, 0] : x === 4 && y === 4
 }
 
 // In a project: a prop of pixels, a drawing put in it, moved, and turned into shapes.
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-pictures-')));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-pictures-')));
 try {
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   const A = require('../js/lib/assets'), C = require('../js/lib/config'), OPS = require('../js/lib/ops');
   assert.deepStrictEqual((({ shapes: s, pictures: p }) => [s, p])(A.makeProp(cf, { name: 'gem', file: 'gem.png', data: sprite })), [0, 1]);
   assert.deepStrictEqual((({ shapes: s, pictures: p }) => [s, p])(A.makeProp(cf, { name: 'gem-flat', file: 'gem.png', data: sprite, as: 'shapes' })), [2, 0]);
@@ -82,7 +82,7 @@ try {
   assert.ok(art('gem')[0].crisp && !art('gem-flat')[0].image);
   assert.match(A.stillOf(C.load(cf), ch('gem')), /<image [^>]*image-rendering:pixelated/);
 
-  const rk = (...a) => { const r = spawnSync(process.execPath, [path.join(KIT, 'bin/rigkit.js'), ...a], { cwd: tmp, encoding: 'utf8' }); assert.strictEqual(r.status, 0, r.stderr); return r.stdout; };
+  const rk = (...a) => { const r = spawnSync(process.execPath, [path.join(KIT, 'bin/morshed.js'), ...a], { cwd: tmp, encoding: 'utf8' }); assert.strictEqual(r.status, 0, r.stderr); return r.stdout; };
   fs.writeFileSync(path.join(tmp, 'leaf.svg'), svg('<g transform="rotate(5)"><rect width="50" height="50" fill="#22aa44"/></g>'));
   assert.deepStrictEqual(JSON.parse(rk('parts', 'gem', 'picture', 'body', 'leaf.svg', '--json')).paths, [1, 1]);
   rk('parts', 'gem', 'shapes', 'body', 'move', '0', '--dx', '30');

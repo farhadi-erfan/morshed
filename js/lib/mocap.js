@@ -1,7 +1,7 @@
 // Motion capture onto a rig: a BVH clip (FBX through the user's own Blender)
 // seen from the side, each bone's angle turned into its part's rotation.
 //
-//   rigkit anim <char> from-mocap <clip.bvh|clip.fbx> [--state walk] [--view side]
+//   morshed anim <char> from-mocap <clip.bvh|clip.fbx> [--state walk] [--view side]
 //        [--from 1.2 --to 2.3 | --cycle] [--frames N] [--facing right|left]
 //        [--map map.json] [--json] [--apply]
 //
@@ -10,7 +10,7 @@
 // way the actor's does, relative to the part's own rest direction (from the
 // rig's pivots), minus its parent's turn; the hips' height becomes the hips
 // part's y (a bob), scaled by leg length. Travel is taken out (in place) and
-// reported per cycle, for the game's speed and `rigkit gait`.
+// reported per cycle, for the game's speed and `morshed gait`.
 //
 // Works for characters with real limbs seen from the side. A front or back
 // view can't show motion towards the camera, and parts without a bone (a tail,

@@ -6,12 +6,12 @@
 // links one back. Here:
 //
 // - redraw: runs the drawing code again when it changed (saving it in the
-//   studio, an agent editing it, rigkit build), stamped with a hash of the
+//   studio, an agent editing it, morshed build), stamped with a hash of the
 //   code it drew (parts/.drawn), so a git checkout doesn't fool it.
 // - renamed parts: when the code calls a part something else ("lid" becomes
 //   "top"), the old part vanishes and a new one appears in about the same
 //   place. If anything used the old one (animation, pivots, labels, edited
-//   shapes...), rigkit suggests it's the same part; relink() keeps its key, so
+//   shapes...), morshed suggests it's the same part; relink() keeps its key, so
 //   nothing that refers to it changes: the code's new name maps to the old key
 //   (edits/names.json), and its hand edits move to the new name.
 'use strict';
@@ -23,9 +23,9 @@ const dirOf = (ch) => path.dirname(ch.rig);
 const drawOf = (ch) => path.join(dirOf(ch), 'draw.py');
 const stampOf = (ch) => path.join(dirOf(ch), 'parts', '.drawn');
 const sha = (t) => crypto.createHash('sha1').update(t).digest('hex').slice(0, 16);
-// The code's hash without where rigkit is (its sys.path line): that path differs
+// The code's hash without where morshed is (its sys.path line): that path differs
 // in a project file's working copy, or on another computer, and draws the same.
-const hash = (f) => sha(fs.readFileSync(f, 'utf8').replace(/^(\s*sys\.path\.insert\(\d+,\s*).*$/gm, '$1rigkit)'));
+const hash = (f) => sha(fs.readFileSync(f, 'utf8').replace(/^(\s*sys\.path\.insert\(\d+,\s*).*$/gm, '$1morshed)'));
 const rawHash = (f) => sha(fs.readFileSync(f)); // stamps from before that
 
 // Whether the drawing code changed since its parts were drawn. A character

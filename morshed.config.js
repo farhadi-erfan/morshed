@@ -1,6 +1,6 @@
-// The examples' build setup: `node bin/rigkit.js build` from this folder
-// writes each example's animated SVG (examples/build/<name>.rigkit.js), and
-// `node bin/rigkit.js check` confirms each matches its rig and config. Add
+// The examples' build setup: `node bin/morshed.js build` from this folder
+// writes each example's animated SVG (examples/build/<name>.morshed.js), and
+// `node bin/morshed.js check` confirms each matches its rig and config. Add
 // The SVG is the output; --rive adds the optional Rive fallback export
 // (needs your own `rive login`).
 // A new character here starts with one state, idle (the biped-basic preset,

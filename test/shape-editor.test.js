@@ -47,5 +47,5 @@ const m = matchMatrix('M0 0 L10 0 L10 10 Z', 'M10 5 L30 5 L30 25 Z').m;
 assert.strictEqual(matchMatrix('M0 0 L1 0 L1 1 Z', 'M0 0 L1 0 Z'), null, 'different paths: no matrix');
 
 // Both tabs use it.
-for (const f of ['editor/studio.html', 'editor/editor.html']) assert.ok(fs.readFileSync(path.join(ROOT, f), 'utf8').includes('/rigkit/editor/shape-editor.js'), f);
+for (const f of ['editor/studio.html', 'editor/editor.html']) assert.ok(fs.readFileSync(path.join(ROOT, f), 'utf8').includes('/morshed/editor/shape-editor.js'), f);
 console.log('shape-editor ok');

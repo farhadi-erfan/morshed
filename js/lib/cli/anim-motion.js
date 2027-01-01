@@ -1,4 +1,4 @@
-// rigkit anim: motion from a clip or a capture, and which limb moves each part.
+// morshed anim: motion from a clip or a capture, and which limb moves each part.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -32,7 +32,7 @@ function fromClip({ ch, edits, opt, parts, pos, table }) {
   if (opt.apply) {
     const st = opt.state;
     const e = table[st];
-    if (!e) throw new Error(`--apply needs --state <state> (rigkit anim ${ch.name} states)`);
+    if (!e) throw new Error(`--apply needs --state <state> (morshed anim ${ch.name} states)`);
     if (!parts.has(part)) throw new Error(`--apply needs --part <part> (${ch.name} has no part "${part}")`);
     if (lost && !opt.force) throw new Error(`the tracking looks lost (worst match error ${a.quality.worstError} at clip frame ${a.quality.worstFrame}): pick a sharper --point, or --force`);
     const cur = ((e.parts || {})[part] || {})[a.channel];
@@ -81,7 +81,7 @@ function limbMap({ cfg, ch, opt, pos, say }) {
   const kindOfView = (c, v) => { try { return VKl.kindOf(v, setupFor(cfg, c).viewKinds || {}); } catch (e) { return v; } };
   if (pos[2] === 'export') {
     const views = opt.view && opt.view !== true ? [view] : Object.keys(saved).filter((v) => rig.views[v]);
-    if (!views.length) throw new Error(`${ch.name} has no limb choices saved: the automatic mapping needs no file (set some with rigkit anim ${ch.name} limbs <part> <limb>)`);
+    if (!views.length) throw new Error(`${ch.name} has no limb choices saved: the automatic mapping needs no file (set some with morshed anim ${ch.name} limbs <part> <limb>)`);
     const body = { ayish: AYISH_FORMAT, from: ch.name, views: {} };
     for (const v of views) {
       const l = []; const w = (n, parent) => { if (n.kind === 'part') { l.push({ name: n.name, parent, pivot: n.pivot }); for (const c of n.children || []) w(c, n.name); } }; w(rig.views[v], null);
@@ -90,7 +90,7 @@ function limbMap({ cfg, ch, opt, pos, say }) {
     }
     const outFile = path.resolve(String(opt.out || `${ch.name}-limbs.ayish`));
     fs.writeFileSync(outFile, require('../golzar').pack([{ name: 'ayish.json', data: JSON.stringify(body, null, 2) + '\n' }], { kind: 'ayish', name: `${ch.name} limbs` }));
-    return say(`${ch.name}'s limb choices (${views.join(', ')}) saved to ${rel(outFile)}; rigkit anim <character> limbs import ${path.basename(outFile)} uses them on another character`);
+    return say(`${ch.name}'s limb choices (${views.join(', ')}) saved to ${rel(outFile)}; morshed anim <character> limbs import ${path.basename(outFile)} uses them on another character`);
   }
   if (pos[2] === 'import') {
     const f = pos[3];
@@ -98,7 +98,7 @@ function limbMap({ cfg, ch, opt, pos, say }) {
     const pk = require('../golzar').entries(fs.readFileSync(f));
     if (pk.kind !== 'ayish') throw new Error(`this is a ${pk.kind === 'project' ? 'whole project (.barare)' : `.${pk.kind}`} file, not a limb mapping (.ayish)`);
     const e0 = pk.files.find((x) => x.name === 'ayish.json'), body = e0 ? JSON.parse(e0.data.toString('utf8')) : {};
-    if (!body.ayish || body.ayish > AYISH_FORMAT) throw new Error(`a limb mapping from a newer rigkit (format ${body.ayish}): update rigkit`);
+    if (!body.ayish || body.ayish > AYISH_FORMAT) throw new Error(`a limb mapping from a newer morshed (format ${body.ayish}): update morshed`);
     const res = [];
     for (const [v0, m] of Object.entries(body.views || {})) {
       // The same view by name, else one of the same kind (front, side…).
@@ -121,12 +121,12 @@ function limbMap({ cfg, ch, opt, pos, say }) {
     saved[view] = M.setupLimbs(list, String(pos[3]), saved[view] || {});
     keep();
   } else if (pos[2] && pos[2] !== true && /^whole /.test(String(pos[3] || ''))) { // a limb, from its top part down
-    if (!list.some((p) => p.name === pos[2])) throw new Error(`${view} has no part "${pos[2]}" (rigkit anim ${ch.name} limbs --view ${view} lists them)`);
+    if (!list.some((p) => p.name === pos[2])) throw new Error(`${view} has no part "${pos[2]}" (morshed anim ${ch.name} limbs --view ${view} lists them)`);
     saved[view] = { ...(saved[view] || {}), ...M.wholeLimb(list, pos[2], String(pos[3])) };
     keep();
   } else if (pos[2] && pos[2] !== true) {
     const part = pos[2], to = pos[3] === undefined || pos[3] === true ? null : String(pos[3]);
-    if (!list.some((p) => p.name === part)) throw new Error(`${view} has no part "${part}" (rigkit anim ${ch.name} limbs --view ${view} lists them)`);
+    if (!list.some((p) => p.name === part)) throw new Error(`${view} has no part "${part}" (morshed anim ${ch.name} limbs --view ${view} lists them)`);
     if (to === null) throw new Error(`limbs ${part} <${M.LIMBS.concat(M.WHOLE).join('|')}|none|auto>`);
     const v = (saved[view] = saved[view] || {});
     if (to === 'auto') delete v[part];
@@ -138,17 +138,17 @@ function limbMap({ cfg, ch, opt, pos, say }) {
   const auto = M.mapParts(list, {});
   const mine = M.mapParts(list, { map: saved[view] || {} });
   const rows = list.map((p) => ({ part: p.name, auto: name(auto[p.name]), saved: (saved[view] || {})[p.name], follows: name(mine[p.name]), parent: p.parent, chain: M.chainOf(list, p.name) }));
-  return out({ view, views: vnames, limbs: M.LIMBS, whole: M.WHOLE, setups: M.SETUPS, rows }, opt.json, () => `${ch.name} ${view}: which part of a person moves each part (captures and clips)\n` + rows.map((r) => `  ${r.part.padEnd(14)}${(r.follows || '- (keeps its own motion)').padEnd(26)}${r.saved !== undefined ? '(set; auto: ' + (r.auto || 'none') + ')' : ''}`).join('\n') + `\nchange: rigkit anim ${ch.name} limbs <part> <${M.LIMBS.slice(0, 4).join('|')}|...|none|auto> --view ${view}`);
+  return out({ view, views: vnames, limbs: M.LIMBS, whole: M.WHOLE, setups: M.SETUPS, rows }, opt.json, () => `${ch.name} ${view}: which part of a person moves each part (captures and clips)\n` + rows.map((r) => `  ${r.part.padEnd(14)}${(r.follows || '- (keeps its own motion)').padEnd(26)}${r.saved !== undefined ? '(set; auto: ' + (r.auto || 'none') + ')' : ''}`).join('\n') + `\nchange: morshed anim ${ch.name} limbs <part> <${M.LIMBS.slice(0, 4).join('|')}|...|none|auto> --view ${view}`);
 }
 
 function fromMocap({ cfg, ch, edits, opt, pos, setup, table }) {
   const M = require('../mocap');
-  if (!pos[2] || pos[2] === true) throw new Error('from-mocap <clip> [--state S] [--view side|front|auto] [--drawn side|front] [--from s --to s | --cycle] [--facing right|left] [--map \'{"part":"Joint"}\'] [--no-face] [--no-body] [--no-reach] [--apply]; clip: a .bvh/.fbx file, a video of a person (tracked first, as rigkit capture: --crop x,y,w,h), a take captured in the studio or by rigkit capture (.pose.json: body and face), a Stick Nodes .nodemc/.stknds/.nodes, a library clip (rigkit mocap list) or a CMU id (rigkit mocap search <words>)');
+  if (!pos[2] || pos[2] === true) throw new Error('from-mocap <clip> [--state S] [--view side|front|auto] [--drawn side|front] [--from s --to s | --cycle] [--facing right|left] [--map \'{"part":"Joint"}\'] [--no-face] [--no-body] [--no-reach] [--apply]; clip: a .bvh/.fbx file, a video of a person (tracked first, as morshed capture: --crop x,y,w,h), a take captured in the studio or by morshed capture (.pose.json: body and face), a Stick Nodes .nodemc/.stknds/.nodes, a library clip (morshed mocap list) or a CMU id (morshed mocap search <words>)');
   const { file, clip: libClip } = require('../mocaplib').resolve(pos[2], cfg.root, { say: (m) => console.error(m) });
   const rig = readRig(ch);
   const st = opt.state && opt.state !== true ? opt.state : null;
   const e = st ? table[st] : null;
-  if (st && !e) throw new Error(`no state "${st}" (rigkit anim ${ch.name} states; new-state makes one)`);
+  if (st && !e) throw new Error(`no state "${st}" (morshed anim ${ch.name} states; new-state makes one)`);
   // Views by what they show: a clip goes on a profile (side kind) or a
   // face-on view (front, three-quarter, back); --view takes a view or a kind.
   const VK = require('../viewkinds');
@@ -162,17 +162,17 @@ function fromMocap({ cfg, ch, edits, opt, pos, setup, table }) {
   if (!auto && !rig.views[view]) throw new Error(`${ch.name} has no view "${view}" (${vnames.join(', ')}, or auto)`);
   let map = {};
   if (opt.map && opt.map !== true) { const src = fs.existsSync(opt.map) ? fs.readFileSync(opt.map, 'utf8') : opt.map; try { map = JSON.parse(src); } catch (err) { throw new Error('--map: JSON like {"sLegN":"LeftUpLeg"} (or a file with it); "" leaves a part alone'); } }
-  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rigkit-mocap-'));
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'morshed-mocap-'));
   let bvh;
   // Stick Nodes: --drawn front for a figure drawn face on (default side); --clip, --figure pick one.
   const stickOpts = { drawn: opt.drawn === 'front' ? 'front' : 'side', clip: opt.clip !== undefined && opt.clip !== true ? +opt.clip : null, figure: opt.figure !== undefined && opt.figure !== true ? +opt.figure : null };
   try {
-    // A video: tracked first (rigkit capture), the take then read like any clip.
+    // A video: tracked first (morshed capture), the take then read like any clip.
     if (require('../videotrack').VIDEO.test(file)) {
       const takeFile = path.join(tmp, 'video.pose.json');
       const cap = ['capture', file, '--out', takeFile, ...(opt.crop && opt.crop !== true ? ['--crop', String(opt.crop)] : []), ...(opt['no-face'] ? ['--no-face'] : [])];
-      const rc = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js'), ...cap], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
-      if (rc.status !== 0) throw new Error((rc.stderr || '').trim().split('\n').pop().replace(/^rigkit: /, '') || 'capture failed');
+      const rc = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '..', '..', 'bin', 'morshed.js'), ...cap], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
+      if (rc.status !== 0) throw new Error((rc.stderr || '').trim().split('\n').pop().replace(/^morshed: /, '') || 'capture failed');
       bvh = M.load(takeFile, tmp, stickOpts);
     } else bvh = M.load(file, tmp, stickOpts);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
@@ -188,7 +188,7 @@ function fromMocap({ cfg, ch, edits, opt, pos, setup, table }) {
   const list = [];
   const walk = (n, parent) => { if (n.kind === 'part') { list.push({ name: n.name, parent, pivot: n.pivot }); for (const c of n.children || []) walk(c, n.name); } };
   walk(rig.views[view], null);
-  // The limbs set for this view (rigkit anim <char> limbs) come under --map.
+  // The limbs set for this view (morshed anim <char> limbs) come under --map.
   { const lf = path.join(path.dirname(ch.rig), 'edits', 'limbs.json'); if (fs.existsSync(lf)) { const saved = (JSON.parse(fs.readFileSync(lf, 'utf8')) || {})[view] || {}; map = { ...saved, ...map }; } }
   // A looping Stick Nodes clip plays its last frame into its first: close the loop.
   // Loops: the state's setting, else the library clip's (a kick plays once), else yes.
@@ -276,10 +276,10 @@ function fromMocap({ cfg, ch, edits, opt, pos, setup, table }) {
   return out(res, opt.json, () => [
     `${res.clip.file}: ${res.clip.joints} joints, ${res.clip.frames} frames at ${res.clip.fps} fps (${res.clip.seconds}s); using ${r.span[0]}s-${r.span[1]}s as ${r.frames} frames at 60 fps, seen from the ${view} view`,
     ...Object.entries(r.map).map(([p, j]) => `  ${p.padEnd(12)} <- ${j}`),
-    ...(r.travel != null ? [`the actor travels ${r.travel} rig units over the span (in place here): move the character that far per loop so the feet don't skate${res.applied ? '; saved as the state\'s ground for rigkit gait' : ''}`] : []),
+    ...(r.travel != null ? [`the actor travels ${r.travel} rig units over the span (in place here): move the character that far per loop so the feet don't skate${res.applied ? '; saved as the state\'s ground for morshed gait' : ''}`] : []),
     ...Object.entries(res.shapes || {}).flatMap(([p, ks]) => Object.entries(ks).map(([k, a]) => `  ${p}'s key shape ${k} <- ${a}, every frame`)),
     ...r.notes.map((n) => `note: ${n}`),
-    res.applied ? `keyed ${res.applied.parts.length} parts in ${st}; saved to ${rel(path.join(E.dirOf(ch), 'poses.json'))} (rigkit gait ${ch.name} checks the feet; undo with rigkit anim ${ch.name} reset ${st} <part>)` : '(--apply --state S writes these as keys)',
+    res.applied ? `keyed ${res.applied.parts.length} parts in ${st}; saved to ${rel(path.join(E.dirOf(ch), 'poses.json'))} (morshed gait ${ch.name} checks the feet; undo with morshed anim ${ch.name} reset ${st} <part>)` : '(--apply --state S writes these as keys)',
   ].join('\n'));
 }
 

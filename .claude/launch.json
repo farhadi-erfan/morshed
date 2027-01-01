@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "rigkit-editor",
+      "name": "morshed-editor",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "bin/rigkit.js",
+        "bin/morshed.js",
         "editor",
         ".",
         "--port",
@@ -14,10 +14,10 @@
       "port": 8792
     },
     {
-      "name": "rigkit-demo",
+      "name": "morshed-demo",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "bin/rigkit.js",
+        "bin/morshed.js",
         "demo",
         "--port",
         "8794"

@@ -1,4 +1,4 @@
-// rigkit render --view / rigkit_render_frame view: a state played on another
+// morshed render --view / morshed_render_frame view: a state played on another
 // view without changing the character; an input that picks views is set instead.
 'use strict';
 const assert = require('assert');
@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const R = require('../js/lib/render');
 const C = require('../js/lib/config');
-const cfg = C.load(path.join(__dirname, '..', 'rigkit.config.js'));
+const cfg = C.load(path.join(__dirname, '..', 'morshed.config.js'));
 const by = (n) => cfg.characters.find((c) => c.name === n);
 
 assert.deepStrictEqual(R.forView(cfg, by('mouse'), null, 'x.js'), { art: 'x.js', inputs: {} });

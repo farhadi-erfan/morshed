@@ -1,4 +1,4 @@
-// rigkit's Node API: what `rigkit build` uses, for build scripts of your own.
+// morshed's Node API: what `morshed build` uses, for build scripts of your own.
 'use strict';
 module.exports = {
   ...require('./lib/motion'), // swing, keys, repeat, pair, stride, merge

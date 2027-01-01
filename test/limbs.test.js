@@ -37,5 +37,5 @@ assert.deepStrictEqual(Object.keys(hb).sort(), ['head', 'rig', 'torso']);
 
 // The agent's brief: the clip, preview, look, fix (limbs among the fixes), apply.
 const b = O.importBrief({ clip: '/tmp/x/capture.pose.json', label: 'capture', state: 'wave' }, 'stick');
-for (const w of ['from-mocap', '/tmp/x/capture.pose.json', '"wave"', 'rigkit_render_frame', 'limbs', '--no-reach', '--apply']) assert.ok(b.includes(w), `the brief says ${w}`);
+for (const w of ['from-mocap', '/tmp/x/capture.pose.json', '"wave"', 'morshed_render_frame', 'limbs', '--no-reach', '--apply']) assert.ok(b.includes(w), `the brief says ${w}`);
 console.log('limbs ok');

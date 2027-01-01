@@ -4,7 +4,7 @@ import math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'characters'))
 from beanlib import P, stroke, blob, wobble, shape, SCALE, INK, WHITE  # noqa: E402
-from rigkit import Character, Part  # noqa: E402
+from morshed import Character, Part  # noqa: E402
 
 GOLD = '#F2B134'
 RED = '#D9463E'

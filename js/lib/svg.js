@@ -1,9 +1,9 @@
 // Builds a character's animated SVG: the rig tree as nested <g> groups (one
 // per part, class p-<name>) and CSS that plays the same resolved poses the
 // Rive file plays (keyframes per state, sampled from the same keys and
-// easings). The runtime (runtime/rigkit.js) sets attributes on the <svg>:
+// easings). The runtime (runtime/morshed.js) sets attributes on the <svg>:
 // data-state, data-<toggle>="on", and --rk-<blend> (0..1), and eases each
-// change over meta.blendMs. This is rigkit's main output; Rive is an export.
+// change over meta.blendMs. This is morshed's main output; Rive is an export.
 'use strict';
 const { resolve, treeOf } = require('./states');
 
@@ -247,7 +247,7 @@ function css(rig, R, prefix, blendParts, blendMs = 110) {
   return out.join('\n');
 }
 
-// One frame of a state as a still SVG, posed by rigkit itself (no CSS, no
+// One frame of a state as a still SVG, posed by morshed itself (no CSS, no
 // runtime): each part's channels at the frame from the same keys and easings
 // the animated SVG plays, as transform / opacity attributes. Inputs stay at
 // rest (toggles off, blends at their first pose). For renderers without CSS
@@ -340,7 +340,7 @@ function build(rig, setup, ch, frame, scene = null) {
     views: R.viewByInput ? null : Object.fromEntries(R.states.map((s) => [s.name, s.view])), // the view each state plays on
     anchor: setup.anchor || 'bottom',
     blendMs: setup.blendMs != null ? setup.blendMs : 110, // how long a state change eases
-    scene, // the hash of the scene it was built from (rigkit check)
+    scene, // the hash of the scene it was built from (morshed check)
     inputs,
     ...(Object.keys(dynamic).length ? { dynamic } : {}),
     colors: Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, { colors: v.colors, options: v.options, ...((f) => (f ? { far: f, shade: farSide ? farSide.shade : require('./paint').SHADE } : {}))(require('./paint').farLooks(v, farSide)) }])),

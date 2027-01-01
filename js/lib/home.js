@@ -1,10 +1,10 @@
-// rigkit's home: your projects, on this computer, at one address.
+// morshed's home: your projects, on this computer, at one address.
 //
-// A per-computer list of projects (projects.db in rigkit's settings folder,
-// ~/.config/rigkit), and `rigkit home`: a page listing them (recent, pinned,
+// A per-computer list of projects (projects.db in morshed's settings folder,
+// ~/.config/morshed), and `morshed home`: a page listing them (recent, pinned,
 // new, open, find) that opens each project's studio under /p/<id>/. Each
 // project's studio runs as its own process (its keys and state stay its own),
-// with the project's own rigkit when it has one installed.
+// with the project's own morshed when it has one installed.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -15,7 +15,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const KIT = path.join(__dirname, '..', '..');
-const dirOf = () => process.env.RIGKIT_CONFIG_DIR || path.join(os.homedir(), '.config', 'rigkit');
+const dirOf = () => process.env.MORSHED_CONFIG_DIR || require('./oldname').home('.config');
 const tilde = (p) => (p.startsWith(os.homedir() + path.sep) ? '~' + p.slice(os.homedir().length) : p);
 const untilde = (p) => (p === '~' ? os.homedir() : p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p);
 
@@ -36,7 +36,7 @@ const idOf = (dir) => crypto.createHash('sha1').update(path.resolve(dir)).digest
 // What a folder holds: a project kept in folders, one kept as one file, or neither.
 function kindOf(dir) {
   try {
-    if (fs.existsSync(path.join(dir, 'rigkit.config.js'))) return 'folder';
+    if (fs.existsSync(require('./oldname').config(dir))) return 'folder';
     const files = fs.readdirSync(dir).filter((f) => /\.barare$/i.test(f));
     if (files.length === 1) return 'file';
     if (files.length > 1) return 'files';
@@ -84,26 +84,26 @@ function pin(id, on = true) { db().prepare('UPDATE projects SET pinned = ? WHERE
 function forget(id) { db().prepare('DELETE FROM projects WHERE id = ?').run(id); }
 
 // Whether the studio should note this folder: not throwaway folders (tests,
-// previews), unless rigkit's settings folder was set on purpose.
+// previews), unless morshed's settings folder was set on purpose.
 function worthNoting(dir) {
-  if (process.env.RIGKIT_NO_RECENT) return false;
-  if (process.env.RIGKIT_CONFIG_DIR) return true;
+  if (process.env.MORSHED_NO_RECENT) return false;
+  if (process.env.MORSHED_CONFIG_DIR) return true;
   const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return p; } };
   const t = real(os.tmpdir()), d = real(dir);
-  // rigkit's own folder (its examples and tests), or a copy of it.
-  try { if (JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).name === 'rigkit') return false; } catch (e) { /* not rigkit */ }
+  // morshed's own folder (its examples and tests), or a copy of it.
+  try { if (JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).name.match(/^(morshed|rigkit)$/)) return false; } catch (e) { /* not morshed */ }
   return !d.startsWith(t + path.sep) && !d.startsWith('/private/tmp/') && !d.startsWith('/tmp/');
 }
 // The project a studio's root belongs to (a project file's working copy: the file's folder).
 function projectDirOf(root) {
   root = path.resolve(root);
-  if (path.basename(root) === 'work' && path.basename(path.dirname(root)) === '.rigkit') return path.dirname(path.dirname(root));
+  if (path.basename(root) === 'work' && require('./oldname').isState(path.dirname(root))) return path.dirname(path.dirname(root));
   return root;
 }
 
 // Projects in a folder and below (a few levels; not into installed packages).
 function find(from, { depth = 4, limit = 200 } = {}) {
-  const found = [], SKIP = new Set(['node_modules', '.git', 'Library', '.rigkit', '.cache', 'rigkit-build', 'Applications', '.Trash']);
+  const found = [], SKIP = new Set(['node_modules', '.git', 'Library', '.morshed', '.rigkit', '.cache', 'morshed-build', 'rigkit-build', 'Applications', '.Trash']);
   const walk = (d, n) => {
     if (found.length >= limit) return;
     if (kindOf(d)) { found.push(d); return; }
@@ -119,11 +119,11 @@ function find(from, { depth = 4, limit = 200 } = {}) {
 const freePort = () => new Promise((ok, no) => { const s = net.createServer(); s.unref(); s.on('error', no); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const reachable = (port) => new Promise((ok) => { const c = net.connect(port, '127.0.0.1'); c.on('connect', () => { c.end(); ok(true); }); c.on('error', () => ok(false)); });
 
-// The rigkit a project's studio runs with: the project's own, when it has one.
-function rigkitFor(dir) {
-  const own = path.join(dir, 'node_modules', 'rigkit');
-  if (fs.existsSync(path.join(own, 'bin', 'rigkit.js')) && fs.existsSync(path.join(own, 'package.json'))) return path.join(own, 'bin', 'rigkit.js');
-  return path.join(KIT, 'bin', 'rigkit.js');
+// The morshed a project's studio runs with: the project's own, when it has one.
+function morshedFor(dir) {
+  const own = require('./oldname').installed(dir);
+  if (own) return own.bin;
+  return path.join(KIT, 'bin', 'morshed.js');
 }
 
 // nodeEnv: extra environment for the processes it starts with this program's
@@ -136,7 +136,7 @@ function serveHome({ port = 8800, host = '127.0.0.1', log = console.log, nodeEnv
     const e = { proc: null, port: 0, lines: [] };
     e.ready = (async () => {
       const at = e.port = await freePort();
-      const proc = e.proc = spawn(process.execPath, [rigkitFor(p.path), 'editor', p.path, '--port', String(at), '--base', `/p/${p.id}`], { cwd: p.path, env: { ...process.env, ...nodeEnv, RIGKIT_HOME_URL: '/' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      const proc = e.proc = spawn(process.execPath, [morshedFor(p.path), 'editor', p.path, '--port', String(at), '--base', `/p/${p.id}`], { cwd: p.path, env: require('./oldname').both({ ...process.env, ...nodeEnv, MORSHED_HOME_URL: '/' }), stdio: ['ignore', 'pipe', 'pipe'] });
       const keep = (d) => { for (const l of String(d).split('\n')) if (l.trim()) { e.lines.push(l); if (e.lines.length > 40) e.lines.shift(); } };
       proc.stdout.on('data', keep); proc.stderr.on('data', keep);
       for (let i = 0; i < 300; i++) {
@@ -185,7 +185,7 @@ function serveHome({ port = 8800, host = '127.0.0.1', log = console.log, nodeEnv
         res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
         return res.end(html);
       }
-      if (url.pathname.startsWith('/rigkit/editor/')) return staticFile(res, path.join(KIT, 'editor', path.normalize(url.pathname.slice('/rigkit/editor/'.length))));
+      if (url.pathname.startsWith('/morshed/editor/')) return staticFile(res, path.join(KIT, 'editor', path.normalize(url.pathname.slice('/morshed/editor/'.length))));
       if (url.pathname === '/home/projects' && req.method === 'GET') {
         return json(res, 200, { projects: list().map((p) => ({ ...p, running: !!(studios.get(p.id) && studios.get(p.id).proc && studios.get(p.id).proc.exitCode == null) })), home: tilde(os.homedir()), suggest: tilde(path.join(os.homedir(), 'Documents')) });
       }
@@ -195,7 +195,7 @@ function serveHome({ port = 8800, host = '127.0.0.1', log = console.log, nodeEnv
           const dir = path.resolve(untilde(String(b.open)));
           if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return json(res, 400, { error: `there's no folder at ${tilde(dir)}` });
           const k = kindOf(dir);
-          if (!k) return json(res, 400, { error: `${tilde(dir)} isn't a rigkit project (no project file or settings in it). Use New project to start one there.` });
+          if (!k) return json(res, 400, { error: `${tilde(dir)} isn't a Morshed project (no project file or settings in it). Use New project to start one there.` });
           if (k === 'files') return json(res, 400, { error: `${tilde(dir)} has several project files: keep one project per folder to open it here` });
           return json(res, 200, { id: record(dir) });
         }
@@ -205,7 +205,7 @@ function serveHome({ port = 8800, host = '127.0.0.1', log = console.log, nodeEnv
           const dir = path.join(path.resolve(untilde(String(b.in || path.join(os.homedir(), 'Documents')))), name);
           if (fs.existsSync(dir) && fs.readdirSync(dir).length) return json(res, 400, { error: `${tilde(dir)} already exists and isn't empty: open it instead, or pick another name` });
           fs.mkdirSync(dir, { recursive: true });
-          const init = require('child_process').spawnSync(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'init', ...(b.character ? [String(b.character)] : [])], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...nodeEnv } });
+          const init = require('child_process').spawnSync(process.execPath, [path.join(KIT, 'bin', 'morshed.js'), 'init', ...(b.character ? [String(b.character)] : [])], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...nodeEnv } });
           if (init.status !== 0) return json(res, 500, { error: (init.stderr || init.stdout || 'setting up failed').trim().split('\n').pop() });
           return json(res, 200, { id: record(dir, { name }) });
         }
@@ -224,11 +224,11 @@ function serveHome({ port = 8800, host = '127.0.0.1', log = console.log, nodeEnv
       if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end(e.message); } else res.destroy();
     }
   });
-  server.listen(port, host, () => log(`rigkit: your projects at http://${host}:${server.address().port}/  (Ctrl+C to stop)`));
+  server.listen(port, host, () => log(`morshed: your projects at http://${host}:${server.address().port}/  (Ctrl+C to stop)`));
   const end = () => { stopAll(); process.exit(0); };
   process.on('SIGINT', end); process.on('SIGTERM', end); process.on('exit', stopAll);
   server.stopAll = stopAll;
   return server;
 }
 
-module.exports = { paths, db, close, record, add, get, list, pin, forget, find, kindOf, infoOf, idOf, worthNoting, projectDirOf, rigkitFor, serveHome, dirOf };
+module.exports = { paths, db, close, record, add, get, list, pin, forget, find, kindOf, infoOf, idOf, worthNoting, projectDirOf, morshedFor, serveHome, dirOf };

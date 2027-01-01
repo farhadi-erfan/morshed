@@ -7,10 +7,10 @@ const source = require('../source');
 const { JOBS, ENV } = require('./common');
 
 let JOB_ID = 0;
-// ---- project steps, as buttons: an allow-list of rigkit's own commands ----
+// ---- project steps, as buttons: an allow-list of morshed's own commands ----
 function statusRoute({ cfg, json, rel }) {
   const stamp = require('../stamp');
-  // Every output, per character and for the project (as rigkit check sees them).
+  // Every output, per character and for the project (as morshed check sees them).
   const names = new Set(cfg.characters.map((c) => c.name));
   const rows = [...stamp.check(cfg), ...require('../checks').extraRows(cfg)];
   const per = {};
@@ -63,9 +63,9 @@ async function editCommandRoute({ cfg, configFile, json, motionDir, req }) {
   if (!ok || !cfg.characters.some((c) => c.name === a.character)) throw new Error('anim copy / from-mocap / new-state / limbs / import, parts slot / slots / far / colours / hands, or rig view add / rm, for a character in the project');
   if (a.tool === 'anim' && args[0] === 'from-mocap' && args.includes('--apply')) { try { require('../versions').save(path.dirname(configFile), cfg.characters.find((c) => c.name === a.character), { note: `before importing motion into ${args[args.indexOf('--state') + 1] || 'a state'}`, by: 'studio', auto: true }); } catch (e) { /* nothing to save yet */ } }
   if (a.tool === 'parts' && args[0] === 'hands') { try { require('../versions').save(path.dirname(configFile), cfg.characters.find((c) => c.name === a.character), { note: args[1] === 'remove' ? 'before taking the hands out' : 'before two-sided hands', by: 'studio', auto: true }); } catch (e) { /* nothing to keep */ } }
-  const kit = path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js');
+  const kit = path.join(__dirname, '..', '..', '..', 'bin', 'morshed.js');
   const r = require('child_process').spawnSync(process.execPath, [kit, a.tool, a.character, ...args, '--config', configFile, ...(a.json ? ['--json'] : [])], { cwd: path.dirname(configFile), encoding: 'utf8', maxBuffer: 1 << 26 });
-  if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^rigkit: /, '')) || 'failed');
+  if (r.status !== 0) throw new Error(((r.stderr || r.stdout || '').trim().replace(/^morshed: /, '')) || 'failed');
   const pr = path.dirname(configFile);
   const looked = a.tool === 'anim' && ((args[0] === 'from-mocap' && !args.includes('--apply')) || (args[0] === 'limbs' && !(args[1] && !String(args[1]).startsWith('--')))); // a preview or a look: nothing written
   if (a.tool === 'anim' && !looked) for (const n of (a.touched || [a.character])) require('../actions').record(pr, { type: 'edited', character: n, tab: 'animate', by: 'studio' });
@@ -76,7 +76,7 @@ async function editCommandRoute({ cfg, configFile, json, motionDir, req }) {
 async function runRoute({ cfg, configFile, json, req }) {
   if (req.method !== 'POST') throw new Error('POST a step');
   const a = JSON.parse((await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c).toString('utf8'))); })) || '{}');
-  const kit = path.join(__dirname, '..', '..', '..', 'bin', 'rigkit.js');
+  const kit = path.join(__dirname, '..', '..', '..', 'bin', 'morshed.js');
   const cfgDir = path.dirname(configFile);
   const char = a.character && cfg.characters.find((c) => c.name === a.character);
   if (a.character && !char) throw new Error('no such character');
@@ -100,7 +100,7 @@ async function runRoute({ cfg, configFile, json, req }) {
     cmd = process.execPath; args = [kit, 'scenario', 'export', a.name, '--mp4', path.join(cfgDir, 'exports', a.name + '.mp4'), '--config', configFile]; label = `Video of ${a.name}`;
   } else throw new Error('unknown step (build, rive, draw, init, scenario-video)');
   const id = ++JOB_ID;
-  const shown = cmd === process.execPath ? ['rigkit', ...args.slice(1)] : [path.basename(cmd), ...args];
+  const shown = cmd === process.execPath ? ['morshed', ...args.slice(1)] : [path.basename(cmd), ...args];
   const job = { label, log: [`$ ${shown.map((x) => (x.includes(path.sep) ? path.relative(cfgDir, x) : x)).join(' ')}\n`], done: false, code: null };
   JOBS.set(id, job);
   const { spawn } = require('child_process');
@@ -178,7 +178,7 @@ async function versionsRoute({ configFile, json, readBody, req }) {
   return json({ text: r.text, data: r.data, states: r.states, images: (r.images || []).map((b) => b.toString('base64')) });
 }
 
-// The project's settings (rigkit.project.json): the studio's setup/info dialog.
+// The project's settings (morshed.project.json): the studio's setup/info dialog.
 async function projectRoute({ configFile, json, load, p, readBody, req }) {
   const P = require('../project'), pr = path.dirname(configFile);
   const ctx = { config: configFile, root: pr, by: 'studio' };
@@ -192,8 +192,8 @@ async function projectRoute({ configFile, json, load, p, readBody, req }) {
     } catch (e) { /* no config yet */ }
     const pviews = P.viewsOf(configFile);
     return json({ views: pviews, viewSet: P.setOf(pviews), viewSets: require('../viewkinds').SETS, variables, exists: P.exists(configFile), settings: P.read(configFile) || {}, check: P.check(configFile), keys: P.keys(), harness: P.harnesses(pr), perspectives: P.PERSPECTIVES, file: path.basename(P.fileOf(configFile)), folder: (() => {
-      // A project kept as one file is opened through its working copy (.rigkit/work): show the file's name.
-      if (path.basename(pr) === 'work' && path.basename(path.dirname(pr)) === '.rigkit') { const d = path.dirname(path.dirname(pr)); const f = fs.readdirSync(d).find((x) => /\.barare$/i.test(x)); if (f) return f.replace(/\.barare$/i, ''); }
+      // A project kept as one file is opened through its working copy (.morshed/work): show the file's name.
+      if (path.basename(pr) === 'work' && require('../oldname').isState(path.dirname(pr))) { const d = path.dirname(path.dirname(pr)); const f = fs.readdirSync(d).find((x) => /\.barare$/i.test(x)); if (f) return f.replace(/\.barare$/i, ''); }
       return path.basename(pr);
     })() });
   }

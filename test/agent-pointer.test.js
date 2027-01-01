@@ -1,20 +1,20 @@
 // The assistant's pointer goes to what an agent or a command is working on, in
-// every tab, and never takes a click. In a real page; needs `rigkit render --setup`.
+// every tab, and never takes a click. In a real page; needs `morshed render --setup`.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
-const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/rigkit.js');
+const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js');
 const R = require('../js/lib/render'), pw = R.find('playwright-core', KIT);
-if (!pw) { console.log('agent pointer: skipped (run `rigkit render --setup` to test it)'); process.exit(0); }
+if (!pw) { console.log('agent pointer: skipped (run `morshed render --setup` to test it)'); process.exit(0); }
 (async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-point-')));
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-point-')));
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   for (const name of ['pip', 'bob']) require('../js/lib/newchar').create(cf, { name });
-  const env = { ...process.env }; delete env.RIGKIT_INSIDE;
+  const env = { ...process.env }; delete env.MORSHED_INSIDE;
   const go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env }, (e, o, x) => (e ? no(new Error(`${a.join(' ')}: ${x || o}`)) : ok(o))));
   await go('build'); await go('scenario', 'new', 'intro'); await go('project', 'set', '{"description":"Friends"}');
   const ed = cp.spawn(process.execPath, [BIN, 'editor', '--port', '0'], { cwd: tmp });
@@ -38,26 +38,26 @@ if (!pw) { console.log('agent pointer: skipped (run `rigkit render --setup` to t
       return p;
     };
     await page.evaluate(() => pickByName('pip', 'behavior'));
-    did('rigkit_parts', 'pip', 'label', 'head', 'Head');
+    did('morshed_parts', 'pip', 'label', 'head', 'Head');
     const a = await see('drawing', 'a part', '#partsFrame');
     const want = await page.evaluate(() => { const f = $('partsFrame'), r = f.getBoundingClientRect(), p = f.contentWindow.partPoint('head'); return { x: r.left + p.x, y: r.top + p.y }; });
     assert.ok(Math.hypot(a.x - want.x, a.y - want.y) < 4, `on the head: ${JSON.stringify([a, want])}`);
-    did('rigkit_rig', 'pip', 'pivot', 'head', '1', '2'); await see('joint', 'a joint', '#jHold .p-head');
-    did('rigkit_anim', 'pip', 'key', 'idle', 'head'); await see('animating', 'an animation', '#aHold .p-head');
-    did('rigkit_behavior', 'pip', 'add'); await see('behavior', 'the behavior', '#tab-behavior');
+    did('morshed_rig', 'pip', 'pivot', 'head', '1', '2'); await see('joint', 'a joint', '#jHold .p-head');
+    did('morshed_anim', 'pip', 'key', 'idle', 'head'); await see('animating', 'an animation', '#aHold .p-head');
+    did('morshed_behavior', 'pip', 'add'); await see('behavior', 'the behavior', '#tab-behavior');
     // Commands too, and whose they are.
     process.env.CLAUDECODE = env.CLAUDECODE = '1';
-    await go('source', 'generate', '.rigkit/work/characters/pip'.replace('.rigkit/work/', ''), '--provider', 'placeholder', '--count', '1', '--prompt', 'a hat');
+    await go('source', 'generate', '.morshed/work/characters/pip'.replace('.morshed/work/', ''), '--provider', 'placeholder', '--count', '1', '--prompt', 'a hat');
     await see('Assistant: working on pictures', 'a picture', '#genFrame');
     await go('label', 'scenario', 'intro', 'The start'); await see('scenario', 'a scenario', '#scFrame');
     // You're busy somewhere else (going there would pause it): it points at the tab, and lets clicks through.
     await page.evaluate(async () => { TOUCHED = Date.now() + 5000; await show('project'); });
-    did('rigkit_parts', 'pip', 'label', 'head', 'Head');
+    did('morshed_parts', 'pip', 'label', 'head', 'Head');
     await see('drawing', 'work in another tab', '[data-tab="parts"]');
     await page.evaluate(async () => { TOUCHED = Date.now() + 5000; await show('parts'); });
-    did('rigkit_parts', 'bob', 'label', 'head', 'Head'); await see('(Bob)', 'work on another character', '#char');
+    did('morshed_parts', 'bob', 'label', 'head', 'Head'); await see('(Bob)', 'work on another character', '#char');
     // Paused: gone.
-    await page.evaluate(() => pickByName('pip', 'parts')); did('rigkit_parts', 'pip', 'label', 'head', 'Head'); await see('drawing', 'again');
+    await page.evaluate(() => pickByName('pip', 'parts')); did('morshed_parts', 'pip', 'label', 'head', 'Head'); await see('drawing', 'again');
     await page.evaluate(() => agentToggle());
     await page.waitForFunction(() => !document.getElementById('agentPointer').classList.contains('on'), null, { timeout: 3000 });
     console.log('agent pointer: ok');

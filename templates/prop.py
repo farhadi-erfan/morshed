@@ -1,13 +1,13 @@
 # A prop: one part, "body", standing on its base. Add Parts inside it (a lid, a
-# handle) to move them on their own; rigkit draws it again when this is saved.
+# handle) to move them on their own; morshed draws it again when this is saved.
 #
 #   python3 draw.py [--preview] [--parts]
 import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '__KIT_PYTHON__'))
-from rigkit import Character, Part  # noqa: E402
-from rigkit.vec import fill, picture  # noqa: E402
+from morshed import Character, Part  # noqa: E402
+from morshed.vec import fill, picture  # noqa: E402
 
 W, H = __W__, __H__          # its size on the drawing stage (700 x 1000)
 X, Y = 350 - W / 2, 900 - H  # standing at (350, 900)

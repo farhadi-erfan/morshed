@@ -779,7 +779,7 @@
     }
 
     // ---- pictures ---------------------------------------------------------------------
-    // o.picture(what) asks rigkit for the drawing with it done: {svg, paths, shapes, pictures, notes}.
+    // o.picture(what) asks morshed for the drawing with it done: {svg, paths, shapes, pictures, notes}.
     async function redo(what, words) {
       say('Working on it…');
       let r;

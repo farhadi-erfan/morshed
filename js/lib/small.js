@@ -1,4 +1,4 @@
-// Small pieces several of rigkit's modules use.
+// Small pieces several of morshed's modules use.
 'use strict';
 // An SVG tag's attributes, {name: value}.
 const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));

@@ -10,22 +10,22 @@ const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const B = require(path.join(ROOT, 'js/lib/barare'));
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-barare-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-barare-'));
 const src = path.join(tmp, 'proj');
 const w = (rel, data) => { const f = path.join(src, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
 
 (async () => {
   // A small project, with things that must stay out.
-  w('rigkit.config.js', 'module.exports = { characters: [] };\n');
-  w('rigkit.project.json', '{"rigkit-project":1,  "views": {}}'); // odd spacing must survive
+  w('morshed.config.js', 'module.exports = { characters: [] };\n');
+  w('morshed.project.json', '{"morshed-project":1,  "views": {}}'); // odd spacing must survive
   w('characters/cat/draw.py', 'print("cat")\n');
   w('characters/cat/edits/poses.json', JSON.stringify({ walk: { frames: 40, loop: true }, run: { frames: 20 } }, null, 2));
   w('characters/cat/parts/head.svg', '<svg/>');
   w('characters/cat/source/pic.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]));
   w('characters/cat/source/same.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3])); // same bytes: stored once
-  w('rigkit-build/cat.rigkit.js', 'built');
+  w('morshed-build/cat.morshed.js', 'built');
   w('node_modules/x/index.js', 'pkg');
-  w('.rigkit/state.db', 'state');
+  w('.morshed/state.db', 'state');
 
   // 1. In and out, byte for byte; builds, packages and caches stay out.
   const file = path.join(tmp, 'proj.barare');
@@ -34,7 +34,7 @@ const w = (rel, data) => { const f = path.join(src, rel); fs.mkdirSync(path.dirn
   assert.ok(B.isProjectFile(file));
   assert.ok(B.compare(file, src).same);
   const p = B.open(file);
-  assert.deepStrictEqual(p.list().map((e) => e.path).filter((x) => /build|node_modules|\.rigkit/.test(x)), []);
+  assert.deepStrictEqual(p.list().map((e) => e.path).filter((x) => /build|node_modules|\.morshed/.test(x)), []);
   assert.strictEqual(p.db.prepare('SELECT COUNT(*) AS n FROM blobs').get().n, 6, 'the two same pictures are one blob');
   const out = path.join(tmp, 'out');
   B.unpack(file, out);
@@ -59,7 +59,7 @@ const w = (rel, data) => { const f = path.join(src, rel); fs.mkdirSync(path.dirn
   assert.strictEqual(p.put(P, p.get(P).data, { base: 3 }).changed, false, 'saving the same content is no change');
 
   // 3. History, old revisions, changes to follow, deleting.
-  assert.deepStrictEqual(p.history(P).map((h) => [h.rev, h.by]), [[3, 'studio'], [2, 'agent'], [1, 'rigkit migrate']]);
+  assert.deepStrictEqual(p.history(P).map((h) => [h.rev, h.by]), [[3, 'studio'], [2, 'agent'], [1, 'morshed migrate']]);
   assert.strictEqual(p.at(P, 2).run.frames, 20);
   const end = p.since(0).end;
   p.put('characters/cat/behavior.json', { start: 'idle' }, { base: 0 });
@@ -71,13 +71,13 @@ const w = (rel, data) => { const f = path.join(src, rel); fs.mkdirSync(path.dirn
   assert.strictEqual(p.at(P, 3).walk.loop, false, 'deleted, but its past is still there');
   p.close();
 
-  // 4. A newer rigkit's file is refused; so is a file that isn't a project.
+  // 4. A newer morshed's file is refused; so is a file that isn't a project.
   const q = B.open(file); q.meta('format', B.FORMAT + 1); q.close();
-  assert.throws(() => B.open(file), /newer rigkit/);
+  assert.throws(() => B.open(file), /newer morshed/);
   const { DatabaseSync } = require('node:sqlite');
   const d = new DatabaseSync(file); d.prepare("UPDATE meta SET value = ? WHERE key = 'format'").run(String(B.FORMAT)); d.close();
   fs.writeFileSync(path.join(tmp, 'not.barare'), 'hello');
-  assert.throws(() => B.open(path.join(tmp, 'not.barare')), /isn't a rigkit project file/);
+  assert.throws(() => B.open(path.join(tmp, 'not.barare')), /isn't a Morshed project file/);
   assert.throws(() => B.open(path.join(tmp, 'none.barare')), /no project file/);
 
   // 5. Several processes editing different parts of one document at once: nothing is lost.
@@ -114,14 +114,14 @@ const w = (rel, data) => { const f = path.join(src, rel); fs.mkdirSync(path.dirn
   pb.close();
 
   fs.rmSync(tmp, { recursive: true, force: true });
-  // Opening a file another rigkit version saved leaves it byte for byte as it is (git sees no change); a save notes the version.
+  // Opening a file another morshed version saved leaves it byte for byte as it is (git sees no change); a save notes the version.
 {
-  const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rigkit-ver-')), f = path.join(d, 'v.barare');
-  let v = B.open(f, { create: true }); v.put('a.json', '{"a":1}'); v.meta('rigkit', '0.0.1'); v.close();
+  const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'morshed-ver-')), f = path.join(d, 'v.barare');
+  let v = B.open(f, { create: true }); v.put('a.json', '{"a":1}'); v.meta('morshed', '0.0.1'); v.close();
   const was = fs.readFileSync(f);
   v = B.open(f); v.list(); v.close();
   assert.ok(fs.readFileSync(f).equals(was), 'opening changed the file');
-  v = B.open(f); v.put('a.json', '{"a":2}'); assert.strictEqual(v.meta('rigkit'), require('../package.json').version); v.close();
+  v = B.open(f); v.put('a.json', '{"a":2}'); assert.strictEqual(v.meta('morshed'), require('../package.json').version); v.close();
   fs.rmSync(d, { recursive: true, force: true });
 }
 console.log('barare: ok');

@@ -11,7 +11,7 @@
 // keys are copied to the clone's parts (edits/poses.json) to edit on their own.
 // Expression switches cover the cloned parts either way.
 //
-//   rigkit rig <char> view list | add <name> --from <view> [--prefix p] [--input facing]
+//   morshed rig <char> view list | add <name> --from <view> [--prefix p] [--input facing]
 //        [--at N] [--mirror [--mirror-at M]] [--tracks reuse|copy] | rm <name>
 'use strict';
 

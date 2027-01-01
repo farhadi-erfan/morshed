@@ -1,6 +1,6 @@
-// A small, deterministic scene player around rigkit puppets.
+// A small, deterministic scene player around morshed puppets.
 //
-// rigkit plays one character's states as CSS animations. This file adds what
+// morshed plays one character's states as CSS animations. This file adds what
 // a short film needs on top: several puppets on one stage, state changes at
 // set times, tweens for placement and camera, effects, and seek(t) that
 // gives the same picture for the same t every time (every Web Animation on
@@ -54,7 +54,7 @@
       for (const [name, a] of Object.entries(S.actors)) {
         const box = el('div', 'actor ' + name, this.world, `position:absolute;left:0;top:0;transform-origin:50% 100%;z-index:${a.z || 0}`);
         const inner = el('div', 'inner', box, `width:${a.width}px`);
-        const p = g.rigkit.puppet(inner, g.rigkit.art[a.art], { blendMs: a.blendMs != null ? a.blendMs : 120 });
+        const p = g.morshed.puppet(inner, g.morshed.art[a.art], { blendMs: a.blendMs != null ? a.blendMs : 120 });
         this.actors[name] = { spec: a, box, inner, puppet: p, h: inner.getBoundingClientRect().height };
       }
       this.fxLayer = el('div', 'fx', this.world, 'position:absolute;inset:0;z-index:50;pointer-events:none');

@@ -1,8 +1,8 @@
 // The biped preset: states, poses, mouth switch and inputs for characters
-// built with rigkit.biped (Python). Spread it into a project config and
+// built with morshed.biped (Python). Spread it into a project config and
 // override what you need:
 //
-//   const biped = require('rigkit/presets/biped');
+//   const biped = require('morshed/presets/biped');
 //   module.exports = { ...biped, characters: [...] };
 //
 // Character options it reads: headLimit, simpleArms, maskPark (poses.js),

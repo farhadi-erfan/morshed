@@ -1,4 +1,4 @@
-// SVG path data -> the rig's cubic form, as rigkit.vec.to_cubics makes it:
+// SVG path data -> the rig's cubic form, as morshed.vec.to_cubics makes it:
 // [{closed, start: [x, y], segs: [{c1, c2, p} (cubic) | {p} (line)]}].
 // Reads every command (M L H V C S Q T A Z, absolute and relative), so the
 // parts editor's shapes (and anything else) can go back into a rig.

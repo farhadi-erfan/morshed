@@ -2,7 +2,7 @@
 // webcam or a video), tracked in the browser by MediaPipe's pose and face
 // landmarkers, saved as <name>.pose.json:
 //
-//   { "rigkit-pose": 1, "fps": 30, "width": 1280, "height": 720, "source": "webcam",
+//   { "morshed-pose": 1, "fps": 30, "width": 1280, "height": 720, "source": "webcam",
 //     "frames": [ { "t": 0.033,                      // seconds from the start
 //                   "w": [[x, y, z, visibility] × 33],  // body, in metres, round the hips (MediaPipe's world landmarks)
 //                   "i": [[x, y] × 33],                 // body on the picture, 0..1 (for travel)
@@ -10,7 +10,7 @@
 //
 // skeleton(take) turns a take into the joint positions the mocap code reads
 // (like a Stick Nodes figure, but in 3D), so a take goes onto a character
-// exactly as a clip does: rigkit anim <char> from-mocap take.pose.json.
+// exactly as a clip does: morshed anim <char> from-mocap take.pose.json.
 // faceKeys() turns the face scores into the character's expressions over
 // time: each expression group's option is picked by its name (open, smile,
 // frown, blink, wide, angry…), held at least a few frames so it doesn't flicker.
@@ -24,7 +24,7 @@ const LM = { nose: 0, earL: 7, earR: 8, shoulderL: 11, shoulderR: 12, elbowL: 13
 
 function read(file) {
   const j = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (!j || j['rigkit-pose'] !== 1 || !Array.isArray(j.frames)) throw new Error('not a pose take (rigkit-pose 1)');
+  if (!j || require('./oldname').mark(j, 'pose') !== 1 || !Array.isArray(j.frames)) throw new Error('not a pose take (morshed-pose 1)');
   return j;
 }
 

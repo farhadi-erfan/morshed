@@ -4,7 +4,7 @@
 // Each action records what it did in the project's change log (state.js)
 // ({at, type, character, dir, by, ...}). The studio's live stream
 // (serve.js liveEvents) reads new lines and sends them to its pages, whichever
-// process made the change: the studio itself, `rigkit mcp` over stdio, or the
+// process made the change: the studio itself, `morshed mcp` over stdio, or the
 // studio's own /mcp endpoint.
 //
 // types: character (made), generated (gallery run), chosen (the image to draw
@@ -22,11 +22,11 @@ function since(root, from = 0) { return ST.logSince(root, from); }
 function end(root) { try { return ST.logEnd(root); } catch (e) { return 0; } }
 
 // ---- the actions --------------------------------------------------------------
-// ctx: {config (rigkit.config.js path), root (project folder), by ('studio' | 'mcp' | 'cli')}
+// ctx: {config (morshed.config.js path), root (project folder), by ('studio' | 'mcp' | 'cli')}
 
 // character: its name, or its folder (relative to the project, or absolute).
 function charOf(ctx, character) {
-  if (!ctx.config) throw new Error('no rigkit.config.js');
+  if (!ctx.config) throw new Error('no morshed.config.js');
   delete require.cache[require.resolve(ctx.config)];
   const cfg = require('./config').load(ctx.config);
   const want = path.resolve(ctx.root, String(character));

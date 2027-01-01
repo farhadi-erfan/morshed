@@ -39,14 +39,14 @@ assert.deepStrictEqual(files('characters/pip/edits/parts/head.svg', 'characters/
 assert.strictEqual(files('characters/pip/draw.py', 'characters/pip/pip.rig.json', 'characters/pip/parts/head.svg').tab, 'parts');
 assert.deepStrictEqual(files('scenarios/intro.json'), { tab: 'scenarios', scenario: 'intro' });
 assert.strictEqual(files('characters/pip/source/source.json').tab, 'generate');
-assert.strictEqual(files('rigkit.project.json').tab, 'project');
+assert.strictEqual(files('morshed.project.json').tab, 'project');
 assert.strictEqual(files('characters/pip/parts/head.svg'), null, 'only what the drawing wrote');
 assert.strictEqual(files('characters/pip/anim.js', 'characters/bob/anim.js'), null, 'several characters: nowhere');
 
 (async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-place-')));
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-place-')));
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   require('../js/lib/newchar').create(cf, { name: 'pip' });
   const server = require('../js/lib/serve').serve({ root: tmp, config: cf, port: 0 });
   await new Promise((ok) => server.on('listening', ok));
@@ -57,8 +57,8 @@ assert.strictEqual(files('characters/pip/anim.js', 'characters/bob/anim.js'), nu
     return () => stop.abort();
   };
   const until = async (n) => { for (let i = 0; i < 100 && shows.length < n; i++) await new Promise((ok) => setTimeout(ok, 100)); return shows[n - 1]; };
-  const env = { ...process.env }; delete env.RIGKIT_INSIDE;
-  const rk = (...a) => { const r = spawnSync(process.execPath, [path.join(KIT, 'bin/rigkit.js'), ...a], { cwd: tmp, encoding: 'utf8', env }); assert.strictEqual(r.status, 0, r.stderr); };
+  const env = { ...process.env }; delete env.MORSHED_INSIDE;
+  const rk = (...a) => { const r = spawnSync(process.execPath, [path.join(KIT, 'bin/morshed.js'), ...a], { cwd: tmp, encoding: 'utf8', env }); assert.strictEqual(r.status, 0, r.stderr); };
   try {
     let stop = await listen();
     // Drawing code, or motion, saved by any program.

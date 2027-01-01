@@ -1,7 +1,7 @@
 // BVH export (js/lib/bvhout.js): a character's animation as a skeleton for 3D
 // tools. The file parses as BVH, joints sit at the parts' pivots with the
 // usual skeleton names, turns are about z (the rig's turns, reversed for y up),
-// and reading it back through rigkit's own BVH import gives the same angles.
+// and reading it back through morshed's own BVH import gives the same angles.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -9,19 +9,19 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'rigkit.js');
+const BIN = path.join(ROOT, 'bin', 'morshed.js');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-bvhout-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-bvhout-'));
 fs.cpSync(path.join(ROOT, 'examples'), path.join(tmp, 'examples'), { recursive: true, filter: (f) => !/\/build(\/|$)/.test(f) });
-fs.copyFileSync(path.join(ROOT, 'rigkit.config.js'), path.join(tmp, 'rigkit.config.js'));
+fs.copyFileSync(path.join(ROOT, 'morshed.config.js'), path.join(tmp, 'morshed.config.js'));
 for (const d of ['js', 'python']) fs.symlinkSync(path.join(ROOT, d), path.join(tmp, d), 'dir');
-fs.mkdirSync(path.join(tmp, 'node_modules')); fs.symlinkSync(ROOT, path.join(tmp, 'node_modules', 'rigkit'), 'dir');
+fs.mkdirSync(path.join(tmp, 'node_modules')); fs.symlinkSync(ROOT, path.join(tmp, 'node_modules', 'morshed'), 'dir');
 const rk = (...a) => execFileSync(process.execPath, [BIN, ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 const C = require(path.join(ROOT, 'js/lib/config'));
 const M = require(path.join(ROOT, 'js/lib/mocap'));
 const SV = require(path.join(ROOT, 'js/lib/svg'));
-const cfgFile = path.join(tmp, 'rigkit.config.js');
+const cfgFile = path.join(tmp, 'morshed.config.js');
 const cfg = C.load(cfgFile), cat = cfg.characters.find((c) => c.name === 'cat');
 const poses = () => { const s = C.setupFor(C.load(cfgFile), cat); return typeof s.poses === 'function' ? s.poses(cat.options) : s.poses; };
 
@@ -47,7 +47,7 @@ const col = bvh.joints.slice(0, ji).reduce((n, x) => n + x.channels.length, 0) +
 const zAt = (f) => bvh.data[f][col];
 for (const f of [0, 10, 25]) assert.ok(Math.abs(zAt(f) + SV.valueAt(walk.parts[j.part].rot, f / walk.frames, walk.frames)) < 1e-3, `${j.part} at frame ${f}`);
 
-// Back through rigkit's own BVH import: the same angles at the first frame.
+// Back through morshed's own BVH import: the same angles at the first frame.
 rk('anim', 'cat', 'new-state', 'back', '--frames', String(walk.frames), '--view', 'side');
 rk('anim', 'cat', 'from-mocap', file, '--state', 'back', '--view', 'side', '--apply');
 const back = poses().back;

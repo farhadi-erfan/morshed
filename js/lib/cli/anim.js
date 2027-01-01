@@ -1,4 +1,4 @@
-// rigkit anim: the Animate tab from the command line (anim-keys.js, anim-motion.js, anim-files.js hold its larger pieces).
+// morshed anim: the Animate tab from the command line (anim-keys.js, anim-motion.js, anim-files.js hold its larger pieces).
 'use strict';
 const E = require('../edits');
 const { load, readRig, setupFor } = require('../config');
@@ -30,7 +30,7 @@ function animCmd(argv) {
   const parts = new Set(Object.keys(require('../states').partsOf(readRig(ch))));
   if (sub === 'show') {
     const st = pos[2], e = table[st];
-    if (!e) throw new Error(`no state "${st}" (rigkit anim ${ch.name} states)`);
+    if (!e) throw new Error(`no state "${st}" (morshed anim ${ch.name} states)`);
     const mine = (edits[st] && edits[st].parts) || {};
     const o = { state: st, frames: e.frames, loop: !!e.loop, parts: e.parts };
     return out(o, opt.json, () => `${st}: ${e.frames} frames${e.loop ? ', loops' : ''}\n` + Object.entries(e.parts || {}).map(([p, chs]) => `  ${p}\n` + Object.entries(chs).map(([c, v]) => `    ${c.padEnd(8)}${keysText(v, e.frames)}${mine[p] && mine[p][c] !== undefined ? '   (edited)' : ''}`).join('\n')).join('\n'));
@@ -83,11 +83,11 @@ function animCmd(argv) {
       if (!(ms >= 0 && ms <= 5000)) throw new Error('inputs blend <name> <ms>: 0 (snap) to 5000');
       const was = ins[name];
       E.write(ch, 'inputs', { ...ins, [name]: was && (was.blend || was.toggle) ? { ...was, blendMs: ms } : { blendMs: ms } });
-      return say(`${name} changes over ${ms} ms${ms === 0 ? ' (a snap)' : ''}, apart from state changes; rigkit build puts it in the app`);
+      return say(`${name} changes over ${ms} ms${ms === 0 ? ' (a snap)' : ''}, apart from state changes; morshed build puts it in the app`);
     }
     if (op === 'remove') {
       const name = pos[3];
-      if (!ins[name]) throw new Error(`"${name}" isn't an input added in the studio (edits/inputs.json); the project's own inputs live in rigkit.config.js`);
+      if (!ins[name]) throw new Error(`"${name}" isn't an input added in the studio (edits/inputs.json); the project's own inputs live in morshed.config.js`);
       delete ins[name];
       E.write(ch, 'inputs', ins);
       return say(`input ${name} removed`);

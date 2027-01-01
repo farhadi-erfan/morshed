@@ -25,12 +25,12 @@ const T = require('../js/lib/posetake');
   assert.ok(SK.isKeyChannel('k:open') && !SK.isKeyChannel('rot'));
 }
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-shapekeys-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-shapekeys-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
-const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'rigkit.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || ''), stdout: r.stdout || '' }; };
-const json = (...args) => { const r = rk(...args, '--json'); assert.ok(r.ok, `rigkit ${args.join(' ')}: ${r.out}`); return JSON.parse(r.stdout); };
-const must = (...args) => { const r = rk(...args); assert.ok(r.ok, `rigkit ${args.join(' ')}: ${r.out}`); return r.out; };
+const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || ''), stdout: r.stdout || '' }; };
+const json = (...args) => { const r = rk(...args, '--json'); assert.ok(r.ok, `morshed ${args.join(' ')}: ${r.out}`); return JSON.parse(r.stdout); };
+const must = (...args) => { const r = rk(...args); assert.ok(r.ok, `morshed ${args.join(' ')}: ${r.out}`); return r.out; };
 const cat = path.join(tmp, 'examples', 'cat');
 
 try {
@@ -50,7 +50,7 @@ try {
 
   // The build: the shape tagged, its numbers in meta.dynamic, the amount animated.
   must('build', 'cat');
-  const A = require(path.join(tmp, 'examples', 'build', 'cat.rigkit.js'));
+  const A = require(path.join(tmp, 'examples', 'build', 'cat.morshed.js'));
   const dyn = A.meta.dynamic && A.meta.dynamic.mOpen;
   assert.ok(dyn && dyn.keys.includes('ah'), JSON.stringify(A.meta.dynamic));
   const g = Object.values(dyn.shapes)[0].d;
@@ -61,7 +61,7 @@ try {
   // Still frames blend in Node: frame 126 (all of it) differs from frame 0.
   const S = require(path.join(tmp, 'js/lib/svg'));
   const C = require(path.join(tmp, 'js/lib/config'));
-  const cfg = C.load(path.join(tmp, 'rigkit.config.js'));
+  const cfg = C.load(path.join(tmp, 'morshed.config.js'));
   const ch = cfg.characters.find((c) => c.name === 'cat');
   const rig = C.readRig(ch), setup = C.setupFor(cfg, ch);
   const f0 = S.poseFrame(rig, setup, ch, 'idle', 0), f1 = S.poseFrame(rig, setup, ch, 'idle', 126), f2 = S.poseFrame(rig, setup, ch, 'idle', 252);
@@ -86,7 +86,7 @@ try {
   const fr = [];
   for (let i = 0; i < 60; i++) { const t = i / 30; fr.push({ t, f: { jawOpen: Math.max(0, Math.sin(t * 6)) * 0.7 } }); }
   const take = path.join(tmp, 'talk.pose.json');
-  fs.writeFileSync(take, JSON.stringify({ 'rigkit-pose': 1, fps: 30, width: 640, height: 480, frames: fr }));
+  fs.writeFileSync(take, JSON.stringify({ 'morshed-pose': 1, fps: 30, width: 640, height: 480, frames: fr }));
   const res = json('anim', 'cat', 'from-mocap', take, '--state', 'idle', '--keys');
   assert.deepStrictEqual(res.shapes, { mOpen: { ah: 'jaw open' } });
   assert.strictEqual(res.loop, false, 'a captured take plays once');
@@ -117,7 +117,7 @@ try {
   // The Parts assistant: key shapes drawn with the part (a redraw in cubics),
   // kept when they match it, skipped with the reason when not.
   const PA = require(path.join(tmp, 'js/lib/partassist'));
-  const cfg2 = C.load(path.join(tmp, 'rigkit.config.js')), ch2 = cfg2.characters.find((c) => c.name === 'cat');
+  const cfg2 = C.load(path.join(tmp, 'morshed.config.js')), ch2 = cfg2.characters.find((c) => c.name === 'cat');
   const { ctx: pctx, state: pst } = PA.context(cat, ch2, C.readRig(ch2), 'front', C.setupFor(cfg2, ch2));
   assert.deepStrictEqual(pctx.keys, { mOpen: ['ah'] });
   assert.ok(/Dynamic layers/.test(AS.partsPrompt(pctx, 'a mouth that can lip sync', [])));

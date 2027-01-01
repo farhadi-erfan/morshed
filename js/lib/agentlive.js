@@ -14,24 +14,24 @@ const ST = require('./state');
 const LAST = 'agent.last', CONTROL = 'agent.control';
 
 // Calls that only read (they never wait for a pause).
-const READ_TOOLS = new Set(['rigkit_export', 'rigkit_characters', 'rigkit_status', 'rigkit_render_frame', 'rigkit_verify', 'rigkit_gait', 'rigkit_mocap', 'rigkit_build', 'rigkit_agent_tasks', 'rigkit_agent_wait', 'rigkit_agent_claim', 'rigkit_agent_progress', 'rigkit_agent_complete', 'rigkit_agent_fail', 'rigkit_agent_show', 'rigkit_agent_say']);
-const READ_ARGS = { rigkit_versions: ['', 'list', 'compare'], rigkit_anim: ['states', 'show', 'timing', 'export'], rigkit_parts: ['list', 'labels', 'paths', 'paints', 'slots', 'keys', 'variants', 'edited'], rigkit_rig: ['show'], rigkit_behavior: ['show', 'graph', 'validate', 'run'], rigkit_scenario: ['', 'list', 'show', 'check', 'frame', 'export'] };
+const READ_TOOLS = new Set(['morshed_export', 'morshed_characters', 'morshed_status', 'morshed_render_frame', 'morshed_verify', 'morshed_gait', 'morshed_mocap', 'morshed_build', 'morshed_agent_tasks', 'morshed_agent_wait', 'morshed_agent_claim', 'morshed_agent_progress', 'morshed_agent_complete', 'morshed_agent_fail', 'morshed_agent_show', 'morshed_agent_say']);
+const READ_ARGS = { morshed_versions: ['', 'list', 'compare'], morshed_anim: ['states', 'show', 'timing', 'export'], morshed_parts: ['list', 'labels', 'paths', 'paints', 'slots', 'keys', 'variants', 'edited'], morshed_rig: ['show'], morshed_behavior: ['show', 'graph', 'validate', 'run'], morshed_scenario: ['', 'list', 'show', 'check', 'frame', 'export'] };
 function isWrite(tool, args) {
   if (READ_TOOLS.has(tool)) return false;
-  if (tool === 'rigkit_project') return ['set', 'remove', 'start'].includes(args && args.action);
-  if (tool === 'rigkit_labels') return ['label', 'rekey'].includes(args && args.action);
-  if (tool === 'rigkit_history') return ['undo', 'back'].includes(args && args.action);
-  if (tool === 'rigkit_files') return (args && args.action) === 'save'; // open, status and close don't change the project
-  // rigkit_source's status (as step or args) only reads; its other steps write.
-  if (tool === 'rigkit_source') return ((args && args.step) || ((args && args.args) || [])[0] || 'status') !== 'status';
+  if (tool === 'morshed_project') return ['set', 'remove', 'start'].includes(args && args.action);
+  if (tool === 'morshed_labels') return ['label', 'rekey'].includes(args && args.action);
+  if (tool === 'morshed_history') return ['undo', 'back'].includes(args && args.action);
+  if (tool === 'morshed_files') return (args && args.action) === 'save'; // open, status and close don't change the project
+  // morshed_source's status (as step or args) only reads; its other steps write.
+  if (tool === 'morshed_source') return ((args && args.step) || ((args && args.args) || [])[0] || 'status') !== 'status';
   const a = (args && args.args) || [];
-  const first = a[0] || (tool === 'rigkit_rig' || tool === 'rigkit_behavior' ? 'show' : '');
-  if (tool === 'rigkit_rig' && first === 'view') return a[1] && a[1] !== 'list';
-  if (tool === 'rigkit_parts' && first === 'expressions') return !!a[1] && a[1] !== 'list';
-  if (tool === 'rigkit_anim' && first === 'inputs') return a[1] && a[1] !== 'list';
-  if (tool === 'rigkit_anim' && first === 'limbs' && a[1] === 'export') return false;
-  if (tool === 'rigkit_behavior' && first === 'export') return false;
-  if (tool === 'rigkit_anim' && (first === 'from-clip' || first === 'from-mocap')) return a.includes('--apply');
+  const first = a[0] || (tool === 'morshed_rig' || tool === 'morshed_behavior' ? 'show' : '');
+  if (tool === 'morshed_rig' && first === 'view') return a[1] && a[1] !== 'list';
+  if (tool === 'morshed_parts' && first === 'expressions') return !!a[1] && a[1] !== 'list';
+  if (tool === 'morshed_anim' && first === 'inputs') return a[1] && a[1] !== 'list';
+  if (tool === 'morshed_anim' && first === 'limbs' && a[1] === 'export') return false;
+  if (tool === 'morshed_behavior' && first === 'export') return false;
+  if (tool === 'morshed_anim' && (first === 'from-clip' || first === 'from-mocap')) return a.includes('--apply');
   return !(READ_ARGS[tool] || []).includes(first);
 }
 
@@ -88,10 +88,10 @@ function gate(root, config, tool, args) {
   const write = isWrite(tool, args);
   if (c.cancelled && write) {
     try { ST.set(root, CONTROL, { ...c, asked: Date.now() }); } catch (e) { /* read-only */ }
-    return { cancelled: true, blocked: 'rigkit: cancelled. The user stopped this work in the rigkit studio. Stop here: make no more edits and don\'t try again. Say what is done and what isn\'t, and wait for what they ask next.' };
+    return { cancelled: true, blocked: 'morshed: cancelled. The user stopped this work in the Morshed studio. Stop here: make no more edits and don\'t try again. Say what is done and what isn\'t, and wait for what they ask next.' };
   }
   if (c.paused && write) {
-    return { blocked: `rigkit: paused. The user paused you in the rigkit studio ${ago(Date.now() - c.since)} ago to edit by hand, so edits wait until they're done or press resume there. Don't retry this edit now: tell the user you're waiting, or carry on with reading (show, list, status, render). When they resume, your next call says what they changed.` };
+    return { blocked: `morshed: paused. The user paused you in the Morshed studio ${ago(Date.now() - c.since)} ago to edit by hand, so edits wait until they're done or press resume there. Don't retry this edit now: tell the user you're waiting, or carry on with reading (show, list, status, render). When they resume, your next call says what they changed.` };
   }
   if (!c.paused && c.resumedAt && !c.told) {
     ST.set(root, CONTROL, { ...c, told: true });
@@ -107,7 +107,7 @@ function gate(root, config, tool, args) {
 
 // An edit while the studio holds the agent for the person's own work waits for them, up to a time.
 // -> gate's answer; an edit that waited while they changed something isn't made (it may be out of date).
-const NOT_MADE = (g) => ({ blocked: `rigkit: not done yet. This edit waited while the user worked, and they changed something. ${g.note}` });
+const NOT_MADE = (g) => ({ blocked: `morshed: not done yet. This edit waited while the user worked, and they changed something. ${g.note}` });
 async function gateWait(root, config, tool, args, ms = 45000) {
   let g = gate(root, config, tool, args), waited = false;
   for (const end = Date.now() + ms; g.blocked && control(root).soft && Date.now() < end; waited = true) { await new Promise((ok) => setTimeout(ok, 300)); if (!control(root).paused || !control(root).soft) g = gate(root, config, tool, args); }
@@ -115,14 +115,14 @@ async function gateWait(root, config, tool, args, ms = 45000) {
 }
 // The same for a command, which runs straight through.
 function gateCommand(root, config, ms = 90000) {
-  const ask = () => gate(root, config, 'rigkit_command', {});
+  const ask = () => gate(root, config, 'morshed_command', {});
   let g = ask(), waited = false;
   for (const end = Date.now() + ms; g.blocked && control(root).soft && Date.now() < end; waited = true) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300); if (!control(root).paused || !control(root).soft) g = ask(); }
   return waited && g.changed ? NOT_MADE(g) : g;
 }
 // An agent's edit made with a command: the studio shows it working too (it follows the command's own note).
 function recordCommand(root, cmd, at, args) {
-  try { ST.set(root, LAST, { at: Date.now(), tool: `rigkit_${cmd}`, write: true, ok: true, cli: true, character: (at && at.character) || null, target: null, args: args.slice(0, 8).map((x) => String(x).slice(0, 80)) }); } catch (e) { /* read-only */ }
+  try { ST.set(root, LAST, { at: Date.now(), tool: `morshed_${cmd}`, write: true, ok: true, cli: true, character: (at && at.character) || null, target: null, args: args.slice(0, 8).map((x) => String(x).slice(0, 80)) }); } catch (e) { /* read-only */ }
 }
 
 // After a tool call: what the agent is doing, for the studio.
@@ -133,7 +133,7 @@ function record(root, tool, args, ok) {
   try {
     ST.set(root, LAST, {
       at: Date.now(), tool, write: isWrite(tool, args), ok,
-      character: args && typeof args.character === 'string' ? args.character : (tool === 'rigkit_new_character' || tool === 'rigkit_import') && args && typeof args.name === 'string' ? args.name.toLowerCase() : null,
+      character: args && typeof args.character === 'string' ? args.character : (tool === 'morshed_new_character' || tool === 'morshed_import') && args && typeof args.name === 'string' ? args.name.toLowerCase() : null,
       target: args && typeof args.target === 'string' ? args.target : null,
       args: a.slice(0, 8).map((x) => String(x).slice(0, 80)),
     });

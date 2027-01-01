@@ -1,4 +1,4 @@
-// rigkit behavior: a behavior read, checked, run and edited.
+// morshed behavior: a behavior read, checked, run and edited.
 'use strict';
 const BH = require('../behavior');
 const path = require('path');
@@ -140,7 +140,7 @@ function importBehavior({ cfg, ctx, doc, entry, opt, pos, where }) {
   const pk = require('../golzar').entries(fs.readFileSync(f));
   if (pk.kind !== 'modiri') throw new Error(`this is a ${pk.kind === 'project' ? 'whole project (.barare)' : `.${pk.kind}`} file, not a behavior (.modiri)`);
   const e0 = pk.files.find((x) => x.name === 'modiri.json'), body = e0 ? JSON.parse(e0.data.toString('utf8')) : {};
-  if (!body.modiri || body.modiri > MODIRI_FORMAT) throw new Error(`a behavior from a newer rigkit (format ${body.modiri}): update rigkit`);
+  if (!body.modiri || body.modiri > MODIRI_FORMAT) throw new Error(`a behavior from a newer morshed (format ${body.modiri}): update morshed`);
   if (entry.exists && Object.keys(doc.nodes || {}).length && !opt.replace) throw new Error(`${entry.name} has a behavior already: --replace to put this one in its place (the old one is kept as a version)`);
   const next = JSON.parse(JSON.stringify(body.doc || {}));
   // Actors: a behavior made for one character plays this one; --map renames others.
@@ -150,7 +150,7 @@ function importBehavior({ cfg, ctx, doc, entry, opt, pos, where }) {
   const ren = (n) => (n && map[n] ? map[n] : n);
   next.actors = (next.actors || entry.actors).map(ren);
   for (const n of Object.values(next.nodes || {})) for (const st of n.steps || []) if (st.actor) st.actor = ren(st.actor);
-  try { const ch0 = cfg.characters.find((c) => c.name === entry.name); if (ch0 && entry.exists) require('../versions').save(cfg.root, ch0, { note: `before using ${body.from || 'a shared'} behavior`, by: 'rigkit', auto: true }); } catch (e) { /* versions are a convenience */ }
+  try { const ch0 = cfg.characters.find((c) => c.name === entry.name); if (ch0 && entry.exists) require('../versions').save(cfg.root, ch0, { note: `before using ${body.from || 'a shared'} behavior`, by: 'morshed', auto: true }); } catch (e) { /* versions are a convenience */ }
   OPS.saveBehavior(entry, next);
   const r = BH.validate(next, ctx);
   const res = { from: body.from, renamed: map, errors: r.errors, warnings: r.warnings };
@@ -196,7 +196,7 @@ function edgeEdit({ doc, need, opt, pos, save }) {
   }
   if (op === 'rm') {
     let i = /^\d+$/.test(a || '') ? +a - 1 : doc.edges.findIndex((e) => e.from === a && e.to === b);
-    if (!doc.edges[i]) throw new Error('edge rm <index> | edge rm <from> <to> (rigkit behavior ... show lists the edges)');
+    if (!doc.edges[i]) throw new Error('edge rm <index> | edge rm <from> <to> (morshed behavior ... show lists the edges)');
     const [e] = doc.edges.splice(i, 1);
     return save(`removed edge ${e.from} -> ${e.to} (${trig(e)})`);
   }
@@ -241,7 +241,7 @@ async function behaviorCmd(argv) {
     if (!entry.exists) throw new Error(`${entry.name} has no behavior yet: nothing to share`);
     const outFile = path.resolve(String(opt.out || `${entry.name}.modiri`));
     fs.writeFileSync(outFile, require('../golzar').pack([{ name: 'modiri.json', data: JSON.stringify({ modiri: MODIRI_FORMAT, from: entry.name, project: !!entry.project, doc }, null, 1) + '\n' }], { kind: 'modiri', name: `${entry.name} behavior` }));
-    return say0(opt, `${entry.name}'s behavior saved to ${rel(outFile)}; rigkit behavior <character> import ${path.basename(outFile)} gives it to another`);
+    return say0(opt, `${entry.name}'s behavior saved to ${rel(outFile)}; morshed behavior <character> import ${path.basename(outFile)} gives it to another`);
   }
   if (sub === 'import') return importBehavior({ cfg, ctx, doc, entry, opt, pos, where });
   // Edits: change the doc, then save it the way the Behavior tab's Save does.

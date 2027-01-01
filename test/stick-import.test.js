@@ -42,7 +42,7 @@ const stickman = { type: -1, kids: [
   seg(60, 90, [seg(10, 0, [{ type: 2, length: 30, angle: 0 }]), arm(-160), arm(-150)]),
 ] };
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-stick-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-stick-'));
 try {
   const f = path.join(dir, 'man.nodes');
   fs.writeFileSync(f, nodesFile(stickman));

@@ -27,7 +27,7 @@ const poly = (points, paint) => ({ kind: 'poly', points, paint });
 // Open stroked paths. Each is [start, ...segments]; a segment is
 // {c1, c2, p} (cubic), {q, p} (quadratic) or {p} (line). `paths` may hold several.
 const strokes = (paths, paint) => ({ kind: 'strokes', paths, paint });
-// Drawn artwork: closed or open cubic paths (what rigkit's Python side exports).
+// Drawn artwork: closed or open cubic paths (what morshed's Python side exports).
 // paths: [{closed, start: [x, y], segs: [{c1, c2, p} | {p}]}]
 const svg = (paths, paint) => ({ kind: 'svg', paths, paint });
 // An unpainted polygon that parts name in `clipBy`: they show only inside it.

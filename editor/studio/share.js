@@ -12,7 +12,7 @@ async function handsDialog() {
       await run('build', { character: who }, async () => { D = null; });
       if (cur && cur.name === who) { $('partsFrame').contentWindow.location.reload(); await reloadChar(); }
       toast(said);
-    } catch (e) { toast(e.message.replace(/^rigkit:\s*/, '')); }
+    } catch (e) { toast(e.message.replace(/^morshed:\s*/, '')); }
   };
   if (has) {
     if (await UI.confirm('Take the two-sided hands out?', `${who}'s arms go back to how they were drawn. Animations that picked a palm or a back lose that choice. A version is saved first.`, { ok: 'Take them out', danger: true })) await act(['hands', 'remove'], 'The hands are out.');
@@ -31,7 +31,7 @@ $('aShare').onclick = async () => {
   el.innerHTML = `<p>Save ${escH(cur.name)}'s animations as one file. Drop it on Morshed to put them on the character open there: parts with the same name get the keys, and the rest go by body part (an arm onto an arm).</p>
     <fieldset><legend>Animations</legend><div class="ticks">${all.map((n) => `<label class="tick"><input type="checkbox" value="${escH(n)}"${n === st ? ' checked' : ''}> ${escH(n)}</label>`).join('')}</div>
       <div><button class="b sm" type="button" id="shAll">Pick all</button></div></fieldset>
-    <fieldset><legend>For</legend><label class="tick" title="Any Morshed studio: every animation you picked, by body part"><input type="radio" name="shFor" value="rigkit" checked> rigkit</label>
+    <fieldset><legend>For</legend><label class="tick" title="Any Morshed studio: every animation you picked, by body part"><input type="radio" name="shFor" value="morshed" checked> Morshed</label>
       <label class="tick" title="Blender, game engines and other 3D tools: one animation as a skeleton (the parts as joints of the view it plays on). Stretching and fades stay behind."><input type="radio" name="shFor" value="bvh"> 3D tools (one animation)</label></fieldset>`;
   el.querySelector('#shAll').onclick = () => el.querySelectorAll('fieldset input[type=checkbox]').forEach((x) => { x.checked = true; });
   const forOf = () => (el.querySelector('input[name=shFor]:checked') || {}).value;
@@ -107,7 +107,7 @@ async function colorsDialog(name) {
     if (!art) { box.innerHTML = '<p class="hint">Build this character to see it here.</p>'; return; }
     for (const [v, s] of views()) {
       const d = document.createElement('figure'); d.innerHTML = `<div class="cvArt"></div><figcaption>${escH(Cap(v))}</figcaption>`; box.append(d);
-      const p = rigkit.puppet(d.firstChild, { ...art, meta: { ...art.meta, name: `${art.meta.name}#cv${++version}` } }); pups.push(p);
+      const p = morshed.puppet(d.firstChild, { ...art, meta: { ...art.meta, name: `${art.meta.name}#cv${++version}` } }); pups.push(p);
       try { p.setState(s); } catch (e) { /* as it stands */ }
       for (const n of C.outside) d.querySelectorAll(`.p-${CSS.escape(n)}`).forEach((g) => { g.style.display = 'none'; });
     }

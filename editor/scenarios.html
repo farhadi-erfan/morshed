@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scenarios</title>
-<link rel="stylesheet" href="/rigkit/editor/theme.css">
-<script src="/rigkit/editor/theme.js"></script>
-<link rel="stylesheet" href="/rigkit/editor/ui.css">
-<script src="/rigkit/editor/ui.js"></script>
-<script src="/rigkit/js/runtime/scenario.js"></script>
+<link rel="stylesheet" href="/morshed/editor/theme.css">
+<script src="/morshed/editor/theme.js"></script>
+<link rel="stylesheet" href="/morshed/editor/ui.css">
+<script src="/morshed/editor/ui.js"></script>
+<script src="/morshed/js/runtime/scenario.js"></script>
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -123,7 +123,7 @@
 <div class="tfoot hint"><span>Zoom</span><input type="range" id="zoom" min="30" max="400" value="110" aria-label="Timeline zoom"><span>Double-click a row to start a clip there (or a caption, on Captions). Drag clips, keys and markers to move them. M adds a marker; ← → step a frame.</span></div>
 <script>
 'use strict';
-const U = (p) => (window.RIGKIT_BASE || '') + p;
+const U = (p) => (window.MORSHED_BASE || '') + p;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -137,12 +137,12 @@ const keysOf = (target) => { if (target === 'camera') return S.camera.keys; cons
 const crowdOf = (id) => S && (S.crowds || []).find((c) => c.id === id);
 const propName = (p) => PROPS[p] || (p.startsWith('color:') ? `Colour: ${p.slice(6)}` : p);
 // A character's colour slots and their options, from its built art on the stage.
-const slotsOf = (ch) => { const art = MON && MON.rigkit && MON.rigkit.art && MON.rigkit.art[ch]; return Object.fromEntries(Object.entries((art && art.meta.colors) || {}).map(([k, v]) => [k, Object.keys(v.options || {})])); };
+const slotsOf = (ch) => { const art = MON && MON.morshed && MON.morshed.art && MON.morshed.art[ch]; return Object.fromEntries(Object.entries((art && art.meta.colors) || {}).map(([k, v]) => [k, Object.keys(v.options || {})])); };
 let OPEN = new Set(); // the groups unfolded on the timeline
 const freeId = (base) => { let id = base, n = 1; while (S.actors.some((a) => a.id === id) || (S.overlays || []).some((o) => o.id === id) || (S.nests || []).some((o) => o.id === id) || crowdOf(id)) id = `${base}-${++n}`; return id; };
 const EASES = { inout: 'smooth', linear: 'even', in: 'speeds up', out: 'slows down', back: 'overshoots', fall: 'drops', hold: 'holds, then jumps' };
 let LIST = [], CHARS = {}, NAME = null, S = null, WARN = [], ASSETS = '', SEL = null, T = 0, PX = 110, OWN = 0, HIST = [], FUT = [], MON = null, DUR = 10, VIDEO = null;
-const sample = (keys, t, d) => (window.rigkit && rigkit.scenario ? rigkit.scenario.sample(keys, t, d) : d);
+const sample = (keys, t, d) => (window.morshed && morshed.scenario ? morshed.scenario.sample(keys, t, d) : d);
 
 async function api(path, body) {
   const r = await fetch(U(path), body ? { method: 'POST', body: JSON.stringify(body) } : {});
@@ -253,7 +253,7 @@ async function offerSpare({ name, edited }) {
 }
 // A character file dropped on an actor (its timeline row, or on the stage) plays its part.
 async function dropOnActor(f, id) {
-  const imp = window.parent && window.parent.rigkitImport;
+  const imp = window.parent && window.parent.morshedImport;
   if (!imp) return false;
   const a = S && S.actors.find((x) => x.id === id);
   const name = await imp(f, { open: false });
@@ -319,7 +319,7 @@ function moveActor(a, dx, dy) {
   op({ do: 'batch', ops });
 }
 // A crowd moves as one: its nearest and farthest rows, and where they start and end.
-function rowEnds(c) { const l = rigkit.scenario.rowsOf(c, S.width, S.height); return { near: l[0], far: l[l.length - 1] }; }
+function rowEnds(c) { const l = morshed.scenario.rowsOf(c, S.width, S.height); return { near: l[0], far: l[l.length - 1] }; }
 function moveCrowd(c, dx, dy) {
   const { near, far } = rowEnds(c), values = {};
   for (const [w, r] of [['near', near], ...((c.rows || 0) > 1 ? [['far', far]] : [])]) { values[`${w}.y`] = Math.round(r.y + dy); values[`${w}.from`] = Math.round(r.from + dx); values[`${w}.to`] = Math.round(r.to + dx); }
@@ -349,7 +349,7 @@ function timeline() {
   row('ruler', '<span class="hint">Time</span>', ticks, 'id="ruler"', 26);
   const end = (a, i) => (a.clips[i + 1] ? a.clips[i + 1].t : Math.max(DUR, S.duration));
   for (const c of S.crowds || []) {
-    const n = rigkit.scenario.crowd(c, S).length;
+    const n = morshed.scenario.crowd(c, S).length;
     row(`crowd${SEL && SEL.kind === 'crowd' && SEL.id === c.id ? ' selrow' : ''}`, `<b title="A crowd: ${n} in all">⁂ ${esc(c.id)}</b><span class="hint">${n}</span>`, `<div class="clip" data-crowd="${esc(c.id)}" style="left:0;width:${Math.max(8, Math.max(DUR, S.duration) * PX - 2)}px;cursor:pointer" title="${esc(c.id)}: ${esc(c.state || '')} in ${c.rows || 1} rows">${esc(c.state || '')}</div>`, `data-row="${esc(c.id)}" data-kind="crowd"`, 30);
   }
   const headed = new Set();
@@ -722,7 +722,7 @@ async function addCrowd() {
 }
 const CROWD_ROWS = { y: 'Down', scale: 'Size', from: 'Starts across', to: 'Ends across', opacity: 'Opacity', blur: 'Soft', bright: 'Light' };
 function crowdProps(P, c) {
-  const n = rigkit.scenario.crowd(c, S).length, ch = CHARS[c.character] || { states: [], inputs: {} }, ends = rowEnds(c), ex = c.exit || {};
+  const n = morshed.scenario.crowd(c, S).length, ch = CHARS[c.character] || { states: [], inputs: {} }, ends = rowEnds(c), ex = c.exit || {};
   const numb = (k, l, v, hint) => `<label${hint ? ` title="${esc(hint)}"` : ''}>${l}</label><input data-c="${k}" type="number" step="any" value="${v == null ? '' : r3(v)}"><span></span>`;
   const pickState = (k, v, none) => `<select data-c="${k}">${none ? `<option value="">${none}</option>` : ''}${ch.states.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select><span></span>`;
   const side = (w) => `<h2>${w === 'near' ? 'Nearest row' : 'Farthest row'}</h2><div class="props">${Object.entries(CROWD_ROWS).map(([k, l]) => numb(`${w}.${k}`, l, ends[w][k])).join('')}</div>`;
@@ -884,7 +884,7 @@ $('asst').onclick = async () => {
   if (!NAME || !S) return say('Make or pick a scenario first: the assistant lays out the one open here.');
   if (PROP) return say('Apply or Discard the proposal you have first.');
   const ai = parent.studioAI && parent.studioAI(), c = ai && ai.chat;
-  const who = !c ? 'The assistant needs a rigkit project.' : c.kind === 'agent' ? `Sent to ${c.label} as a task: no paid request.` : c.kind === 'command' ? 'Uses your project\u2019s chat command.' : c.ready ? `${c.label}: one paid request.` : 'No assistant set up: connect your agent or add a key in the Project tab.';
+  const who = !c ? 'The assistant needs a Morshed project.' : c.kind === 'agent' ? `Sent to ${c.label} as a task: no paid request.` : c.kind === 'command' ? 'Uses your project\u2019s chat command.' : c.ready ? `${c.label}: one paid request.` : 'No assistant set up: connect your agent or add a key in the Project tab.';
   const v = await UI.form({ title: `Lay out ${S.title || NAME} from a script`, ok: 'Send', wide: true, intro: `${esc(who)} Write the scenes, the narration or dialogue, and who does what. It uses this project\u2019s characters and their animations, and tells you what\u2019s missing.${S.actors.length || (S.nests || []).length ? ' It works on the scenario as it is; ask it to start over if you want.' : ''}`, fields: [{ k: 'text', label: 'Script', value: CHAT.last || '', multiline: true, rows: 10, placeholder: 'Scene 1: Pip walks in from the left and waves. Narrator: “Meet Pip.” …' }] });
   if (!v || !String(v.text || '').trim()) return;
   if (!c || (c.kind === 'provider' && !c.ready)) return say(who);

@@ -3,7 +3,7 @@
 // prop is a character underneath, so more parts, states and expressions are
 // added to it the same way.
 //
-//   { rig: 'characters/lamp/lamp.rig.json', ...require('rigkit/presets/prop') }
+//   { rig: 'characters/lamp/lamp.rig.json', ...require('morshed/presets/prop') }
 'use strict';
 const { swing } = require('../../lib/motion');
 

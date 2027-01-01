@@ -19,7 +19,7 @@ const OPS = require(path.join(ROOT, 'js/lib/ops'));
 
 (async () => {
   // 1. Sleep eyes: the preview shows the new option, hides the eyes and the pupils on them.
-  const cfg = C.load(path.join(ROOT, 'rigkit.config.js'));
+  const cfg = C.load(path.join(ROOT, 'morshed.config.js'));
   const ch = cfg.characters.find((c) => c.name === 'cat');
   const dir = path.dirname(ch.rig);
   const { ctx, state } = PA.context(dir, ch, C.readRig(ch), 'front', C.setupFor(cfg, ch));
@@ -40,7 +40,7 @@ const OPS = require(path.join(ROOT, 'js/lib/ops'));
   assert.deepStrictEqual(prop.set.expressions.eyes.options, { open: ['eyes'], sleep: ['eyesSleep'] });
 
   // 2. The gallery's record: images made elsewhere, with their prompt; notes and picks.
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-gallery-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-gallery-'));
   const png = path.join(tmp, 'sheet.png');
   fs.writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
   const c = path.join(tmp, 'c'); fs.mkdirSync(c);
@@ -70,8 +70,8 @@ const OPS = require(path.join(ROOT, 'js/lib/ops'));
     { do: 'use', character: 'shir', pick: 'g1:1', view: 'front', column: '1/4' },
     { do: 'draw it yourself', name: null, kind: null, character: null, prompt: null, count: null, area: null, message: null },
   ] };
-  const fake = path.join(os.tmpdir(), `rigkit-coord-${process.pid}.js`);
-  fs.writeFileSync(fake, `const r = JSON.parse(require('fs').readFileSync(process.env.RIGKIT_CHAT_REQUEST, 'utf8')); if (!/new_character/.test(r.prompt) || !r.schema.properties.actions) process.exit(3); process.stdout.write(${JSON.stringify(JSON.stringify(said))});`);
+  const fake = path.join(os.tmpdir(), `morshed-coord-${process.pid}.js`);
+  fs.writeFileSync(fake, `const r = JSON.parse(require('fs').readFileSync(process.env.MORSHED_CHAT_REQUEST, 'utf8')); if (!/new_character/.test(r.prompt) || !r.schema.properties.actions) process.exit(3); process.stdout.write(${JSON.stringify(JSON.stringify(said))});`);
   const co = await OPS.coordinate({ ...cfg, chat: { command: `"${process.execPath}" "${fake}"`, agent: false } }, { message: 'make a lion called Shir and give me three looks', character: 'cat', tab: 'generate' });
   fs.rmSync(fake, { force: true });
   assert.strictEqual(co.reply, said.reply);
@@ -80,15 +80,15 @@ const OPS = require(path.join(ROOT, 'js/lib/ops'));
   assert.strictEqual(co.actions[1].count, 4, 'at most 4 images a step');
 
   // 4. A new character is fully set up: draw.py, its rig and parts, and the config entry.
-  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-newchar-'));
-  fs.writeFileSync(path.join(proj, 'rigkit.config.js'), `module.exports = {\n  ...require(${JSON.stringify(path.join(ROOT, 'js/presets/biped'))}),\n  characters: [\n  ],\n  out: 'rigkit-build',\n};\n`);
-  const made = require(path.join(ROOT, 'js/lib/newchar')).create(path.join(proj, 'rigkit.config.js'), { name: 'Shir' });
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-newchar-'));
+  fs.writeFileSync(path.join(proj, 'morshed.config.js'), `module.exports = {\n  ...require(${JSON.stringify(path.join(ROOT, 'js/presets/biped'))}),\n  characters: [\n  ],\n  out: 'morshed-build',\n};\n`);
+  const made = require(path.join(ROOT, 'js/lib/newchar')).create(path.join(proj, 'morshed.config.js'), { name: 'Shir' });
   assert.strictEqual(made.name, 'shir'); assert.ok(made.added);
-  delete require.cache[require.resolve(path.join(proj, 'rigkit.config.js'))];
-  const cfg2 = C.load(path.join(proj, 'rigkit.config.js'));
+  delete require.cache[require.resolve(path.join(proj, 'morshed.config.js'))];
+  const cfg2 = C.load(path.join(proj, 'morshed.config.js'));
   assert.deepStrictEqual(cfg2.characters.map((c) => c.name), ['shir'], 'the config lists it');
   assert.ok(fs.existsSync(path.join(proj, 'characters/shir/shir.rig.json')), 'its rig is drawn');
-  assert.throws(() => require(path.join(ROOT, 'js/lib/newchar')).create(path.join(proj, 'rigkit.config.js'), { name: 'shir' }), /already/);
+  assert.throws(() => require(path.join(ROOT, 'js/lib/newchar')).create(path.join(proj, 'morshed.config.js'), { name: 'shir' }), /already/);
   // Making a reference shows it in Parts at once (parts/reference.json points at it).
   const shirDir = path.join(proj, 'characters/shir');
   // (fitting the image needs Pillow; CI may not have it)
@@ -101,7 +101,7 @@ const OPS = require(path.join(ROOT, 'js/lib/ops'));
 
   // 5. The pages: the gallery on Generate, the drawer on the studio.
   const src = fs.readFileSync(path.join(ROOT, 'editor/source.html'), 'utf8');
-  assert.ok(src.includes('id="gallery"') && src.includes('id="vGallery"') && /rigkit !== 'gen-run'/.test(src), 'the gallery, and Generate driven by the assistant');
+  assert.ok(src.includes('id="gallery"') && src.includes('id="vGallery"') && /morshed !== 'gen-run'/.test(src), 'the gallery, and Generate driven by the assistant');
   const studio = require('./page-text')();
   assert.ok(/\/studio\/coordinate/.test(studio) && /gen-run/.test(studio) && /inScope\('parts'/.test(studio), 'the drawer: the coordinator, Generate, and areas that keep to their work');
   console.log('assistant and gallery: ok');

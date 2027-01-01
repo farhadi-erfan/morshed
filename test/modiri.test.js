@@ -7,9 +7,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-modiri-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-render|mocap)([/\\]|$)/.test(f) });
-const cfgFile = path.join(tmp, 'rigkit.config.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-modiri-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-render|mocap)([/\\]|$)/.test(f) });
+const cfgFile = path.join(tmp, 'morshed.config.js');
 const C = require(path.join(tmp, 'js/lib/cli'));
 const G = require(path.join(tmp, 'js/lib/golzar'));
 const run = async (...a) => { const out = [], log = console.log; console.log = (...x) => out.push(x.join(' ')); try { await C.behaviorCmd([...a, '--config', cfgFile]); } finally { console.log = log; } return out.join('\n'); };
@@ -43,7 +43,7 @@ const bh = (c) => JSON.parse(fs.readFileSync(path.join(tmp, `examples/${c}/behav
   fs.writeFileSync(path.join(tmp, 'x.modiri'), G.pack([{ name: 'a.json', data: '{}' }], { kind: 'ayish' }));
   await fails(/\.ayish file, not a behavior/, 'scout', 'import', path.join(tmp, 'x.modiri'), '--replace');
   fs.writeFileSync(path.join(tmp, 'n.modiri'), G.pack([{ name: 'modiri.json', data: JSON.stringify({ modiri: 99 }) }], { kind: 'modiri' }));
-  await fails(/newer rigkit/, 'scout', 'import', path.join(tmp, 'n.modiri'), '--replace');
+  await fails(/newer morshed/, 'scout', 'import', path.join(tmp, 'n.modiri'), '--replace');
 
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('modiri: ok');

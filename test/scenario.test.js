@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const SC = require('../js/lib/scenario');
 require('../js/runtime/scenario.js');
-const RT = globalThis.rigkit.scenario;
+const RT = globalThis.morshed.scenario;
 
 // Keys ease between values; strings step; before the first and after the last hold.
 assert.strictEqual(RT.sample([], 1, 7), 7);
@@ -92,8 +92,8 @@ assert.deepStrictEqual(SC.normalize({ actors: [] }, 'x').overlays, [], 'older sc
 
 // The CLI on a scratch project: files, old copies, checks, the one-page export.
 const K = path.resolve(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-scenario-'));
-const cfgFile = path.join(tmp, 'rigkit.config.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-scenario-'));
+const cfgFile = path.join(tmp, 'morshed.config.js');
 fs.writeFileSync(cfgFile, `module.exports = { ...require(${JSON.stringify(path.join(K, 'js/presets/biped'))}), characters: [], out: 'build' };\n`);
 require('../js/lib/newchar').create(cfgFile, { name: 'tri' });
 const run = async (...a) => {
@@ -117,7 +117,7 @@ const run = async (...a) => {
   assert.deepStrictEqual(shown.actors[0].clips.map((c) => c.state), ['idle', 'wave']);
   assert.deepStrictEqual(shown.actors[0].keys.x, [[2, 800, 'out']]);
   assert.ok(fs.existsSync(path.join(tmp, 'scenarios', 'intro.json')));
-  assert.ok(fs.readdirSync(path.join(tmp, '.rigkit', 'scenarios')).length >= 3, 'old copies are kept');
+  assert.ok(fs.readdirSync(path.join(tmp, '.morshed', 'scenarios')).length >= 3, 'old copies are kept');
   assert.match(await run('list'), /intro\s+4s 1080x1080/);
   assert.match(await run('check', 'intro'), /isn't built/);
   // Effects from the CLI: the picture is copied into the scenario's folder and inlined in the page.
@@ -128,7 +128,7 @@ const run = async (...a) => {
   assert.ok(fs.existsSync(path.join(tmp, 'scenarios', 'intro', 'star.svg')));
   assert.match(await run('show', 'intro'), /effect star: picture star\.svg at 300,540[\s\S]*effect flash: box #ffffff .* on the screen/);
   fs.mkdirSync(path.join(tmp, 'build'), { recursive: true });
-  fs.writeFileSync(path.join(tmp, 'build', 'tri.rigkit.js'), '/* stand-in art */');
+  fs.writeFileSync(path.join(tmp, 'build', 'tri.morshed.js'), '/* stand-in art */');
   assert.match(SC.html(cfgFile, SC.read(cfgFile, 'intro')), /"file":"data:image\/svg\+xml;base64,/);
   await run('effect', 'intro', 'rm', 'star');
   assert.doesNotMatch(await run('show', 'intro'), /effect star/);
@@ -136,7 +136,7 @@ const run = async (...a) => {
   await run('new', 'spare');
   await run('rm', 'spare');
   assert.ok(!fs.existsSync(path.join(tmp, 'scenarios', 'spare.json')));
-  assert.ok(fs.readdirSync(path.join(tmp, '.rigkit', 'trash')).some((f) => f.startsWith('scenario-spare')));
+  assert.ok(fs.readdirSync(path.join(tmp, '.morshed', 'trash')).some((f) => f.startsWith('scenario-spare')));
   // A running studio sees a change to the project's own modules (a pose table) without a restart.
   const extra = path.join(tmp, 'extra.js');
   fs.writeFileSync(extra, "module.exports = { idle: {} };\n");

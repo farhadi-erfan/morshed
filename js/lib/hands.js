@@ -56,7 +56,7 @@ function add(cfg, ch, { size = 1, color = null } = {}) {
   const C = require('./config'), E = require('./edits'), VK = require('./viewkinds');
   const charDir = path.dirname(ch.rig);
   const rig = C.readRig(ch, { far: false }), setup = C.setupFor(cfg, ch);
-  if (!rig.views_meta) throw new Error('this character was drawn by an old rigkit: run its drawing code again first');
+  if (!rig.views_meta) throw new Error('this character was drawn by an old morshed: run its drawing code again first');
   const arms = armsOf(rig, (v) => VK.kindOf(v, setup.viewKinds || {}));
   if (!arms.length) throw new Error(`${ch.name} has no arm with a forearm to put a hand on (parts named like armL and foreL, or sArmN and sForeN)`);
   const pe = PE.read(charDir), ex = E.read(ch, 'expressions'), taken = require('./states').partsOf(rig);
@@ -72,7 +72,7 @@ function add(cfg, ch, { size = 1, color = null } = {}) {
     const fill = color || paint.fill, w = paint.width;
     for (const side of ['back', 'palm']) {
       const name = `${fore}_${side}`;
-      if (taken[name] || pe.parts[name]) throw new Error(`${ch.name} has "${name}" already: its hands are there (rigkit parts ${ch.name} hands remove takes them out)`);
+      if (taken[name] || pe.parts[name]) throw new Error(`${ch.name} has "${name}" already: its hands are there (morshed parts ${ch.name} hands remove takes them out)`);
       const t = look.thumb[side];
       const map = (x, y) => [wrist[0] + (dir[1] * x * t + dir[0] * y) * L, wrist[1] + (-dir[0] * x * t + dir[1] * y) * L];
       const d = place(LINE, map);

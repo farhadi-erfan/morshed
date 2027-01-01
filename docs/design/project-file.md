@@ -1,16 +1,16 @@
-# rigkit project files: design
+# Morshed project files: design
 
 Status: proposal, for approval before any code.
 
 ## Goal
 
-A rigkit project becomes one reliable file instead of a tree of loose files
+A Morshed project becomes one reliable file instead of a tree of loose files
 and file names, like a design app's project file:
 
-- rigkit can be **installed in a code project** (library, command line,
+- Morshed can be **installed in a code project** (library, command line,
   agent tools, runtime) with or without the studio;
-- a **rigkit app on the computer** keeps recent projects and opens any project;
-- **agents** keep working through rigkit's tools, and can lay work out as
+- a **Morshed app on the computer** keeps recent projects and opens any project;
+- **agents** keep working through Morshed's tools, and can lay work out as
   readable files when they need to;
 - nothing gets lost or silently overwritten when the studio, the command line
   and an agent work on the same project at once.
@@ -33,7 +33,7 @@ All six are the same container (SQLite, below), holding different amounts.
   out. Because the container is the same, importing and exporting is copying
   rows, not converting formats.
 - **`.golzar` today** is a zip of the character's files. It moves to the new
-  container. rigkit keeps reading the old zip ones.
+  container. Morshed keeps reading the old zip ones.
 - **Behavior trees become their own things.** Today a behavior belongs to one
   character (its `behavior.json`). A `.modiri` needs behaviors to be documents
   of their own that characters point to. A character with its own behavior
@@ -47,8 +47,8 @@ All six are the same container (SQLite, below), holding different amounts.
   - **Mappings:** 3D tools have common bone names (the Mixamo and HumanIK
     style), but no file for 2D limb mappings.
 
-  So `.ezati` and `.ayish` are rigkit's own. The body-part names follow the
-  common 3D bone names where they overlap, and rigkit also exports an
+  So `.ezati` and `.ayish` are Morshed's own. The body-part names follow the
+  common 3D bone names where they overlap, and Morshed also exports an
   animation as BVH where it can, so other tools can take it.
 - **An `.ezati` animation goes on any character with the same body parts.**
   Its keys are stored by body-part role (arm, forearm, head, mouth shapes,
@@ -66,7 +66,7 @@ One SQLite file per project, opened through Node's built-in SQLite. Inside, it
 works like a document store:
 
 ```
-meta(key, value)                    format version, the rigkit version that last wrote it, project name
+meta(key, value)                    format version, the morshed version that last wrote it, project name
 docs(kind, id, rev, json, updated, by)
                                     one row per character, rig, state, part list, behavior, sequence, setting…
 changes(seq, at, by, kind, id, rev, patch)
@@ -74,7 +74,7 @@ changes(seq, at, by, kind, id, rev, patch)
 media(hash, mime, data)             images, video, audio: stored once by content
 refs(kind, id, hash, role)          which document uses which media
 names(kind, id, label)              versions and named points in history
-work(…)                             rigkit's working state: agent tasks, live status, chat (what state.db holds today)
+work(…)                             morshed's working state: agent tasks, live status, chat (what state.db holds today)
 ```
 
 - **Big JSON is kept in pieces.** A JSON document over 64 KB whose top level is
@@ -116,7 +116,7 @@ work(…)                             rigkit's working state: agent tasks, live 
    through the same storage module. Every save is a transaction. No other code
    opens the file for writing.
 2. **No silent overwrites.** Every document has a revision number. A save must
-   say which revision it started from. If someone else saved in between, rigkit
+   say which revision it started from. If someone else saved in between, Morshed
    merges the JSON when the edits don't touch the same fields, and refuses with
    a clear message when they do. This covers you and an agent editing the same
    character at once.
@@ -125,13 +125,13 @@ work(…)                             rigkit's working state: agent tasks, live 
    this one place. Old detail is compacted over time, and named versions are
    always kept.
 4. **The file knows its version.** `meta` records the format version.
-   - rigkit refuses to open a file written by a newer format, and says which
+   - Morshed refuses to open a file written by a newer format, and says which
      version to update to.
-   - Before upgrading an older file, rigkit writes a backup copy next to it.
+   - Before upgrading an older file, Morshed writes a backup copy next to it.
 5. **Crash safety.** SQLite's write-ahead log keeps a crash from damaging the
    file.
    - The log lives in two helper files next to the project while it's open.
-     rigkit folds them back in on close, so a closed project is one file.
+     Morshed folds them back in on close, so a closed project is one file.
    - Copying or syncing a project while it's open can lose recent edits. The
      app warns when a project sits in a synced folder (Dropbox, iCloud,
      OneDrive).
@@ -149,15 +149,15 @@ work(…)                             rigkit's working state: agent tasks, live 
 
 ## Installing: in a project, on the computer, or both
 
-- **In a code project:** `npm install rigkit` gives the library, the command
+- **In a code project:** `npm install morshed` gives the library, the command
   line, the agent tools (MCP) and the runtime the game uses. The studio comes
   with it but is optional.
-- **On the computer:** the rigkit app has a home page with recent and pinned
+- **On the computer:** the Morshed app has a home page with recent and pinned
   projects, New project, Open, and a project switcher. First this works in the
   browser at one fixed address; later as a desktop app (Electron).
-- **Which rigkit runs a project.** When a project has rigkit installed, the app
-  runs **that project's rigkit** on it, not its own. If the project has no
-  rigkit of its own, the app uses its built-in copy. So the app, the project's
+- **Which Morshed runs a project.** When a project has Morshed installed, the app
+  runs **that project's Morshed** on it, not its own. If the project has no
+  Morshed of its own, the app uses its built-in copy. So the app, the project's
   command line and its agents always agree on one version.
 - **When the project is newer than the app,** the app says so and offers to
   update itself ("update your studio"). It does not open the project with an
@@ -165,35 +165,35 @@ work(…)                             rigkit's working state: agent tasks, live 
 - **Where the file lives in a code project:** a `.barare` file at a known
   place, for example `art.barare` next to the code, named in `package.json` or
   found automatically. A code project can have several, and the home page
-  lists each. Built art stays as plain files in `rigkit-build/`,
+  lists each. Built art stays as plain files in `morshed-build/`,
   because the game imports them. They're always rebuilt from the project file,
-  and `rigkit check` confirms they match it.
+  and `morshed check` confirms they match it.
 
 ## The working copy (decided)
 
-rigkit's drawing step (Python), builds and renderer need real files. So a project
-file is laid out in `.rigkit/work` beside it, and the command line, the studio
+Morshed's drawing step (Python), builds and renderer need real files. So a project
+file is laid out in `.morshed/work` beside it, and the command line, the studio
 and the agent server work there.
 
 - **Saving back:** changes in the copy are saved into the project file after
   every command, and every moment while the studio or the agent server runs.
   Each save names the revision it started from, so the revision rules apply.
-- **Paths to rigkit:** paths to rigkit's own code are kept in the file as
-  `rigkit:<path inside rigkit>` and pointed at the running rigkit in the copy.
+- **Paths to Morshed:** paths to Morshed's own code are kept in the file as
+  `morshed:<path inside morshed>` and pointed at the running Morshed in the copy.
 - **Builds:** the copy's build folder links to the project's own, so built art
   lands where the app imports it.
-- **The project folder** shows the `.barare`, the built art and `.rigkit/`.
+- **The project folder** shows the `.barare`, the built art and `.morshed/`.
 
 ## Agents
 
-- **rigkit's tools first.** Agents use the MCP tools and the command line as
+- **Morshed's tools first.** Agents use the MCP tools and the command line as
   they do today. Every tool reads and writes the project file through the rules
   above.
 - **A files view for big edits.**
-  - `rigkit open <character> --files` lays a character out as readable files
+  - `morshed open <character> --files` lays a character out as readable files
     (its drawing code, rig, poses, parts) in a working folder, each stamped with
     the revision it came from.
-  - `rigkit save <character> --files` checks them (they must parse and build)
+  - `morshed save <character> --files` checks them (they must parse and build)
     and takes them back in. The revision rule applies, so an agent's stale
     copy can't overwrite newer work.
   - The working folder is a temporary copy, never the source of truth.
@@ -202,10 +202,10 @@ and the agent server work there.
 
 ## Git
 
-- A `.barare` is binary. rigkit installs a git text view for it: `git diff`
+- A `.barare` is binary. Morshed installs a git text view for it: `git diff`
   and pull requests show the changed documents as readable JSON and the
   changed media by name and size.
-- Two branches that both changed the project file are merged by a rigkit merge
+- Two branches that both changed the project file are merged by a Morshed merge
   step, document by document, using the same revision rules. Changes to the
   same field are listed for a person to choose.
 - Large media can go through Git LFS if a project wants it. That stays
@@ -214,9 +214,9 @@ and the agent server work there.
 ## Moving existing projects
 
 Any project
-that uses rigkit today:
+that uses Morshed today:
 
-1. `rigkit migrate` reads the project's folders and its `.rigkit/state.db`,
+1. `morshed migrate` reads the project's folders and its `.morshed/state.db`,
    and writes one `.barare`.
 2. It builds from the new file and compares the output with what the folders
    build. They must match exactly.
@@ -230,39 +230,39 @@ that uses rigkit today:
    and drop a `.golzar` anywhere in the studio to import it. This works with
    today's folders.
 1. **The container and the storage module.** The `.barare` file, the command
-   line and the agent tools working on it, `rigkit migrate`, and the new
+   line and the agent tools working on it, `morshed migrate`, and the new
    `.golzar`. The studio still runs on folders during this phase, through the
    same module.
 2. **The studio on the file.** The browser home page with recent projects, one
    address for every project, live updates from `changes`, and undo and history
    from `changes`.
-   - First part (done): `rigkit home`, with a per-computer project list
+   - First part (done): `morshed home`, with a per-computer project list
      (`projects.db`), New, Open and Find. Each project's studio runs as its own
-     process behind `/p/<id>/`, using the project's own rigkit when installed.
+     process behind `/p/<id>/`, using the project's own Morshed when installed.
      A project file saves a moment after each change.
    - History (done): `changes` read as edits (one per save: changes in one
      transaction share its time). Undo one edit (pieces changed since are
      left alone; undoing an undo redoes it), or take the whole project back to
-     just after an edit; both are new edits. `rigkit history`, the studio's
-     History window and the `rigkit_history` agent tool.
+     just after an edit; both are new edits. `morshed history`, the studio's
+     History window and the `morshed_history` agent tool.
    - Following `changes` (done, js/lib/follow.js): the studio and an agent's
      server watch the file's change log twice a second; a change saved into
      the file elsewhere (an undo, a merge, an agent's own copy, another
      machine's save) is laid out in their working copy at once and told to the
      studio's pages with who saved it. A full save every 15 seconds stays as a
      fallback for writes the file watcher misses.
-3. **Exchange and history.** Done so far: `.ezati` (export and import by body role, CLI, studio Share… and drop, agent tool through `rigkit_anim`); BVH export (`rigkit anim <char> export <state> --bvh`, studio Share… for 3D tools; it reads back through rigkit's own BVH import); `.ayish` (limb choices by view, matched by view name or kind; CLI, studio and drop); `.modiri` (one behavior; its character plays as the target, `--map` for others; CLI, Behavior tab and drop); scenarios inside scenarios and `.hatami` (with or without characters; left-out characters come in as stand-ins: the starter figure under their key, playing the scenario's animations from a `.ezati` inside the file). Git: `rigkit git setup` (textconv and a merge driver; clashes chosen with `rigkit git take`); the working copy's notes moved out of the project file into `.rigkit/copies.sqlite`, so switching branches can't save an old branch over a new one. The files view: `rigkit files open|status|save|close` and `rigkit_files` (save checks parse, drawing and build in a throwaway copy, then merges by revision).
+3. **Exchange and history.** Done so far: `.ezati` (export and import by body role, CLI, studio Share… and drop, agent tool through `morshed_anim`); BVH export (`morshed anim <char> export <state> --bvh`, studio Share… for 3D tools; it reads back through Morshed's own BVH import); `.ayish` (limb choices by view, matched by view name or kind; CLI, studio and drop); `.modiri` (one behavior; its character plays as the target, `--map` for others; CLI, Behavior tab and drop); scenarios inside scenarios and `.hatami` (with or without characters; left-out characters come in as stand-ins: the starter figure under their key, playing the scenario's animations from a `.ezati` inside the file). Git: `morshed git setup` (textconv and a merge driver; clashes chosen with `morshed git take`); the working copy's notes moved out of the project file into `.morshed/copies.sqlite`, so switching branches can't save an old branch over a new one. The files view: `morshed files open|status|save|close` and `morshed_files` (save checks parse, drawing and build in a throwaway copy, then merges by revision).
    `.modiri` (behaviors as their own documents),
    `.hatami` (sequences inside sequences, placeholders), `.ezati` (animations
    by body part, plus BVH export), `.ayish` (saved mappings), drag and drop for
    all of them, the files view for agents, and the git text view and merge
    step. The studio's layout is reworked around projects and these files where
    it helps.
-4. **The desktop app.** Electron, running the project's own rigkit when it has
-   one; offers to update itself when a project needs a newer rigkit.
-   - Done (desktop/, `rigkit app`): the home page in a window, the system's
+4. **The desktop app.** Electron, running the project's own Morshed when it has
+   one; offers to update itself when a project needs a newer Morshed.
+   - Done (desktop/, `morshed app`): the home page in a window, the system's
      Open dialog, File menu with Open Recent, one running app at a time,
-     version checks (a project's own newer rigkit opens with an update offer;
+     version checks (a project's own newer Morshed opens with an update offer;
      a project file of a newer format waits for the update), and updating a
      git checkout from the app.
    - Still to do: a packaged, signed app to download (electron-builder), and

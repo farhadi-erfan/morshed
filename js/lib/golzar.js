@@ -5,8 +5,8 @@
 // that led to it: the Generate gallery (prompts, test generations, imported
 // inspirations) and the assistant chats. Build outputs (the animated SVG, the
 // optional .riv) stay out: the project that imports it builds them.
-//   export: rigkit export <char> [--out f.golzar] [--no-history]
-//   import: rigkit import <f.golzar|.zip> [--name n]
+//   export: morshed export <char> [--out f.golzar] [--no-history]
+//   import: morshed import <f.golzar|.zip> [--name n]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -57,7 +57,7 @@ function unzip(buf) { // -> [{name, data}]
     p += 46 + nl + xl + cl;
     if (name.endsWith('/')) continue;
     const ln = buf.readUInt16LE(at + 26), lx = buf.readUInt16LE(at + 28), body = buf.slice(at + 30 + ln + lx, at + 30 + ln + lx + size);
-    if (method !== 0 && method !== 8) throw new Error(`${name}: a zip compression rigkit can't read (use deflate)`);
+    if (method !== 0 && method !== 8) throw new Error(`${name}: a zip compression morshed can't read (use deflate)`);
     out.push({ name, data: method === 8 ? zlib.inflateRawSync(body) : body });
   }
   return out;
@@ -101,7 +101,7 @@ function coordinatorFor(root, name) {
   try { return (require('./state').get(root, 'coordinator', []) || []).filter((m) => m.character === name); } catch (e) { return []; }
 }
 
-const isProp = (cfg, ch) => require('./assets').kindOfChar(path.join(cfg.root, 'rigkit.config.js'), ch) === 'prop';
+const isProp = (cfg, ch) => require('./assets').kindOfChar(require('./oldname').config(cfg.root), ch) === 'prop';
 function exportChar(cfg, ch, { history = true, linked = true } = {}) {
   const dir = path.dirname(ch.rig), name = ch.name;
   const files = walk(dir).filter((f) => history || !/^source\//.test(f));
@@ -113,7 +113,7 @@ function exportChar(cfg, ch, { history = true, linked = true } = {}) {
     kinds: kindsOf(ch.rig, (() => { try { return require('./config').setupFor(cfg, ch).viewKinds || {}; } catch (e) { return {}; } })()),
     ...(isProp(cfg, ch) ? { prop: true, preset: ch.prop ? 'prop' : null } : {}),
     entry, dropped: drop, history, made: new Date().toISOString(),
-    rigkit: (() => { try { return require(path.join(KIT, 'package.json')).version; } catch (e) { return null; } })(),
+    morshed: (() => { try { return require(path.join(KIT, 'package.json')).version; } catch (e) { return null; } })(),
     files: files.length,
   };
   const zipFiles = [{ name: 'golzar.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) }];
@@ -123,7 +123,7 @@ function exportChar(cfg, ch, { history = true, linked = true } = {}) {
     if (coord.length) zipFiles.push({ name: 'history/coordinator.json', data: Buffer.from(JSON.stringify(coord, null, 2)) });
   }
   // The assets that belong to it, and its own tags (assets.js).
-  if (linked) zipFiles.push(...require('./assets').packFor(path.join(cfg.root, 'rigkit.config.js'), cfg, name));
+  if (linked) zipFiles.push(...require('./assets').packFor(require('./oldname').config(cfg.root), cfg, name));
   return { file: `${name}.golzar`, data: pack(zipFiles, { kind: 'golzar', name }), manifest };
 }
 
@@ -132,7 +132,7 @@ function exportChar(cfg, ch, { history = true, linked = true } = {}) {
 // with kind: golzar, modiri, hatami, ezati or ayish).
 function pack(entries, { kind = 'golzar', name } = {}) {
   const B = require('./barare'), os = require('os');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-pack-')), f = path.join(dir, `p.${kind}`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-pack-')), f = path.join(dir, `p.${kind}`);
   try {
     const p = B.open(f, { create: true, name });
     p.meta('kind', kind);
@@ -145,7 +145,7 @@ function pack(entries, { kind = 'golzar', name } = {}) {
 function entries(buf) {
   const B = require('./barare'), os = require('os');
   if (!buf.subarray(0, 16).equals(Buffer.from('SQLite format 3\0'))) return { kind: 'golzar', files: unzip(buf) };
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-pack-')), f = path.join(dir, 'p.pkg');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-pack-')), f = path.join(dir, 'p.pkg');
   try {
     fs.writeFileSync(f, buf);
     const p = B.open(f);
@@ -160,14 +160,14 @@ function readPackage(buf) {
   const pk = entries(buf);
   if (pk.kind !== 'golzar') throw new Error(`this is a ${pk.kind === 'project' ? 'whole project (.barare)' : `.${pk.kind}`} file, not a character (.golzar)`);
   const files = pk.files, m = files.find((f) => f.name === 'golzar.json');
-  if (!m) throw new Error('no golzar.json inside: not a rigkit character package');
+  if (!m) throw new Error('no golzar.json inside: not a morshed character package');
   const manifest = JSON.parse(m.data.toString('utf8'));
-  if (!manifest.golzar || manifest.golzar > FORMAT) throw new Error(`a package from a newer rigkit (format ${manifest.golzar}): update rigkit`);
+  if (!manifest.golzar || manifest.golzar > FORMAT) throw new Error(`a package from a newer morshed (format ${manifest.golzar}): update morshed`);
   return { manifest, files };
 }
 
 
-// Point a draw.py at the given rigkit python folder (and a new name).
+// Point a draw.py at the given morshed python folder (and a new name).
 function repoint(py, kitPython, name, old) {
   if (!fs.existsSync(py)) return;
   const kitRel = path.relative(fs.realpathSync(path.dirname(py)), fs.realpathSync(kitPython)).split(path.sep).join('/');
@@ -216,9 +216,9 @@ function importPackage(cfgFile, buf, { name: want } = {}) {
       fs.mkdirSync(path.dirname(abs), { recursive: true });
       fs.writeFileSync(abs, f.data);
     }
-    // draw.py: point it at this project's rigkit (installed, vendored, or
-    // rigkit's own repo), else the one running this.
-    const own = [['node_modules', 'rigkit'], ['vendor', 'rigkit'], []].map((q) => path.join(root, ...q, 'python')).find((q) => fs.existsSync(path.join(q, 'rigkit', '__init__.py'))) || path.join(KIT, 'python'); // a complete copy, not an empty folder
+    // draw.py: point it at this project's morshed (installed, vendored, or
+    // morshed's own repo), else the one running this.
+    const own = [['node_modules', 'morshed'], ['node_modules', 'rigkit'], ['vendor', 'morshed'], ['vendor', 'rigkit'], []].map((q) => path.join(root, ...q, 'python')).find((q) => ['morshed', 'rigkit'].some((n) => fs.existsSync(path.join(q, n, '__init__.py')))) || path.join(KIT, 'python'); // a complete copy, not an empty folder
     repoint(path.join(into, 'draw.py'), own, fits ? name : old, old);
     // The coordinator's messages about it join this project's coordinator chat.
     const coord = files.find((f) => f.name === 'history/coordinator.json');
@@ -261,7 +261,7 @@ function importPackage(cfgFile, buf, { name: want } = {}) {
     }
     if (added) notes.push(...require('./assets').unpackFor(cfgFile, name, files));
     if ((manifest.dropped || []).length) notes.push(`Not carried over from its config entry (code, not data): ${manifest.dropped.join(', ')}.`);
-    if (!added) notes.push(`Add it to rigkit.config.js yourself, then rigkit project check.`);
+    if (!added) notes.push(`Add it to morshed.config.js yourself, then morshed project check.`);
     return { name, dir: path.relative(root, dir).split(path.sep).join('/'), setup: manifest.setup, fits, history: !!manifest.history, added, notes: notes.filter(Boolean), log: log.join('\n').trim() };
   } catch (e) {
     fs.writeFileSync(cfgFile, before); // nothing half-added to the config
@@ -281,12 +281,12 @@ function saveChats(root, charDir, { areas, coordinator } = {}) {
     if (Object.keys(keep).length || fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ areas: keep }, null, 2)); }
   }
   if (Array.isArray(coordinator)) {
-    // An agent's messages (rigkit_agent_say) the page hasn't shown yet stay.
+    // An agent's messages (morshed_agent_say) the page hasn't shown yet stay.
     const ids = new Set(coordinator.map((m) => m && m.id).filter(Boolean));
     require('./state').change(root, 'coordinator', (had) => tidy([...coordinator, ...(Array.isArray(had) ? had : []).filter((m) => m.said && m.id && !ids.has(m.id))]), []);
   }
 }
-// A message from the agent into the coordinator chat (rigkit_agent_say).
+// A message from the agent into the coordinator chat (morshed_agent_say).
 function say(root, { text, character, choices, images } = {}) {
   if (typeof text !== 'string' || !text.trim()) throw new Error('say needs a message');
   const m = { role: 'ai', text: text.slice(0, 4000), character: character || null, choices: (Array.isArray(choices) ? choices : []).slice(0, 4).map(String), images: (Array.isArray(images) ? images : []).slice(0, 12), id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), said: true, at: Date.now() };

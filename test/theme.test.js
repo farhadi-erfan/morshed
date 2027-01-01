@@ -66,7 +66,7 @@ const ALLOWED = new Set(['#e0382a', '#2b6cb0']); // Edit shapes: the selected pa
 for (const page of ['studio.html', 'editor.html', 'source.html', 'scenarios.html', 'scenario-monitor.html', 'home.html']) {
   const html = page === 'studio.html' ? require('./page-text')() : fs.readFileSync(path.join(ED, page), 'utf8');
   const head = html.slice(0, html.indexOf('</head>'));
-  assert.ok(head.includes('/rigkit/editor/theme.css') && head.includes('/rigkit/editor/theme.js'), `${page} loads the theme`);
+  assert.ok(head.includes('/morshed/editor/theme.css') && head.includes('/morshed/editor/theme.js'), `${page} loads the theme`);
   const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
   const hex = [...style.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0].toLowerCase()).filter((h) => !ALLOWED.has(h));
   assert.deepStrictEqual(hex, [], `${page}: colours outside the theme`);
@@ -84,7 +84,7 @@ for (const f of ['ui.css', 'ui.js', 'capture.js']) {
 }
 for (const page of ['studio.html', 'editor.html']) {
   const head = fs.readFileSync(path.join(ED, page), 'utf8').split('</head>')[0];
-  assert.ok(head.includes('/rigkit/editor/ui.css') && head.includes('/rigkit/editor/ui.js'), `${page} loads ui.css and ui.js`);
+  assert.ok(head.includes('/morshed/editor/ui.css') && head.includes('/morshed/editor/ui.js'), `${page} loads ui.css and ui.js`);
 }
 const tab = fs.readFileSync(path.join(ED, 'behavior-tab.js'), 'utf8');
 for (const m of tab.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(defined.has(m[1]), `behavior-tab.js uses ${m[1]}`);
@@ -104,22 +104,22 @@ const ctx = {
 ctx.window.window = ctx.window;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(ED, 'theme.js'), 'utf8').replace(/window\.matchMedia/g, 'window.matchMedia').replace(/\bwindow\b/g, 'window'), ctx);
-const RT = ctx.window.RigkitTheme;
+const RT = ctx.window.MorshedTheme;
 assert.strictEqual(attrs.theme, 'dark', 'System follows a dark computer');
 assert.strictEqual(attrs.stage, 'light', 'the stage defaults to light, whatever the theme');
 dark$ = false; listeners.mq();
 assert.strictEqual(attrs.theme, 'light', 'and follows it when it changes');
 let heard = 0;
-ctx.window.addEventListener('rigkit-theme', () => heard++);
+ctx.window.addEventListener('morshed-theme', () => heard++);
 RT.set('theme', 'dark'); RT.set('stage', 'checker');
 assert.strictEqual(attrs.theme, 'dark'); assert.strictEqual(attrs.stage, 'checker');
-assert.deepStrictEqual([store['rigkit-theme'], store['rigkit-stage']], ['dark', 'checker'], 'kept in this browser');
+assert.deepStrictEqual([store['morshed-theme'], store['morshed-stage']], ['dark', 'checker'], 'kept in this browser');
 assert.ok(heard >= 2, 'the page hears about it (canvases redraw)');
 RT.set('theme', 'nonsense');
-assert.strictEqual(store['rigkit-theme'], 'dark', 'nonsense is ignored');
+assert.strictEqual(store['morshed-theme'], 'dark', 'nonsense is ignored');
 // Another page (or frame) chose light: this one follows.
-store['rigkit-theme'] = 'light';
-listeners.storage.forEach((f) => f({ key: 'rigkit-theme' }));
+store['morshed-theme'] = 'light';
+listeners.storage.forEach((f) => f({ key: 'morshed-theme' }));
 assert.strictEqual(attrs.theme, 'light');
 
 console.log('theme: ok');

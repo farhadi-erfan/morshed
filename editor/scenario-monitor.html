@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Scenario monitor</title>
-<link rel="stylesheet" href="/rigkit/editor/theme.css">
-<script src="/rigkit/editor/theme.js"></script>
+<link rel="stylesheet" href="/morshed/editor/theme.css">
+<script src="/morshed/editor/theme.js"></script>
 <style>
   /* The Scenarios tab's program monitor: the stage alone in its own page, so
      seeking (which pauses every animation on the page) touches nothing else. */
@@ -19,13 +19,13 @@
 </head>
 <body>
 <div id="fit"><div id="stage"></div></div>
-<script src="/rigkit/js/runtime/rigkit.js"></script>
-<script src="/rigkit/js/runtime/scenario.js"></script>
+<script src="/morshed/js/runtime/morshed.js"></script>
+<script src="/morshed/js/runtime/scenario.js"></script>
 <script>
 'use strict';
 // The tab (the parent page) calls mount(spec, arts, assets, t) after each change
 // and seek(t) while scrubbing; it hears back through parent.monitorSaid(kind, …).
-const B = window.RIGKIT_BASE || '';
+const B = window.MORSHED_BASE || '';
 const loaded = new Map(); // url -> Promise
 const script = (url) => {
   if (!loaded.has(url)) loaded.set(url, new Promise((ok) => { const s = document.createElement('script'); s.src = B + url; s.onload = ok; s.onerror = ok; document.head.append(s); }));
@@ -56,7 +56,7 @@ window.mount = async (spec, arts, assets, t) => {
   stage.innerHTML = '';
   const safe = document.createElement('div'); safe.id = 'safe';
   stage.style.position = 'absolute';
-  sc = rigkit.scenario(stage, spec, { assets: B + assets });
+  sc = morshed.scenario(stage, spec, { assets: B + assets });
   stage.append(safe);
   sc.onTime = (x) => tell('time', x);
   sc.onEnd = () => tell('ended');
@@ -86,7 +86,7 @@ stage.addEventListener('pointerdown', (e) => {
   tell('select', id);
   // An effect on the screen doesn't move with the camera.
   const still = !!box.closest('.rk-screen');
-  const cam = !still && sc.spec.camera && sc.spec.camera.keys && sc.spec.camera.keys.zoom ? rigkit.scenario.sample(sc.spec.camera.keys.zoom, sc.time, 1) : 1;
+  const cam = !still && sc.spec.camera && sc.spec.camera.keys && sc.spec.camera.keys.zoom ? morshed.scenario.sample(sc.spec.camera.keys.zoom, sc.time, 1) : 1;
   drag = { id, x: e.clientX, y: e.clientY, k: K * cam, moved: false };
   stage.setPointerCapture(e.pointerId);
   e.preventDefault();

@@ -1,6 +1,6 @@
-// rigkit's motion library (mocap/): clips that ship with rigkit (trimmed:
+// morshed's motion library (mocap/): clips that ship with morshed (trimmed:
 // a loop is one cycle, an action its first seconds), the CMU database's full
-// catalog (2,435 clips, fetched on first use into .rigkit/mocap/), and any
+// catalog (2,435 clips, fetched on first use into .morshed/mocap/), and any
 // folder of BVH files the user has (100STYLE, their own).
 'use strict';
 const fs = require('fs');
@@ -37,9 +37,9 @@ function walk(dir, out = []) {
 
 // A clip name to a file: a path as given, an embedded id ("walk",
 // "drunk-walk"), or a CMU id ("91_09", fetched once into
-// <root>/.rigkit/mocap/cmu/). Returns {file, clip} (clip: the library entry).
+// <root>/.morshed/mocap/cmu/). Returns {file, clip} (clip: the library entry).
 function resolve(name, root, { say = () => {} } = {}) {
-  if (!name || name === true) throw new Error('name a clip: a file, a library clip (rigkit mocap list) or a CMU id like 91_09 (rigkit mocap search <words>)');
+  if (!name || name === true) throw new Error('name a clip: a file, a library clip (morshed mocap list) or a CMU id like 91_09 (morshed mocap search <words>)');
   if (fs.existsSync(name)) return { file: name, clip: null };
   const own = index().clips.find((c) => c.id === name);
   if (own) return { file: path.join(LIB, own.file), clip: own };
@@ -47,8 +47,8 @@ function resolve(name, root, { say = () => {} } = {}) {
     const [sub, take] = name.split('_').map((x) => String(+x));
     const id = `${sub.padStart(2, '0')}_${take.padStart(2, '0')}`;
     const row = catalog().find((c) => c.id === id);
-    if (!row) throw new Error(`CMU has no clip ${name} (rigkit mocap search <words>)`);
-    const file = path.join(root, '.rigkit', 'mocap', 'cmu', `${id}.bvh`);
+    if (!row) throw new Error(`CMU has no clip ${name} (morshed mocap search <words>)`);
+    const file = path.join(require('./oldname').state(root), 'mocap', 'cmu', `${id}.bvh`);
     if (!fs.existsSync(file)) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       say(`downloading CMU ${id} (${row.title}) from github.com/meshula/cmu-mocap...`);
@@ -58,7 +58,7 @@ function resolve(name, root, { say = () => {} } = {}) {
     }
     return { file, clip: { id, title: row.title, source: `CMU ${id}`, set: 'cmu', loop: false } };
   }
-  throw new Error(`no clip "${name}": not a file, not in the library (rigkit mocap list), not a CMU id`);
+  throw new Error(`no clip "${name}": not a file, not in the library (morshed mocap list), not a CMU id`);
 }
 
 // ---- one list: categories and views ------------------------------------------
@@ -85,8 +85,8 @@ const categorize = (text) => { const t = String(text).toLowerCase(); for (const 
 const FRONT_WORDS = /cartwheel|sideways|side ?step|sidestep|jumping jack|wave|waving|clap|stretch|yoga|lateral|left and right|signal|conduct|danc|salsa|lindy|twist|arms? (up|out|over)|star ?jump|jack\b/;
 const guessView = (text) => (FRONT_WORDS.test(String(text).toLowerCase()) ? 'front' : 'side');
 
-// Every clip in one list: our own (the biped preset's states), the ones that ship with rigkit (view measured by
-// rigkit mocap measure) and CMU's catalog (view guessed from its description;
+// Every clip in one list: our own (the biped preset's states), the ones that ship with morshed (view measured by
+// morshed mocap measure) and CMU's catalog (view guessed from its description;
 // it downloads on first use). -> [{id, title, source, set, loop, seconds, category, view, measured}]
 function all() {
   const shipped = index().clips;
@@ -96,7 +96,7 @@ function all() {
   return [...ours(), ...own, ...cmu];
 }
 
-// Our own: the full biped preset's hand-made states (rigkit/presets/biped),
+// Our own: the full biped preset's hand-made states (morshed/presets/biped),
 // worked out for the character they're played on. Not motion capture: they
 // key the biped's parts, faces included.
 const OURS_CATEGORY = { walk: 'Walks', sneak: 'Walks', 'ex-march': 'Exercise', run: 'Runs', pounce: 'Jumps', land: 'Jumps', crouch: 'Everyday', press: 'Everyday', grab: 'Everyday', climb: 'Climb & fall', fall: 'Climb & fall', hang: 'Climb & fall', splat: 'Climb & fall' };
@@ -104,7 +104,7 @@ function ours() {
   const biped = require('../presets/biped');
   const P = biped.poses({});
   return Object.entries(biped.states).map(([name, st]) => ({
-    id: `rigkit:${name}`, title: name.replace(/^ex-/, 'stretch: ').replace(/-/g, ' '), source: 'rigkit biped preset', set: 'rigkit',
+    id: `morshed:${name}`, title: name.replace(/^ex-/, 'stretch: ').replace(/-/g, ' '), source: 'morshed biped preset', set: 'morshed',
     loop: !!(P[name] && P[name].loop), seconds: P[name] ? +(P[name].frames / 60).toFixed(2) : null,
     category: OURS_CATEGORY[name] || (/^ex-/.test(name) ? 'Exercise' : 'Gestures'), view: st.view || 'front', measured: true, shipped: true, state: name,
   }));
@@ -113,7 +113,7 @@ function ours() {
 function oursProposal(name, ch, rig, as = name) {
   const biped = require('../presets/biped');
   const st = biped.states[name];
-  if (!st) throw new Error(`rigkit's biped preset has no state "${name}"`);
+  if (!st) throw new Error(`morshed's biped preset has no state "${name}"`);
   const P = biped.poses((ch && ch.options) || {})[name] || { frames: 60, loop: true, parts: {} };
   const have = new Set(Object.keys(require('./states').partsOf(rig)));
   const parts = Object.fromEntries(Object.entries(P.parts || {}).filter(([p]) => have.has(p)).map(([p, c]) => [p, JSON.parse(JSON.stringify(c))]));
@@ -127,7 +127,7 @@ function measure({ say = () => {} } = {}) {
   const M = require('./mocap');
   const os = require('os');
   const idx = JSON.parse(fs.readFileSync(path.join(LIB, 'index.json'), 'utf8'));
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-measure-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-measure-'));
   let n = 0;
   try {
     for (const c of idx.clips) {

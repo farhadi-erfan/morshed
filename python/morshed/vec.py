@@ -209,7 +209,7 @@ def bbox(elements):
 def picture(path, x, y, w, h, largest=1400, how='auto', colors=8):
     """A picture file as art, filling the box (x, y, w, h): turn it, move it and
     scale it like any other art. An SVG comes in as shapes, so they can be
-    edited (a piece rigkit has no shape for, like a gradient, stays a picture
+    edited (a piece morshed has no shape for, like a gradient, stays a picture
     in its place). Pixels stay a picture (made smaller when it's over `largest`
     pixels), with hard edges when it's pixel art. how='shapes' draws pixels
     again in `colors` flat colours; how='picture' keeps an SVG whole."""

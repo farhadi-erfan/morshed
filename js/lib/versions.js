@@ -4,7 +4,7 @@
 // (state.js: each file stored once, however many versions hold it) and work
 // with or without git; in a git project, the commits that touched the
 // character's folder are listed as versions too ("git:<sha>").
-//   rigkit versions <char> [list] | save [note] | compare <a> [b] [--state s --view v --frame n]
+//   morshed versions <char> [list] | save [note] | compare <a> [b] [--state s --view v --frame n]
 //                         | restore <id> | note <id> <text> | rm <id>
 // Saved automatically before an agent's first edit in a task, before an import
 // or "Start a drawing" over existing work, and before a restore, so every
@@ -55,7 +55,7 @@ function gitVersions(ch, limit = 30) {
   return r.stdout.trim().split('\n').filter(Boolean).map((l) => { const [sha, at, by, note] = l.split('\t'); return { id: `git:${sha.slice(0, 10)}`, sha, at, by, note, git: true }; });
 }
 
-// Every version, newest first: rigkit's own and (optionally) git's.
+// Every version, newest first: morshed's own and (optionally) git's.
 function list(root, ch, { git = true } = {}) {
   const mine = own(root, ch.name), now = filesNow(ch);
   const same = (v) => v.files && Object.keys(v.files).length === Object.keys(now).length && Object.entries(now).every(([f, h]) => v.files[f] === h);
@@ -108,7 +108,7 @@ function filesOf(root, ch, id) {
     return out;
   }
   const meta = readMeta(root, ch.name, id);
-  if (!meta) throw new Error(`${ch.name} has no version "${id}" (rigkit versions ${ch.name} list)`);
+  if (!meta) throw new Error(`${ch.name} has no version "${id}" (morshed versions ${ch.name} list)`);
   const out = {};
   for (const [f, h] of Object.entries(meta.files)) { const b = ST.blob(root, h); if (b) out[f] = b; }
   return out;
@@ -130,7 +130,7 @@ function diff(root, ch, a, b = 'now') {
       // parts.json keeps its parts under "parts", paint.json under "paths"; pivots are flat.
       const inner = (j) => (j && typeof j === 'object' ? (j.parts && typeof j.parts === 'object' ? j.parts : j.paths && typeof j.paths === 'object' ? j.paths : j) : {});
       const pa = inner(A[f] ? JSON.parse(A[f]) : {}), pb = inner(B[f] ? JSON.parse(B[f]) : {});
-      for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) if (!/^rigkit/.test(k) && JSON.stringify(pa[k]) !== JSON.stringify(pb[k])) parts.add(k);
+      for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) if (!/^morshed/.test(k) && JSON.stringify(pa[k]) !== JSON.stringify(pb[k])) parts.add(k);
     } catch (e) { /* not JSON */ }
   }
   return { a, b, added, removed, changed, parts: [...parts].sort() };
@@ -165,7 +165,7 @@ function remove(root, ch, id) {
   ST.versionDrop(root, ch.name, id);
 }
 
-// Build a version's art (the same build as rigkit build) into a scratch folder,
+// Build a version's art (the same build as morshed build) into a scratch folder,
 // registered as `key` so two versions can sit in one renderer. -> {art, ch}
 function buildVersion(cfg, ch, id, key = ch.name) {
   const os = require('os');
@@ -173,15 +173,15 @@ function buildVersion(cfg, ch, id, key = ch.name) {
   const svg = require('./svg'), rive = require('./rive'), stamp = require('./stamp');
   let c = ch;
   if (id !== 'now') {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `rigkit-v-${ch.name}-`));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `morshed-v-${ch.name}-`));
     writeTo(tmp, filesOf(cfg.root, ch, id));
     c = { ...ch, rig: path.join(tmp, path.relative(charDir(ch), ch.rig)) };
   }
   const rig = readRig(c), setup = setupFor(cfg, c);
   const { rml, frame } = rive.scene(rig, setup, c);
   const art = svg.build(rig, setup, c, frame, stamp.sha(rml));
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-vart-')), `${key}.rigkit.js`);
-  fs.writeFileSync(file, `(function (g) { const art = ${JSON.stringify(art)}; ((g.rigkit = g.rigkit || {}).art = g.rigkit.art || {})[${JSON.stringify(key)}] = art; if (typeof module === 'object' && module.exports) module.exports = art; })(typeof globalThis !== 'undefined' ? globalThis : window);\n`);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-vart-')), `${key}.morshed.js`);
+  fs.writeFileSync(file, `(function (g) { const art = ${JSON.stringify(art)}; ((g.morshed = g.rigkit = g.morshed || g.rigkit || {}).art = g.morshed.art || {})[${JSON.stringify(key)}] = art; if (typeof module === 'object' && module.exports) module.exports = art; })(typeof globalThis !== 'undefined' ? globalThis : window);\n`);
   return { art: file, ch: c };
 }
 
@@ -226,7 +226,7 @@ function beforeAgentEdit(cfgFile, name, tool) {
   } catch (e) { return null; }
 }
 
-const USAGE = 'rigkit versions <char> [list] | save [note] | compare <a> [b] [--state s --frame n --view v] | restore <id> | note <id> <text> | rm <id>   (ids from list; "now" is the current state; git:<sha> a commit)';
+const USAGE = 'morshed versions <char> [list] | save [note] | compare <a> [b] [--state s --frame n --view v] | restore <id> | note <id> <text> | rm <id>   (ids from list; "now" is the current state; git:<sha> a commit)';
 
 // The one entry point for the CLI, MCP and the studio. -> {text, images, data}
 async function run(cfgFile, argv, { by = 'you', size } = {}) {
@@ -242,7 +242,7 @@ async function run(cfgFile, argv, { by = 'you', size } = {}) {
     const vs = list(root, ch, { git: !flags['no-git'] });
     let states = [];
     try { states = Object.keys(require('./config').setupFor(cfg, ch).states); } catch (e) { /* not drawn */ }
-    return { text: vs.length ? `${name}'s versions (newest first):\n${vs.map(describe).join('\n')}` : `${name} has no versions yet (rigkit versions ${name} save "a note")`, data: vs.map(({ files, ...v }) => v), states };
+    return { text: vs.length ? `${name}'s versions (newest first):\n${vs.map(describe).join('\n')}` : `${name} has no versions yet (morshed versions ${name} save "a note")`, data: vs.map(({ files, ...v }) => v), states };
   }
   if (sub === 'save') {
     const v = save(root, ch, { note: rest.join(' ') || flags.note || '', by });
@@ -272,7 +272,7 @@ async function run(cfgFile, argv, { by = 'you', size } = {}) {
   if (sub === 'restore') {
     if (!rest[0]) throw new Error(USAGE);
     const r = restore(root, ch, rest[0], { by });
-    return { text: `${name} is back to ${r.restored} (${r.files} files)${r.before ? `; what it was is saved as ${r.before}, so this can be undone` : ''}. Rebuild to see it in the app (rigkit build --only ${name}).`, data: r };
+    return { text: `${name} is back to ${r.restored} (${r.files} files)${r.before ? `; what it was is saved as ${r.before}, so this can be undone` : ''}. Rebuild to see it in the app (morshed build --only ${name}).`, data: r };
   }
   if (sub === 'note') { const m = setNote(root, ch, rest[0], rest.slice(1).join(' ')); return { text: `${m.id}: ${m.note}` }; }
   if (sub === 'rm') { remove(root, ch, rest[0]); return { text: `deleted ${name}'s version ${rest[0]}` }; }

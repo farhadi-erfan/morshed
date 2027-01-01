@@ -1,4 +1,4 @@
-// The project's state database (js/lib/state.js): old .rigkit/ files move in
+// The project's state database (js/lib/state.js): old .morshed/ files move in
 // once, several processes share it safely, and versions store each file once.
 //   node test/state.test.js
 'use strict';
@@ -11,27 +11,27 @@ const ROOT = path.join(__dirname, '..');
 const ST = require(path.join(ROOT, 'js/lib/state'));
 const AG = require(path.join(ROOT, 'js/lib/agent'));
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-state-'));
-const dot = path.join(tmp, '.rigkit');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-state-'));
+const dot = path.join(tmp, '.morshed');
 const write = (rel, v) => { const f = path.join(dot, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof v === 'string' ? v : JSON.stringify(v)); };
 
 (async () => {
-  // 1. A project from before: its .rigkit/ files are read in once, then removed.
+  // 1. A project from before: its .morshed/ files are read in once, then removed.
   write('agent/heartbeat.json', { at: 123, client: 'old agent' });
   write('agent/tasks/tabcdef123.json', { id: 'tabcdef123', kind: 'chat', title: 'old', state: 'done', created: 1, updated: 2, input: {}, progress: [] });
   write('agent-control.json', { paused: true, since: 5 });
-  write('agent.json', { at: 7, tool: 'rigkit_anim', write: true, ok: true });
+  write('agent.json', { at: 7, tool: 'morshed_anim', write: true, ok: true });
   write('coordinator.json', [{ role: 'you', text: 'hello', character: 'cat' }]);
   write('changes.jsonl', `${JSON.stringify({ at: 1, type: 'character', name: 'cat' })}\n${JSON.stringify({ at: 2, type: 'chosen' })}\n{"torn`);
   write('versions/cat/20260101-000000-aaaa/version.json', { id: '20260101-000000-aaaa', name: 'cat', at: '2026-01-01T00:00:00.000Z', by: 'you', note: 'first', auto: false, files: { 'draw.py': 'x' } });
   write('versions/cat/20260101-000000-aaaa/files/draw.py', 'print(1)\n');
   write('versions/cat/20260102-000000-bbbb/version.json', { id: '20260102-000000-bbbb', name: 'cat', at: '2026-01-02T00:00:00.000Z', by: 'agent', note: '', auto: true, files: { 'draw.py': 'x' } });
   write('versions/cat/20260102-000000-bbbb/files/draw.py', 'print(1)\n');
-  write('mocap/keep.bvh', 'not state'); // other .rigkit/ folders are left alone
+  write('mocap/keep.bvh', 'not state'); // other .morshed/ folders are left alone
 
   assert.deepStrictEqual(ST.get(tmp, 'agent.heartbeat'), { at: 123, client: 'old agent' });
   assert.strictEqual(ST.get(tmp, 'agent.control').paused, true);
-  assert.strictEqual(ST.get(tmp, 'agent.last').tool, 'rigkit_anim');
+  assert.strictEqual(ST.get(tmp, 'agent.last').tool, 'morshed_anim');
   assert.strictEqual(ST.get(tmp, 'coordinator')[0].text, 'hello');
   assert.strictEqual(ST.taskGet(tmp, 'tabcdef123').title, 'old');
   assert.deepStrictEqual(ST.logSince(tmp, 0).changes.map((c) => c.type), ['character', 'chosen'], 'the torn last line is dropped');
@@ -77,9 +77,9 @@ const write = (rel, v) => { const f = path.join(dot, rel); fs.mkdirSync(path.dir
 
   // 5. A state.db from before the tables were named work_* still opens, renamed.
   ST.close(tmp);
-  const legacy = path.join(os.tmpdir(), `rigkit-legacy-${process.pid}`);
-  fs.mkdirSync(path.join(legacy, '.rigkit'), { recursive: true });
-  { const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(path.join(legacy, '.rigkit', 'state.db'));
+  const legacy = path.join(os.tmpdir(), `morshed-legacy-${process.pid}`);
+  fs.mkdirSync(path.join(legacy, '.morshed'), { recursive: true });
+  { const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(path.join(legacy, '.morshed', 'state.db'));
     d.exec("CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL); INSERT INTO kv VALUES ('coordinator', '[{\"text\":\"kept\"}]', 1); PRAGMA user_version = 1;"); d.close(); }
   assert.strictEqual(ST.get(legacy, 'coordinator')[0].text, 'kept', 'old tables renamed, nothing lost');
   ST.close(legacy); fs.rmSync(legacy, { recursive: true, force: true });
@@ -87,7 +87,7 @@ const write = (rel, v) => { const f = path.join(dot, rel); fs.mkdirSync(path.dir
   // 6. A project kept as one file: this computer's working state stays out of the file (opening a project
   // changes nothing git sees); what belongs to the project, its versions and chat, is in it.
   const B = require(path.join(ROOT, 'js/lib/barare'));
-  const pdir = path.join(os.tmpdir(), `rigkit-onefile-${process.pid}`), work = path.join(pdir, '.rigkit', 'work');
+  const pdir = path.join(os.tmpdir(), `morshed-onefile-${process.pid}`), work = path.join(pdir, '.morshed', 'work');
   fs.mkdirSync(work, { recursive: true });
   const pf = path.join(pdir, 'art.barare');
   const bp = B.open(pf, { create: true }); bp.put('characters/a/edits/poses.json', { idle: {} }); bp.close();
@@ -96,7 +96,7 @@ const write = (rel, v) => { const f = path.join(dot, rel); fs.mkdirSync(path.dir
   assert.deepStrictEqual([ST.get(work, 'coordinator', []), ST.versionList(work, 'a'), ST.versionGet(work, 'a', 'v1'), ST.hasBlob(work, 'h'), ST.versionRename(work, 'a', 'b')], [[], [], null, false, 0], 'nothing kept yet');
   ST.close(work);
   assert.ok(fs.readFileSync(pf).equals(bytes), 'working state changed the project file');
-  assert.ok(fs.existsSync(path.join(work, '.rigkit', 'state.db')));
+  assert.ok(fs.existsSync(path.join(work, '.morshed', 'state.db')));
   // A studio page saves its chat back as it loads: an empty one isn't written.
   ST.change(work, 'coordinator', (l) => [...l], []);
   assert.strictEqual(ST.kept(work), null, 'an unchanged chat adds nothing to the file');
@@ -104,12 +104,12 @@ const write = (rel, v) => { const f = path.join(dot, rel); fs.mkdirSync(path.dir
   ST.versionPut(work, { id: 'v1', name: 'a', at: '2026-01-01', files: { 'draw.py': 'h1' } }, { h1: Buffer.from('x') });
   ST.close(work);
   // Another computer has the file, not the working copy: the chat and the versions came along.
-  fs.rmSync(path.join(work, '.rigkit'), { recursive: true });
+  fs.rmSync(path.join(work, '.morshed'), { recursive: true });
   assert.strictEqual(ST.get(work, 'coordinator')[0].text, 'hi');
   assert.strictEqual(ST.blob(work, ST.versionGet(work, 'a', 'v1').files['draw.py']).toString(), 'x');
   assert.strictEqual(ST.get(work, 'agent.heartbeat'), null);
-  ST.close(work); fs.rmSync(path.join(work, '.rigkit'), { recursive: true });
-  // A file from a rigkit that kept the working state in it: copied out, and gone from the file at its next save.
+  ST.close(work); fs.rmSync(path.join(work, '.morshed'), { recursive: true });
+  // A file from a morshed that kept the working state in it: copied out, and gone from the file at its next save.
   { const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(pf);
     d.exec(`INSERT INTO work_kv VALUES ('agent.control', '{"paused":true}', 1);
       CREATE TABLE work_tasks (id TEXT PRIMARY KEY, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL); INSERT INTO work_tasks VALUES ('t9', 'done', 1, 1, '{"id":"t9","state":"done"}');`); d.close(); }

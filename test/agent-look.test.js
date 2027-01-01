@@ -1,20 +1,20 @@
 // While an agent edits you can look anywhere, with real clicks; when you change
-// something it waits, then carries on by itself. In a real page; needs `rigkit render --setup`.
+// something it waits, then carries on by itself. In a real page; needs `morshed render --setup`.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
-const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/rigkit.js');
+const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js');
 const R = require('../js/lib/render'), pw = R.find('playwright-core', KIT);
-if (!pw) { console.log('agent look: skipped (run `rigkit render --setup` to test it)'); process.exit(0); }
+if (!pw) { console.log('agent look: skipped (run `morshed render --setup` to test it)'); process.exit(0); }
 (async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-look-')));
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-look-')));
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   for (const name of ['pip', 'bob']) require('../js/lib/newchar').create(cf, { name });
-  const env = { ...process.env }; delete env.RIGKIT_INSIDE;
+  const env = { ...process.env }; delete env.MORSHED_INSIDE;
   const go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env }, (e, o, x) => (e ? no(new Error(`${a.join(' ')}: ${x || o}`)) : ok(o))));
   await go('build'); await go('project', 'set', '{"description":"Friends"}');
   const ed = cp.spawn(process.execPath, [BIN, 'editor', '--port', '0'], { cwd: tmp });
@@ -25,7 +25,7 @@ if (!pw) { console.log('agent look: skipped (run `rigkit render --setup` to test
     await page.goto(url);
     await page.waitForFunction(() => typeof show === 'function' && typeof cur !== 'undefined' && cur);
     const L = require('../js/lib/agentlive');
-    const works = () => L.record(tmp, 'rigkit_parts', { character: 'pip', args: ['label', 'head', 'Noggin'] }, true);
+    const works = () => L.record(tmp, 'morshed_parts', { character: 'pip', args: ['label', 'head', 'Noggin'] }, true);
     await page.evaluate(() => pickByName('pip', 'animate'));
     works();
     await page.waitForFunction(() => agentWorks(), null, { timeout: 8000 });
@@ -40,7 +40,7 @@ if (!pw) { console.log('agent look: skipped (run `rigkit render --setup` to test
     await page.click('[data-tab="rig"]'); await paused(true, 'changing tab didn\'t pause the agent');
     assert.strictEqual(L.status(tmp).soft, true);
     // An agent's command waits for you, and is made once it may go on.
-    const agentRun = (...a) => { const t0 = Date.now(); return new Promise((ok) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env: { ...process.env, RIGKIT_INSIDE: '', CLAUDECODE: '1' } }, (e, o, x) => ok({ code: e ? e.code : 0, text: o + x, ms: Date.now() - t0 }))); };
+    const agentRun = (...a) => { const t0 = Date.now(); return new Promise((ok) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env: { ...process.env, MORSHED_INSIDE: '', CLAUDECODE: '1' } }, (e, o, x) => ok({ code: e ? e.code : 0, text: o + x, ms: Date.now() - t0 }))); };
     const waiting = agentRun('label', 'part', 'pip', 'head', 'Bonce');
     // Quiet: it says it's about to go on, counting down. Carrying on here takes that away again.
     const quiet = () => page.evaluate(() => { TOUCHED = MOVED = Date.now() - 11000; });

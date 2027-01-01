@@ -1,8 +1,8 @@
 // Scenarios: sequences of the project's characters on one stage, like a
 // video editor's sequences. Each is scenarios/<name>.json beside
-// rigkit.config.js (its pictures and sounds in scenarios/<name>/), played
-// by js/runtime/scenario.js. The studio's Scenarios tab, `rigkit scenario`
-// and the MCP tool rigkit_scenario all edit the same files through the
+// morshed.config.js (its pictures and sounds in scenarios/<name>/), played
+// by js/runtime/scenario.js. The studio's Scenarios tab, `morshed scenario`
+// and the MCP tool morshed_scenario all edit the same files through the
 // operations here, and export them as a standalone page (HTML) or a video
 // (MP4: headless Chromium for the frames, ffmpeg for the encode and sound).
 'use strict';
@@ -28,7 +28,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 
 function blank(name, o = {}) {
   return {
-    'rigkit-scenario': FORMAT, name, title: o.title || name,
+    'morshed-scenario': FORMAT, name, title: o.title || name,
     width: +o.width || 1920, height: +o.height || 1080, fps: +o.fps || 24, duration: +o.duration || 10,
     background: o.background || '#ffffff', backdrop: null,
     actors: [], overlays: [], camera: { keys: {} }, markers: [], captions: [], audio: [], nests: [], crowds: [],
@@ -54,7 +54,7 @@ function list0(cfgFile) { const l = fs.existsSync(dirOf(cfgFile)) ? fs.readdirSy
 // Fills in what's missing and sorts keys and clips by time.
 function normalize(s, name) {
   const b = blank(name || s.name);
-  const out = { ...b, ...s, 'rigkit-scenario': FORMAT, name: name || s.name };
+  const out = { ...b, ...s, 'morshed-scenario': FORMAT, name: name || s.name };
   out.camera = { keys: { ...((s.camera || {}).keys || {}) } };
   for (const k of ['markers', 'captions', 'audio', 'actors', 'overlays', 'nests', 'crowds']) out[k] = Array.isArray(s[k]) ? s[k] : [];
   delete out.nested; // filled in for playing, never saved
@@ -78,7 +78,7 @@ function check(cfgFile, s) {
     ids.add(a.id);
     const ch = cfg.characters.find((c) => c.name === a.character);
     if (!ch) { out.push(`${a.id}: there's no character called ${a.character}`); continue; }
-    if (!fs.existsSync(path.join(cfg.out, ch.name + '.rigkit.js'))) out.push(`${a.character} isn't built yet: build it to see it here`);
+    if (!fs.existsSync(require('./oldname').art(cfg, ch.name))) out.push(`${a.character} isn't built yet: build it to see it here`);
     let states = null;
     try { states = Object.keys(require('./config').setupFor(cfg, ch).states); } catch (e) { /* not drawn */ }
     if (states) for (const c of a.clips) if (!states.includes(c.state)) out.push(`${a.id} at ${c.t}s: ${a.character} has no animation called ${c.state}`);
@@ -88,7 +88,7 @@ function check(cfgFile, s) {
     ids.add(c.id);
     const ch = cfg.characters.find((x) => x.name === c.character);
     if (!ch) { out.push(`${c.id}: there's no character called ${c.character}`); continue; }
-    if (!fs.existsSync(path.join(cfg.out, ch.name + '.rigkit.js'))) out.push(`${c.character} isn't built yet: build it to see it here`);
+    if (!fs.existsSync(require('./oldname').art(cfg, ch.name))) out.push(`${c.character} isn't built yet: build it to see it here`);
     try { const states = Object.keys(require('./config').setupFor(cfg, ch).states); for (const st of [c.state, c.exit && c.exit.state]) if (st && !states.includes(st)) out.push(`${c.id}: ${c.character} has no animation called ${st}`); } catch (e) { /* not drawn */ }
   }
   for (const a of s.actors) for (const h of a.holds || []) {
@@ -120,14 +120,14 @@ function statesOf(cfgFile, character) {
   } catch (e) { return []; }
 }
 
-// Saves it (the old one is kept in .rigkit/scenarios: the last 20 per scenario).
+// Saves it (the old one is kept in .morshed/scenarios: the last 20 per scenario).
 function write(cfgFile, s) {
   const n = normalize(s, s.name);
   if (!NAME.test(n.name)) throw new Error('name a scenario with lowercase letters, digits and -, starting with a letter');
   const f = fileOf(cfgFile, n.name);
   fs.mkdirSync(path.dirname(f), { recursive: true });
   if (fs.existsSync(f)) {
-    const keep = path.join(path.dirname(cfgFile), '.rigkit', 'scenarios');
+    const keep = path.join(require('./oldname').state(path.dirname(cfgFile)), 'scenarios');
     fs.mkdirSync(keep, { recursive: true });
     // Named by time; two saves in the same millisecond get the next number, not the same file.
     let at = Date.now();
@@ -169,7 +169,7 @@ function crowdValues(c, values) {
   return c;
 }
 // The runtime's own arithmetic (the player and the exports use the same).
-const RT = () => { require('../runtime/scenario.js'); return globalThis.rigkit.scenario; };
+const RT = () => { require('../runtime/scenario.js'); return globalThis.morshed.scenario; };
 // A clip's own start (seconds into the animation) and speed, when they aren't the plain ones.
 function clipOf(t, op) {
   const c = { t, state: op.state };
@@ -461,7 +461,7 @@ function handOf(cfgFile, character, side = 'R') {
   if (fore.length) return { part: fore, at: 'end' };
   const arm = get('arm');
   if (arm.length) return { part: arm, at: 'end' };
-  throw new Error(`${character} has no ${side === 'L' ? 'left' : 'right'} hand or arm rigkit knows: name the part that holds it`);
+  throw new Error(`${character} has no ${side === 'L' ? 'left' : 'right'} hand or arm morshed knows: name the part that holds it`);
 }
 
 // ---- replacing a slot's character --------------------------------------------
@@ -488,8 +488,8 @@ function carryTo(cfgFile, s, id, character) {
     }
   }
   // Its built art plays what it now has (and a character just imported has none yet).
-  if (out.states.some((x) => x.how === 'copied') || !fs.existsSync(path.join(cfg.out, character + '.rigkit.js'))) {
-    try { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'build', character, '--config', cfgFile], { stdio: 'pipe' }); } catch (e) { out.problems.push(`${character} didn't build: ${String(e.stderr || e.message).trim().split('\n').pop()}`); }
+  if (out.states.some((x) => x.how === 'copied') || !fs.existsSync(require('./oldname').art(cfg, character))) {
+    try { require('child_process').execFileSync(process.execPath, [path.join(KIT, 'bin', 'morshed.js'), 'build', character, '--config', cfgFile], { stdio: 'pipe' }); } catch (e) { out.problems.push(`${character} didn't build: ${String(e.stderr || e.message).trim().split('\n').pop()}`); }
   }
   return out;
 }
@@ -505,8 +505,8 @@ function artFiles(cfgFile, s) {
   const nested = Object.values(nestedOf(cfgFile, s));
   for (const a of [s, ...nested].flatMap((x) => [...x.actors, ...(x.crowds || [])])) {
     if (out[a.character]) continue;
-    const f = path.join(cfg.out, a.character + '.rigkit.js');
-    if (!fs.existsSync(f)) throw new Error(`${a.character} isn't built yet: run rigkit build (or Build in the studio) first`);
+    const f = require('./oldname').art(cfg, a.character);
+    if (!fs.existsSync(f)) throw new Error(`${a.character} isn't built yet: run morshed build (or Build in the studio) first`);
     out[a.character] = f;
   }
   return out;
@@ -543,7 +543,7 @@ function html(cfgFile, s, { embed = true } = {}) {
 </style></head>
 <body><div id="wrap"><div id="stage"></div></div>
 <div id="bar"><button id="play" type="button">▶ Play</button><input id="scrub" type="range" min="0" step="0.001" aria-label="Time"><span id="time"></span><span style="opacity:.7">Space plays · R restarts</span></div>
-<script>${js(path.join(KIT, 'js', 'runtime', 'rigkit.js'))}</script>
+<script>${js(path.join(KIT, 'js', 'runtime', 'morshed.js'))}</script>
 ${Object.values(arts).map((f) => `<script>${js(f)}</script>`).join('\n')}
 <script>${js(path.join(KIT, 'js', 'runtime', 'scenario.js'))}</script>
 <script>
@@ -552,7 +552,7 @@ ${Object.values(arts).map((f) => `<script>${js(f)}</script>`).join('\n')}
   var spec = ${JSON.stringify(spec).replace(/</g, '\\u003c')};
   var stage = document.getElementById('stage');
   stage.style.position = 'absolute';
-  var sc = rigkit.scenario(stage, spec, { captions: q.get('captions') !== '0' });
+  var sc = morshed.scenario(stage, spec, { captions: q.get('captions') !== '0' });
   var fit = function () { var k = q.get('fit') === '0' ? 1 : Math.min(innerWidth / spec.width, innerHeight / spec.height); stage.style.left = Math.max(0, (innerWidth - spec.width * k) / 2) + 'px'; stage.style.top = Math.max(0, (innerHeight - spec.height * k) / 2) + 'px'; stage.style.transform = 'scale(' + k + ')'; };
   addEventListener('resize', fit); fit();
   var scrub = document.getElementById('scrub'), time = document.getElementById('time'), btn = document.getElementById('play');
@@ -642,68 +642,68 @@ async function frame(cfgFile, s, t) {
   } finally { await browser.close(); }
 }
 
-// ---- rigkit scenario ... ---------------------------------------------------
-const USAGE = `rigkit scenario list
-rigkit scenario new <name> [--title t] [--width 1920] [--height 1080] [--fps 24] [--duration 10] [--background "#fff"]
-rigkit scenario show <name> [--json]
-rigkit scenario export <name> --hatami f.hatami [--no-characters]   the scenario as a file to share: with what's inside it and its characters
-rigkit scenario import <f.hatami> [--id new-name]
-rigkit scenario nest <name> add <other> [--id i] [--at s] [--from s] [--to s] [--x px] [--y px] [--scale k] [--z n]
+// ---- morshed scenario ... ---------------------------------------------------
+const USAGE = `morshed scenario list
+morshed scenario new <name> [--title t] [--width 1920] [--height 1080] [--fps 24] [--duration 10] [--background "#fff"]
+morshed scenario show <name> [--json]
+morshed scenario export <name> --hatami f.hatami [--no-characters]   the scenario as a file to share: with what's inside it and its characters
+morshed scenario import <f.hatami> [--id new-name]
+morshed scenario nest <name> add <other> [--id i] [--at s] [--from s] [--to s] [--x px] [--y px] [--scale k] [--z n]
                                 another scenario placed in this one, from its --from to --to (default all), starting at --at
-rigkit scenario nest <name> set <id> [same flags] | rm <id>
-rigkit scenario set <name> --title t | --width w | --height h | --fps n | --duration s | --background c | --backdrop file
+morshed scenario nest <name> set <id> [same flags] | rm <id>
+morshed scenario set <name> --title t | --width w | --height h | --fps n | --duration s | --background c | --backdrop file
                  | --backdrop-box "x,y,width,height" (where the picture goes, stage px; "" fills the frame)
-rigkit scenario actor <name> add <character> [--id id] [--x px] [--y px] [--width px] [--state s]
-rigkit scenario actor <name> set <id> [--x] [--y] [--width] [--scale] [--rot] [--opacity] [--z] [--flip true|false] [--character c] [--rename id]
-rigkit scenario actor <name> replace <id> <character> [--keep] [--id copy-id]
+morshed scenario actor <name> add <character> [--id id] [--x px] [--y px] [--width px] [--state s]
+morshed scenario actor <name> set <id> [--x] [--y] [--width] [--scale] [--rot] [--opacity] [--z] [--flip true|false] [--character c] [--rename id]
+morshed scenario actor <name> replace <id> <character> [--keep] [--id copy-id]
                  (another character plays this actor's part: its timing stays, and the animations
                   it uses are put on the new character by body part, same name or same role; ones
                   the new character already has stay its own. --keep leaves this actor and adds a
                   copy beside it playing the new character. The actor remembers who played it.)
-rigkit scenario actor <name> dup <id> [--id copy-id] [--character c]
-rigkit scenario actor <name> rm <id>
+morshed scenario actor <name> dup <id> [--id copy-id] [--character c]
+morshed scenario actor <name> rm <id>
                  (set also takes --blur px, --bright k (1: as drawn), --glow 0..1 and --glow-color c (a soft light
                   behind it), --color slot=option|#hex (one of its colour slots, for this actor), --from s and
                   --until s (on the stage only then; "" undoes one) and --group g (rows that fold together))
-rigkit scenario crowd <name> add <character> [--id id] [--state walk] [settings]
-rigkit scenario crowd <name> set <id> [settings] [--rename id] | rm <id> | split <id>
+morshed scenario crowd <name> add <character> [--id id] [--state walk] [settings]
+morshed scenario crowd <name> set <id> [settings] [--rename id] | rm <id> | split <id>
                  (rows of one character crossing the stage, each a little out of step, the far rows smaller:
                   --rows n --gap px --speed px/s --jitter 0..1 --seed n --pace k --slant px-down-per-px-across --width px --z n
                   --near "y=900,scale=1,from=-100,to=2000" --far "y=500,scale=0.4,opacity=0.5,blur=1"
                   --exit "state=fall,for=1.5,out=100,drop=500,spin=0,blur=4,fade=true" (at the end of a row)
                   --input name=value --color slot=option. Gap and speed are for a walker drawn at scale 1.
                   split gives every walker a row of its own, to change by hand)
-rigkit scenario apply <name> <changes.json | ->   (many changes at once, in one save: a JSON list of operations,
+morshed scenario apply <name> <changes.json | ->   (many changes at once, in one save: a JSON list of operations,
                   [{"do":"actor-add",…},{"do":"key",…}]; all of them or none. For scenes laid out by a script)
-rigkit scenario effect <name> add <id> --picture file | --text "…" | --box   [--x px] [--y px] [--width px] [--height px]
+morshed scenario effect <name> add <id> --picture file | --text "…" | --box   [--x px] [--y px] [--width px] [--height px]
                  [--size px] [--color c] [--fill c] [--line c] [--line-width px] [--radius px|50%] [--z n] [--screen]
                  (a picture, text or box centred on x, y; --screen keeps it still above everything, for flashes and fades)
-rigkit scenario effect <name> set <id> [same settings] [--rename id] [--world]
-rigkit scenario effect <name> rm <id>
-rigkit scenario hold <name> <actor> by <actor> [--hand L|R | --part p] [--at t] [--to t] [--dx px] [--dy px] [--rot deg] [--hang]
+morshed scenario effect <name> set <id> [same settings] [--rename id] [--world]
+morshed scenario effect <name> rm <id>
+morshed scenario hold <name> <actor> by <actor> [--hand L|R | --part p] [--at t] [--to t] [--dx px] [--dy px] [--rot deg] [--hang]
                  (puts a prop in a character's hand: it follows the hand from --at until --to, default all along;
                   dx, dy and rot place it in the hand; --hang keeps it upright however the hand turns (a lamp, a bag). Before and after, it's at its own place.)
-rigkit scenario hold <name> <actor> rm
-rigkit scenario clip <name> <actor> <t> <state> [--from s] [--speed k]
+morshed scenario hold <name> <actor> rm
+morshed scenario clip <name> <actor> <t> <state> [--from s] [--speed k]
                  (the state from t until the next clip; state - removes it. --from starts it s seconds in,
                   so a crowd is out of step; --speed 0.5 plays it at half speed)
-rigkit scenario clip <name> <actor> --move <t> --to <t>
-rigkit scenario key <name> <actor|effect|camera> <prop> <t> <value> [--ease linear|in|out|inout|back|fall|hold]
+morshed scenario clip <name> <actor> --move <t> --to <t>
+morshed scenario key <name> <actor|effect|camera> <prop> <t> <value> [--ease linear|in|out|inout|back|fall|hold]
                  (actor props: x y scale rot opacity z blur bright glow flip, color:<slot>, or any input of its character; camera: x y zoom rot shake;
                   flip is true or false and switches at its key, so an actor can turn round;
                   effect: x y width height scale rot opacity z text size color fill line lineWidth radius)
-rigkit scenario unkey <name> <actor|effect|camera> <prop> <t>
-rigkit scenario marker <name> <t> <label>            (label - removes it)
-rigkit scenario caption <name> <t> <text> [--dur s]  (text - removes it)
-rigkit scenario audio <name> add <file> [--at t] [--gain 1] | rm <file>   (the file is copied into scenarios/<name>/)
-rigkit scenario library [list] | add <file>… | share <scenario> <file> | replace <file> <new file> | rm <file>
+morshed scenario unkey <name> <actor|effect|camera> <prop> <t>
+morshed scenario marker <name> <t> <label>            (label - removes it)
+morshed scenario caption <name> <t> <text> [--dur s]  (text - removes it)
+morshed scenario audio <name> add <file> [--at t] [--gain 1] | rm <file>   (the file is copied into scenarios/<name>/)
+morshed scenario library [list] | add <file>… | share <scenario> <file> | replace <file> <new file> | rm <file>
                  (pictures and sounds kept once for every scenario: use one as library:<file> wherever a
                   picture, backdrop or sound is asked for; replace changes it in every scenario using it)
-rigkit scenario shift <name> <t> <by>               (everything from t on moves by "by" seconds)
-rigkit scenario check <name>
-rigkit scenario rm <name>
-rigkit scenario export <name> [--html out.html] [--mp4 out.mp4] [--fps n] [--from t] [--to t] [--no-captions]
-rigkit scenario frame <name> <t> --out frame.png`;
+morshed scenario shift <name> <t> <by>               (everything from t on moves by "by" seconds)
+morshed scenario check <name>
+morshed scenario rm <name>
+morshed scenario export <name> [--html out.html] [--mp4 out.mp4] [--fps n] [--from t] [--to t] [--no-captions]
+morshed scenario frame <name> <t> --out frame.png`;
 
 // "a=1,b=red" -> {a: '1', b: 'red'}
 function pairs(text) {
@@ -713,25 +713,25 @@ function pairs(text) {
 async function cmd(argv, { config } = {}) {
   const C = require('./cli');
   const { pos, opt } = C.parseArgs(argv);
-  C.checkFlags(opt, new Set(['keep', 'hang', 'hand', 'part', 'middle', 'dx', 'dy', 'keep-stand-in', 'config', 'json', 'title', 'width', 'height', 'fps', 'duration', 'background', 'backdrop', 'backdrop-box', 'id', 'x', 'y', 'state', 'scale', 'rot', 'opacity', 'z', 'flip', 'character', 'rename', 'move', 'to', 'blur', 'bright', 'glow', 'glow-color', 'until', 'group', 'speed', 'rows', 'gap', 'jitter', 'seed', 'pace', 'slant', 'near', 'far', 'exit', 'input', 'ease', 'dur', 'at', 'gain', 'html', 'mp4', 'from', 'no-captions', 'out', 'help', 'picture', 'text', 'box', 'size', 'color', 'fill', 'line', 'line-width', 'radius', 'screen', 'world', 'hatami', 'no-characters']), 'rigkit scenario');
-  const cfgFile = path.resolve(opt.config || config || 'rigkit.config.js');
+  C.checkFlags(opt, new Set(['keep', 'hang', 'hand', 'part', 'middle', 'dx', 'dy', 'keep-stand-in', 'config', 'json', 'title', 'width', 'height', 'fps', 'duration', 'background', 'backdrop', 'backdrop-box', 'id', 'x', 'y', 'state', 'scale', 'rot', 'opacity', 'z', 'flip', 'character', 'rename', 'move', 'to', 'blur', 'bright', 'glow', 'glow-color', 'until', 'group', 'speed', 'rows', 'gap', 'jitter', 'seed', 'pace', 'slant', 'near', 'far', 'exit', 'input', 'ease', 'dur', 'at', 'gain', 'html', 'mp4', 'from', 'no-captions', 'out', 'help', 'picture', 'text', 'box', 'size', 'color', 'fill', 'line', 'line-width', 'radius', 'screen', 'world', 'hatami', 'no-characters']), 'morshed scenario');
+  const cfgFile = path.resolve(opt.config || config || require('./oldname').config('.'));
   const [sub, name, ...rest] = pos;
   const say = (text, data) => (opt.json ? console.log(JSON.stringify(data !== undefined ? data : { ok: true, text }, null, 2)) : console.log(text));
   const save = (s, text) => { const n = write(cfgFile, s); const warn = check(cfgFile, n); say(text + (warn.length ? `\nnote: ${warn.join('\nnote: ')}` : ''), { ok: true, text, warnings: warn, scenario: n }); return n; };
   if (!sub || opt.help) return console.log(USAGE);
-  if (sub === 'list') { const l = list(cfgFile); return say(l.length ? l.map((x) => (x.error ? `${x.name}: ${x.error}` : `${x.name.padEnd(16)} ${x.duration}s ${x.width}x${x.height} @${x.fps}  ${x.actors.join(', ') || '(no actors)'}`)).join('\n') : 'no scenarios yet (rigkit scenario new <name>)', l); }
+  if (sub === 'list') { const l = list(cfgFile); return say(l.length ? l.map((x) => (x.error ? `${x.name}: ${x.error}` : `${x.name.padEnd(16)} ${x.duration}s ${x.width}x${x.height} @${x.fps}  ${x.actors.join(', ') || '(no actors)'}`)).join('\n') : 'no scenarios yet (morshed scenario new <name>)', l); }
   if (sub === 'library') {
     const L = ML(), [a, b] = rest, bytes = (f) => { if (!f || !fs.existsSync(path.resolve(f))) throw new Error(`there's no file ${f || '(name one)'}`); return fs.readFileSync(path.resolve(f)); };
     if (!name || name === 'list') {
       const l = L.list(cfgFile), kb = (n) => `${Math.max(1, Math.round(n / 1024))} KB`;
-      return say([...(l.shared.length ? l.shared.map((x) => `${x.file}  ${x.kind}, ${kb(x.size)}  ${x.used.length ? `used in ${x.used.join(', ')}` : 'not used'}`) : ['nothing in the library yet: rigkit scenario library add <file>']),
-        ...(l.own.length ? ['', 'In one scenario only (rigkit scenario library share <scenario> <file>):', ...l.own.map((x) => `  ${x.scenario}: ${x.file}`)] : [])].join('\n'), l);
+      return say([...(l.shared.length ? l.shared.map((x) => `${x.file}  ${x.kind}, ${kb(x.size)}  ${x.used.length ? `used in ${x.used.join(', ')}` : 'not used'}`) : ['nothing in the library yet: morshed scenario library add <file>']),
+        ...(l.own.length ? ['', 'In one scenario only (morshed scenario library share <scenario> <file>):', ...l.own.map((x) => `  ${x.scenario}: ${x.file}`)] : [])].join('\n'), l);
     }
-    if (name === 'add') { const files = rest.map((f) => L.put(cfgFile, f, bytes(f))); if (!files.length) throw new Error('rigkit scenario library add <file>…'); return say(`in the library: ${files.join(', ')}. Use one as library:${files[0]}`, { ok: true, files }); }
-    if (name === 'rm') return say(`removed ${L.remove(cfgFile, a)} from the library (kept in .rigkit/trash)`);
+    if (name === 'add') { const files = rest.map((f) => L.put(cfgFile, f, bytes(f))); if (!files.length) throw new Error('morshed scenario library add <file>…'); return say(`in the library: ${files.join(', ')}. Use one as library:${files[0]}`, { ok: true, files }); }
+    if (name === 'rm') return say(`removed ${L.remove(cfgFile, a)} from the library (kept in .morshed/trash)`);
     if (name === 'replace') { const x = L.replace(cfgFile, a, bytes(b), b); return say(`replaced ${x.file}${x.used.length ? `: ${x.used.join(', ')} show${x.used.length > 1 ? '' : 's'} the new one` : ''}`, { ok: true, ...x }); }
     if (name === 'share') { const f = L.share(cfgFile, a, b); return say(`${f} is in the library now; ${a} uses it from there`, { ok: true, file: f }); }
-    throw new Error('rigkit scenario library [list] | add <file>… | share <scenario> <file> | replace <file> <new file> | rm <file>');
+    throw new Error('morshed scenario library [list] | add <file>… | share <scenario> <file> | replace <file> <new file> | rm <file>');
   }
   if (!name) throw new Error(USAGE);
   if (sub === 'new') {
@@ -741,7 +741,7 @@ async function cmd(argv, { config } = {}) {
   }
   if (sub === 'import') {
     // name is the file here.
-    if (!fs.existsSync(name)) throw new Error('rigkit scenario import <file.hatami> [--id new-name]');
+    if (!fs.existsSync(name)) throw new Error('morshed scenario import <file.hatami> [--id new-name]');
     const r = importHatami(cfgFile, fs.readFileSync(name), { as: opt.id && opt.id !== true ? String(opt.id) : undefined });
     const warn = check(cfgFile, read(cfgFile, r.main));
     return say([`imported the scenario ${r.main}${r.scenarios.length > 1 ? ` (with ${r.scenarios.slice(1).join(', ')} inside)` : ''}`,
@@ -752,11 +752,11 @@ async function cmd(argv, { config } = {}) {
   if (sub === 'rm') {
     const f = fileOf(cfgFile, name);
     if (!fs.existsSync(f)) throw new Error(`there's no scenario called ${name}`);
-    const trash = path.join(path.dirname(cfgFile), '.rigkit', 'trash', `scenario-${name}-${Date.now()}`);
+    const trash = path.join(require('./oldname').state(path.dirname(cfgFile)), 'trash', `scenario-${name}-${Date.now()}`);
     fs.mkdirSync(trash, { recursive: true });
     fs.renameSync(f, path.join(trash, name + '.json'));
     if (fs.existsSync(assetsOf(cfgFile, name))) fs.renameSync(assetsOf(cfgFile, name), path.join(trash, name));
-    return say(`removed ${name} (kept in .rigkit/trash)`);
+    return say(`removed ${name} (kept in .morshed/trash)`);
   }
   let s = read(cfgFile, name);
   if (sub === 'show') {
@@ -797,7 +797,7 @@ async function cmd(argv, { config } = {}) {
   }
   if (sub === 'hold') {
     const [who, what, by] = rest;
-    if (!who || !['by', 'rm'].includes(what)) throw new Error('rigkit scenario hold <name> <actor> by <actor> [--hand L|R], or <actor> rm');
+    if (!who || !['by', 'rm'].includes(what)) throw new Error('morshed scenario hold <name> <actor> by <actor> [--hand L|R], or <actor> rm');
     if (what === 'rm') return save(apply(s, { do: 'hold-rm', id: who }), `${name}: ${who} isn't held any more`);
     const b = actorOf(s, by), g = opt.part ? { part: String(opt.part).split(','), at: opt.middle ? 'middle' : 'end' } : handOf(cfgFile, b.character, opt.hand);
     return save(apply(s, { do: 'hold', id: who, by, ...g, t: opt.at, to: opt.to, dx: opt.dx, dy: opt.dy, rot: opt.rot, hang: !!opt.hang }), `${name}: ${by} holds ${who} (${g.part.join(', ')})`);
@@ -808,7 +808,7 @@ async function cmd(argv, { config } = {}) {
     if (what === 'rm') return save(apply(s, { do: 'actor-rm', id: who }), `${name}: removed ${who}`);
     if (what === 'replace') {
       const to = rest[2];
-      if (!who || !to) throw new Error('rigkit scenario actor <name> replace <actor> <character> [--keep] [--keep-stand-in]');
+      if (!who || !to) throw new Error('morshed scenario actor <name> replace <actor> <character> [--keep] [--keep-stand-in]');
       const was = (s.actors.find((a) => a.id === who) || {}).character;
       const r = carryTo(cfgFile, s, who, to);
       const n = opt.keep ? apply(s, { do: 'actor-dup', id: who, character: to, as: opt.id || `${who}-${to}`.slice(0, 40), dx: Math.round(s.width / 6) }) : apply(s, { do: 'actor-set', id: who, values: { character: to } });
@@ -829,7 +829,7 @@ async function cmd(argv, { config } = {}) {
       if (opt.rename) values.id = opt.rename;
       return save(apply(s, { do: 'actor-set', id: who, values }), `${name}: ${who} set ${Object.keys(values).join(', ')}`);
     }
-    throw new Error('rigkit scenario actor <name> add|set|replace|dup|rm …');
+    throw new Error('morshed scenario actor <name> add|set|replace|dup|rm …');
   }
   if (sub === 'crowd') {
     const [what, who] = rest, values = {};
@@ -845,11 +845,11 @@ async function cmd(argv, { config } = {}) {
     if (what === 'set') { if (opt.rename) values.id = opt.rename; return save(apply(s, { do: 'crowd-set', id: who, values }), `${name}: ${who} set ${Object.keys(values).join(', ') || 'nothing'}`); }
     if (what === 'rm') return save(apply(s, { do: 'crowd-rm', id: who }), `${name}: removed the crowd ${who}`);
     if (what === 'split') { const n = apply(s, { do: 'crowd-split', id: who }); return save(n, `${name}: ${who} is ${n.actors.length - s.actors.length} actors now`); }
-    throw new Error('rigkit scenario crowd <name> add|set|rm|split …');
+    throw new Error('morshed scenario crowd <name> add|set|rm|split …');
   }
   if (sub === 'apply') {
     const f = rest[0];
-    if (!f) throw new Error('rigkit scenario apply <name> <changes.json | ->');
+    if (!f) throw new Error('morshed scenario apply <name> <changes.json | ->');
     let ops; try { ops = JSON.parse(f.trim().startsWith('[') ? f : fs.readFileSync(f === '-' ? 0 : path.resolve(f), 'utf8')); } catch (e) { throw new Error(`the changes don't read as a JSON list: ${e.message}`); }
     if (!Array.isArray(ops)) throw new Error('the changes are a JSON list of operations');
     let n = s;
@@ -860,14 +860,14 @@ async function cmd(argv, { config } = {}) {
     const [what, who] = rest;
     const vals = {}; for (const [f, k] of [['at', 't'], ['from', 'in'], ['to', 'out'], ['x', 'x'], ['y', 'y'], ['scale', 'scale'], ['z', 'z']]) if (opt[f] != null && opt[f] !== true) vals[k] = opt[f];
     if (what === 'add') {
-      if (!who) throw new Error('rigkit scenario nest <name> add <other scenario> [--at s] …');
+      if (!who) throw new Error('morshed scenario nest <name> add <other scenario> [--at s] …');
       if (!fs.existsSync(fileOf(cfgFile, who))) throw new Error(`there's no scenario called ${who}${list0(cfgFile)}`);
       if (loops(cfgFile, name, who)) throw new Error(`${who} holds ${name} already: placing it here would make a loop`);
       return save(apply(s, { do: 'nest-add', scenario: who, id: opt.id, ...vals }), `${name}: placed ${who}${opt.id ? ` as ${opt.id}` : ''} at ${vals.t || 0}s`);
     }
     if (what === 'set') return save(apply(s, { do: 'nest-set', id: who, values: vals }), `${name}: ${who} set ${Object.keys(vals).join(', ') || 'nothing'}`);
     if (what === 'rm') return save(apply(s, { do: 'nest-rm', id: who }), `${name}: removed ${who}`);
-    throw new Error('rigkit scenario nest <name> add|set|rm …');
+    throw new Error('morshed scenario nest <name> add|set|rm …');
   }
   if (sub === 'effect' || sub === 'overlay') {
     const [what, id] = rest;
@@ -895,7 +895,7 @@ async function cmd(argv, { config } = {}) {
       return save(apply(s, { do: 'overlay-set', id, values }), `${name}: ${id} set ${Object.keys(values).join(', ') || 'nothing'}`);
     }
     if (what === 'rm') return save(apply(s, { do: 'overlay-rm', id }), `${name}: removed the effect ${id}`);
-    throw new Error('rigkit scenario effect <name> add|set|rm <id> …');
+    throw new Error('morshed scenario effect <name> add|set|rm <id> …');
   }
   if (sub === 'clip') {
     const [actor, t, state] = rest;
@@ -910,18 +910,18 @@ async function cmd(argv, { config } = {}) {
   if (sub === 'audio') {
     const [what, file] = rest;
     if (what === 'rm') return save(apply(s, { do: 'audio', file: s.audio.some((a) => a.file === file) ? file : ML().refOf(file.replace(/^library:/, '')), remove: true }), `${name}: removed ${file}`);
-    if (what !== 'add' || !file) throw new Error('rigkit scenario audio <name> add <file> [--at t] [--gain g] | rm <file>');
+    if (what !== 'add' || !file) throw new Error('morshed scenario audio <name> add <file> [--at t] [--gain g] | rm <file>');
     let f = ML().pick(cfgFile, file) || file;
     if (f === file && fs.existsSync(path.resolve(file))) { fs.mkdirSync(assetsOf(cfgFile, name), { recursive: true }); const to = path.join(assetsOf(cfgFile, name), path.basename(file)); if (path.resolve(file) !== to) fs.copyFileSync(path.resolve(file), to); f = path.basename(file); }
     return save(apply(s, { do: 'audio', file: f, t: opt.at || 0, gain: opt.gain }), `${name}: sound ${f} at ${opt.at || 0}s`);
   }
   if (sub === 'export') {
-    if (!opt.html && !opt.mp4 && !opt.hatami) throw new Error('rigkit scenario export <name> --html out.html and/or --mp4 out.mp4 and/or --hatami out.hatami [--no-characters]');
+    if (!opt.html && !opt.mp4 && !opt.hatami) throw new Error('morshed scenario export <name> --html out.html and/or --mp4 out.mp4 and/or --hatami out.hatami [--no-characters]');
     if (opt.hatami) {
       const r = exportHatami(cfgFile, name, { characters: !opt['no-characters'] });
       const f = path.resolve(opt.hatami === true ? r.file : opt.hatami);
       fs.writeFileSync(f, r.data);
-      say(`wrote ${path.relative(process.cwd(), f)}: ${name}${r.manifest.scenarios.length > 1 ? `, ${r.manifest.scenarios.slice(1).join(', ')} inside` : ''}${r.manifest.carried.length ? `, with ${r.manifest.carried.join(', ')}` : `, without its characters${r.manifest.standIns.length ? ` (stand-ins play their animations: ${r.manifest.standIns.join(', ')})` : ''}`}; rigkit scenario import ${path.basename(f)} brings it into another project`, { ok: true, file: f, ...r.manifest });
+      say(`wrote ${path.relative(process.cwd(), f)}: ${name}${r.manifest.scenarios.length > 1 ? `, ${r.manifest.scenarios.slice(1).join(', ')} inside` : ''}${r.manifest.carried.length ? `, with ${r.manifest.carried.join(', ')}` : `, without its characters${r.manifest.standIns.length ? ` (stand-ins play their animations: ${r.manifest.standIns.join(', ')})` : ''}`}; morshed scenario import ${path.basename(f)} brings it into another project`, { ok: true, file: f, ...r.manifest });
     }
     if (opt.html) { const f = path.resolve(opt.html === true ? `${name}.html` : opt.html); fs.writeFileSync(f, html(cfgFile, s)); say(`wrote ${path.relative(process.cwd(), f)}: open it in a browser (Space plays, R restarts)`); }
     if (opt.mp4) { const r = await mp4(cfgFile, s, opt.mp4 === true ? `${name}.mp4` : opt.mp4, { log: (m) => !opt.json && process.stderr.write(m + '\n'), fps: opt.fps, from: +opt.from || 0, to: opt.to != null ? +opt.to : null, captions: !opt['no-captions'] }); say(`wrote ${path.relative(process.cwd(), r.out)}: ${r.seconds}s, ${r.frames} frames at ${r.fps} fps`, r); }
@@ -929,7 +929,7 @@ async function cmd(argv, { config } = {}) {
   }
   if (sub === 'frame') {
     const [t] = rest;
-    if (!opt.out) throw new Error('rigkit scenario frame <name> <t> --out frame.png');
+    if (!opt.out) throw new Error('morshed scenario frame <name> <t> --out frame.png');
     fs.writeFileSync(path.resolve(opt.out), await frame(cfgFile, s, t));
     return say(`wrote ${opt.out}`);
   }
@@ -989,7 +989,7 @@ function importHatami(cfgFile, buf, { as } = {}) {
   if (pk.kind !== 'hatami') throw new Error(`this is a ${pk.kind === 'project' ? 'whole project (.barare)' : `.${pk.kind}`} file, not a scenario (.hatami)`);
   const get = (n) => { const e = pk.files.find((f) => f.name === n); return e ? e.data : null; };
   const m = JSON.parse((get('hatami.json') || '{}').toString('utf8'));
-  if (!m.hatami || m.hatami > HATAMI_FORMAT) throw new Error(`a scenario from a newer rigkit (format ${m.hatami}): update rigkit`);
+  if (!m.hatami || m.hatami > HATAMI_FORMAT) throw new Error(`a scenario from a newer morshed (format ${m.hatami}): update morshed`);
   if (as && !NAME.test(as)) throw new Error('name it with lowercase letters, digits and -, starting with a letter');
   const taken = (n) => fs.existsSync(fileOf(cfgFile, n));
   const ren = {};
@@ -1045,7 +1045,7 @@ function importHatami(cfgFile, buf, { as } = {}) {
   return out;
 }
 
-// A stand-in: rigkit's plain starter figure under the left-out character's
+// A stand-in: morshed's plain starter figure under the left-out character's
 // key, with the animations the file played, labelled and marked as a stand-in.
 function standIn(cfgFile, key, ezati) {
   require('./newchar').create(cfgFile, { name: key });

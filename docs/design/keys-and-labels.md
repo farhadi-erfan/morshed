@@ -1,8 +1,8 @@
-# Keys and labels: stable identity in rigkit
+# Keys and labels: stable identity in Morshed
 
-Status: agreed plan (2026-12-25). Stage 1 built: `rigkit label | labels | rekey`, the `rigkit_labels` tool, labels in the studio's character menu and animation list (js/lib/naming.js). Labels in the studio's other lists (expressions, scenarios, behavior nodes) come next.
-Stage 2, first part, built (js/lib/redraw.js): parts redraw when the drawing code changes (the studio on save, `rigkit build`), hand-edited parts keep their edits ("edited by hand", Reattach to the drawing), and a part renamed in the code is offered as the same part (`rigkit parts <char> relink`), keeping its key. Still to do: fold `names.json` and `parts.json` into the part data, which fits best with stage 3 (parts as rows in the project file).
-Stage 3 built (js/lib/charkey.js, js/lib/partdoc.js): a character's key changes on purpose (`rigkit rekey character`, Rename… in the Project tab), moving its folder, rig, drawing code, config line and built file and rewriting scenarios, behaviors, project settings and versions; each character's part data is one document, `edits/parts.json`, with sections (parts, order, names, labels, pivots, paint) keyed by part key, old separate files folded in on the next save. Sections rather than one record per part: every reader already looks things up by key, so the move kept each reader as it was. The studio's other lists show labels too: expressions and their options in Animate, behavior nodes in the graph, node list, Start menu and connections (the node inspector's Name sets the label, Key changes the key), scenarios by their title.
+Status: agreed plan (2026-12-25). Stage 1 built: `morshed label | labels | rekey`, the `morshed_labels` tool, labels in the studio's character menu and animation list (js/lib/naming.js). Labels in the studio's other lists (expressions, scenarios, behavior nodes) come next.
+Stage 2, first part, built (js/lib/redraw.js): parts redraw when the drawing code changes (the studio on save, `morshed build`), hand-edited parts keep their edits ("edited by hand", Reattach to the drawing), and a part renamed in the code is offered as the same part (`morshed parts <char> relink`), keeping its key. Still to do: fold `names.json` and `parts.json` into the part data, which fits best with stage 3 (parts as rows in the project file).
+Stage 3 built (js/lib/charkey.js, js/lib/partdoc.js): a character's key changes on purpose (`morshed rekey character`, Rename… in the Project tab), moving its folder, rig, drawing code, config line and built file and rewriting scenarios, behaviors, project settings and versions; each character's part data is one document, `edits/parts.json`, with sections (parts, order, names, labels, pivots, paint) keyed by part key, old separate files folded in on the next save. Sections rather than one record per part: every reader already looks things up by key, so the move kept each reader as it was. The studio's other lists show labels too: expressions and their options in Animate, behavior nodes in the graph, node list, Start menu and connections (the node inspector's Name sets the label, Key changes the key), scenarios by their title.
 
 ## The problem
 
@@ -50,7 +50,7 @@ events and vars.
 - **Saving the drawing code redraws linked parts automatically** (matched by
   key), and the studio shows it; undo takes it back. Parts the code doesn't
   make are kept; new parts it makes are added. If a linked part's key changed
-  in the code (one vanishes, one appears in the same place), rigkit asks
+  in the code (one vanishes, one appears in the same place), Morshed asks
   whether it's the same part and records the link.
 - **Editing a linked part by hand** (reshape, recolour, split), in the studio
   or by an agent, **detaches it quietly**: it shows an "edited by hand" mark

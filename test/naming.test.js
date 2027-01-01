@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'rigkit.js');
+const BIN = path.join(ROOT, 'bin', 'morshed.js');
 const N = require(path.join(ROOT, 'js/lib/naming'));
 
 // Made-up labels, keys for new things, and finding by key or label.
@@ -25,12 +25,12 @@ assert.throws(() => N.resolve('run ', [{ key: 'a', label: 'Run' }, { key: 'b', l
 assert.strictEqual(N.resolve('run', L), 'run', 'a key wins over a label');
 assert.throws(() => N.resolve('nope', L), /no thing "nope"/);
 
-// A copy of the examples, with rigkit's code beside it.
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-naming-'));
+// A copy of the examples, with morshed's code beside it.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-naming-'));
 fs.cpSync(path.join(ROOT, 'examples'), path.join(tmp, 'examples'), { recursive: true, filter: (f) => !/\/build(\/|$)/.test(f) && !/\/edits(\/|$)/.test(f) });
-fs.copyFileSync(path.join(ROOT, 'rigkit.config.js'), path.join(tmp, 'rigkit.config.js'));
+fs.copyFileSync(path.join(ROOT, 'morshed.config.js'), path.join(tmp, 'morshed.config.js'));
 for (const d of ['js', 'python']) fs.symlinkSync(path.join(ROOT, d), path.join(tmp, d), 'dir');
-fs.mkdirSync(path.join(tmp, 'node_modules')); fs.symlinkSync(ROOT, path.join(tmp, 'node_modules', 'rigkit'), 'dir');
+fs.mkdirSync(path.join(tmp, 'node_modules')); fs.symlinkSync(ROOT, path.join(tmp, 'node_modules', 'morshed'), 'dir');
 const rk = (...a) => execFileSync(process.execPath, [BIN, ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const fails = (...a) => { const r = spawnSync(process.execPath, [BIN, ...a], { cwd: tmp, encoding: 'utf8' }); assert.notStrictEqual(r.status, 0, a.join(' ')); return r.stderr; };
 const json = (f) => JSON.parse(fs.readFileSync(path.join(tmp, f), 'utf8'));
@@ -60,7 +60,7 @@ assert.strictEqual(labelOf(pj, 'character', 'scout'), 'سکات');
 assert.strictEqual(labelOf(pj, 'action', 'runTo'), 'Dash to');
 assert.strictEqual(labelOf(pj, 'scenario', 'intro'), 'Opening shot');
 assert.deepStrictEqual(json('examples/scout/edits/parts.json').labels._.states, { walk: 'Easy walk' });
-assert.deepStrictEqual(json('rigkit.project.json').labels, { actions: { runTo: 'Dash to' } });
+assert.deepStrictEqual(json('morshed.project.json').labels, { actions: { runTo: 'Dash to' } });
 // An empty label goes back to the one made from the key; a label from a key no one has fails.
 rk('label', 'state', 'scout', 'walk', '');
 assert.strictEqual(labelOf(labels('scout'), 'state', 'walk'), 'Walk');
@@ -101,7 +101,7 @@ assert.match(fails('rekey', 'character', 'scout', 'Bad Key'), /isn't a character
 const moved = rk('rekey', 'character', 'scout', 'ranger');
 assert.match(moved, /examples\/scout -> examples\/ranger/);
 assert.ok(!fs.existsSync(path.join(tmp, 'examples/scout')) && fs.existsSync(path.join(tmp, 'examples/ranger/ranger.rig.json')));
-assert.match(fs.readFileSync(path.join(tmp, 'rigkit.config.js'), 'utf8'), /examples\/ranger\/ranger\.rig\.json/);
+assert.match(fs.readFileSync(path.join(tmp, 'morshed.config.js'), 'utf8'), /examples\/ranger\/ranger\.rig\.json/);
 assert.match(fs.readFileSync(path.join(tmp, 'examples/ranger/draw.py'), 'utf8'), /Character\('ranger'/);
 assert.strictEqual(json('examples/ranger/ranger.rig.json').name, 'ranger');
 assert.ok(json('scenarios/opening.json').actors.every((a) => a.character !== 'scout'));

@@ -3,16 +3,16 @@
 #
 #   python3 draw.py              write mouse.rig.json
 #   python3 draw.py --preview    also preview-front.png / preview-side.png
-#   python3 draw.py --parts      also parts/ for the editor (rigkit editor)
+#   python3 draw.py --parts      also parts/ for the editor (morshed editor)
 #
 # Joint rule: every child limb starts with an unoutlined round cap on its
 # pivot, a hair narrower than its parent's end, drawn in front of it; the
 # torso ends in half-discs round the hips, under the thighs' caps.
 import math, os, sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'python'))  # rigkit, without installing
-from rigkit import Character, biped  # noqa: E402
-from rigkit.vec import capsule, capsule_open, ellipse, fill, line, sample, poly_d, INK, WHITE  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'python'))  # morshed, without installing
+from morshed import Character, biped  # noqa: E402
+from morshed.vec import capsule, capsule_open, ellipse, fill, line, sample, poly_d, INK, WHITE  # noqa: E402
 
 COAT = '#FCB656'
 FAR = '#E39D45'        # far limbs in the side view

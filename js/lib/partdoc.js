@@ -47,8 +47,8 @@ function save(charDir, doc) {
   const f = fileOf(charDir);
   const keep = has(doc.parts) || doc.order || has(doc.drawRules) || has(doc.parents) || (doc.loose || []).length || SECTIONS.some((s) => has(doc[s]));
   if (!keep) { fs.rmSync(f, { force: true }); return null; }
-  const out = { 'rigkit-parts': 1, parts: doc.parts || {} };
-  for (const [k, v] of Object.entries(doc)) if (k !== 'rigkit-parts' && k !== 'parts') out[k] = v;
+  const out = { 'morshed-parts': 1, parts: doc.parts || {} };
+  for (const [k, v] of Object.entries(doc)) if (!['morshed-parts', 'rigkit-parts', 'parts'].includes(k)) out[k] = v;
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, JSON.stringify(out, null, 2) + '\n');
   return f;
@@ -60,7 +60,7 @@ function put(charDir, sec, data) {
   doc[sec] = data || {};
   return save(charDir, doc);
 }
-// Folds the old files in without changing anything else (rigkit migrate, tests).
+// Folds the old files in without changing anything else (morshed migrate, tests).
 function fold(charDir) {
   if (!SECTIONS.some((s) => fs.existsSync(legacyOf(charDir, s)))) return false;
   save(charDir, raw(charDir));

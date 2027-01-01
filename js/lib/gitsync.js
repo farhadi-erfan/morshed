@@ -1,7 +1,7 @@
 // The studio's working copy from Git, for a hosted studio with no disk of its
 // own (a free-tier instance that sleeps and loses its files):
 //
-//   rigkit editor --repo <git url> --branch <base> [--draft-branch <name>] [--workdir <dir>]
+//   morshed editor --repo <git url> --branch <base> [--draft-branch <name>] [--workdir <dir>]
 //
 // On start the project is cloned into temporary storage (and `npm ci` run if
 // it has a lockfile). What the studio saves is written there, then committed
@@ -9,12 +9,12 @@
 // SIGTERM / SIGINT), and a pull request from the draft branch to the base is
 // opened once and updated by every push. The base branch is never pushed to.
 //
-// The token: GITHUB_TOKEN (or RIGKIT_GITHUB_TOKEN) from the environment. git
+// The token: GITHUB_TOKEN (or MORSHED_GITHUB_TOKEN) from the environment. git
 // gets it as a per-command header through its environment (never in a URL or
 // a config file), and it is redacted from anything printed.
 //
-// Also here: running rigkit verify on GitHub (dispatching the project's verify
-// workflow, which calls rigkit's reusable rigkit-verify.yml, and reading its
+// Also here: running morshed verify on GitHub (dispatching the project's verify
+// workflow, which calls morshed's reusable morshed-verify.yml, and reading its
 // report artifact), and the Publish hook (a configured URL told the draft
 // branch's commit and a channel).
 'use strict';
@@ -25,9 +25,9 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
-const API = () => (process.env.RIGKIT_GITHUB_API || 'https://api.github.com').replace(/\/$/, '');
+const API = () => (process.env.MORSHED_GITHUB_API || 'https://api.github.com').replace(/\/$/, '');
 // Secrets leave the environment on first use, so the studio's other children
-// (npm ci, rigkit build, draw.py, a project's commands) never inherit them;
+// (npm ci, morshed build, draw.py, a project's commands) never inherit them;
 // git gets the GitHub token as a header, the publish hook its own token.
 const SECRETS = {};
 function secret(...names) {
@@ -37,13 +37,13 @@ function secret(...names) {
   }
   return '';
 }
-const tokenOf = () => secret('RIGKIT_GITHUB_TOKEN', 'GITHUB_TOKEN');
+const tokenOf = () => secret('MORSHED_GITHUB_TOKEN', 'GITHUB_TOKEN');
 const redact = (s) => { let out = String(s); for (const t of Object.values(SECRETS).concat(tokenOf())) if (t) out = out.split(t).join('<token>'); return out.replace(/(AUTHORIZATION: basic )\S+/gi, '$1<token>').replace(/\/\/[^/@\s]*@/g, '//<credentials>@'); };
 
 // owner/repo of a GitHub URL (https or git@), else null.
 function ghRepo(url) {
-  // RIGKIT_GITHUB_REPO=owner/name: the GitHub repository for the API when the remote URL doesn't say (a mirror, a test).
-  const o = /^([\w.-]+)\/([\w.-]+)$/.exec(process.env.RIGKIT_GITHUB_REPO || '');
+  // MORSHED_GITHUB_REPO=owner/name: the GitHub repository for the API when the remote URL doesn't say (a mirror, a test).
+  const o = /^([\w.-]+)\/([\w.-]+)$/.exec(process.env.MORSHED_GITHUB_REPO || '');
   if (o) return { owner: o[1], repo: o[2] };
   const m = /github\.com[/:]([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(String(url));
   return m ? { owner: m[1], repo: m[2] } : null;
@@ -60,7 +60,7 @@ function gitEnv() {
   }
   return env;
 }
-const ident = () => ['-c', `user.name=${process.env.RIGKIT_GIT_NAME || 'rigkit studio'}`, '-c', `user.email=${process.env.RIGKIT_GIT_EMAIL || 'rigkit-studio@users.noreply.github.com'}`];
+const ident = () => ['-c', `user.name=${process.env.MORSHED_GIT_NAME || 'morshed studio'}`, '-c', `user.email=${process.env.MORSHED_GIT_EMAIL || 'morshed-studio@users.noreply.github.com'}`];
 function git(cwd, args, { allowFail = false } = {}) {
   const r = spawnSync('git', args, { cwd, env: gitEnv(), encoding: 'utf8', maxBuffer: 64e6 });
   if (r.status !== 0 && !allowFail) throw new Error(`git ${args[0]} failed: ${redact((r.stderr || r.stdout || '').trim().slice(-600))}`);
@@ -75,7 +75,7 @@ const gitAsync = (cwd, args) => new Promise((ok, no) => {
 
 async function gh(method, p, body) {
   const t = tokenOf();
-  const r = await fetch(`${API()}${p}`, { method, headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'rigkit-studio', ...(t ? { Authorization: `Bearer ${t}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, redirect: 'follow' });
+  const r = await fetch(`${API()}${p}`, { method, headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'morshed-studio', ...(t ? { Authorization: `Bearer ${t}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, redirect: 'follow' });
   if (r.status === 204) return null;
   const text = method === 'GET' && /\/zip$/.test(p) ? null : await r.text();
   if (!r.ok) throw new Error(`GitHub ${method} ${p.split('?')[0]}: ${r.status} ${redact((text || '').slice(0, 300))}`);
@@ -90,17 +90,22 @@ function checkBranch(b) {
 // Clone (or reuse) the working copy. -> {dir, base, draft, repo}
 function clone({ repo, base = 'main', draft, workdir, log = console.log }) {
   if (!repo) throw new Error('--repo <git url> is needed');
-  draft = draft || process.env.RIGKIT_DRAFT_BRANCH || `rigkit-studio/${base}`;
+  draft = draft || process.env.MORSHED_DRAFT_BRANCH;
+  if (!draft) { // saves waiting on a branch from before the new name stay on it
+    checkBranch(base);
+    const old = spawnSync('git', ['ls-remote', '--heads', repo, `refs/heads/rigkit-studio/${base}`, `refs/heads/morshed-studio/${base}`], { env: gitEnv(), encoding: 'utf8', timeout: 60000 }).stdout || '';
+    draft = /rigkit-studio/.test(old) && !/morshed-studio/.test(old) ? `rigkit-studio/${base}` : `morshed-studio/${base}`;
+  }
   if (draft === base) throw new Error(`the draft branch can't be the base branch (${base}): the studio never pushes to it`);
   for (const b of [base, draft]) checkBranch(b);
   tokenOf(); // out of the environment before npm ci runs
-  const dir = path.resolve(workdir || path.join(os.tmpdir(), `rigkit-studio-${crypto.createHash('sha1').update(`${repo}#${base}#${draft}`).digest('hex').slice(0, 10)}`));
+  const dir = path.resolve(workdir || path.join(os.tmpdir(), `morshed-studio-${crypto.createHash('sha1').update(`${repo}#${base}#${draft}`).digest('hex').slice(0, 10)}`));
   if (fs.existsSync(path.join(dir, '.git'))) {
-    log(`rigkit: reusing the working copy in ${dir}`);
+    log(`morshed: reusing the working copy in ${dir}`);
     git(dir, ['fetch', '--quiet', 'origin', base]);
   } else {
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    log(`rigkit: cloning ${redact(repo)} (${base}) into ${dir}`);
+    log(`morshed: cloning ${redact(repo)} (${base}) into ${dir}`);
     git(path.dirname(dir), ['clone', '--quiet', '--branch', base, '--single-branch', repo, dir]);
   }
   // Carry on from an earlier draft, if the draft branch exists; else start it from the base.
@@ -114,14 +119,14 @@ function clone({ repo, base = 'main', draft, workdir, log = console.log }) {
   // Output and per-machine state never go into a commit, .gitignore or not.
   const ex = path.join(dir, '.git', 'info', 'exclude');
   const have = fs.existsSync(ex) ? fs.readFileSync(ex, 'utf8') : '';
-  const want = ['rigkit-verify/', 'rigkit-render/', '.rigkit/', 'node_modules/', '.env', '.env.*', '*.barare-wal', '*.barare-shm'].filter((l) => !have.split('\n').includes(l));
-  if (want.length) { fs.mkdirSync(path.dirname(ex), { recursive: true }); fs.appendFileSync(ex, `${have && !have.endsWith('\n') ? '\n' : ''}# rigkit studio\n${want.join('\n')}\n`); }
+  const want = ['morshed-verify/', 'morshed-render/', '.morshed/', 'rigkit-verify/', 'rigkit-render/', '.rigkit/', 'node_modules/', '.env', '.env.*', '*.barare-wal', '*.barare-shm'].filter((l) => !have.split('\n').includes(l));
+  if (want.length) { fs.mkdirSync(path.dirname(ex), { recursive: true }); fs.appendFileSync(ex, `${have && !have.endsWith('\n') ? '\n' : ''}# Morshed studio\n${want.join('\n')}\n`); }
   // The project's packages, when it has a lockfile. Dev dependencies too,
-  // whatever NODE_ENV or npm's config say: projects keep rigkit (whose presets
-  // rigkit.config.js requires) in devDependencies, and a host's production mode
+  // whatever NODE_ENV or npm's config say: projects keep morshed (whose presets
+  // morshed.config.js requires) in devDependencies, and a host's production mode
   // would leave it out.
   if (fs.existsSync(path.join(dir, 'package-lock.json')) && (!fs.existsSync(path.join(dir, 'node_modules')) || caught.files.includes('package-lock.json'))) npmCi(dir, log);
-  ensureRigkit(dir, log);
+  ensureMorshed(dir, log);
   drawParts(dir, log, { redraw: caught.files });
   return { dir, base, draft, repo };
 }
@@ -129,8 +134,8 @@ function clone({ repo, base = 'main', draft, workdir, log = console.log }) {
 // A project kept as one file merges document by document (gitview.js), in this
 // clone only: its attributes go in .git/info, never into a commit.
 function gitForProjectFiles(dir) {
-  const run = `"${process.execPath}" "${path.join(KIT, 'bin', 'rigkit.js')}" git`;
-  git(dir, ['config', 'merge.barare.name', 'rigkit project file merge']);
+  const run = `"${process.execPath}" "${path.join(KIT, 'bin', 'morshed.js')}" git`;
+  git(dir, ['config', 'merge.barare.name', 'morshed project file merge']);
   git(dir, ['config', 'merge.barare.driver', `${run} merge %O %A %B %P`]);
   const f = path.join(dir, '.git', 'info', 'attributes'), line = '*.barare merge=barare -text';
   const had = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
@@ -138,9 +143,9 @@ function gitForProjectFiles(dir) {
 }
 
 function npmCi(dir, log) {
-  log('rigkit: npm ci --include=dev');
+  log('morshed: npm ci --include=dev');
   const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['ci', '--include=dev', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit', env: npmEnv() });
-  if (r.error || r.status !== 0) log(`rigkit: warning: npm ci failed in the working copy (${r.error ? r.error.message : `exit ${r.status}`}); the project's own packages may be missing`);
+  if (r.error || r.status !== 0) log(`morshed: warning: npm ci failed in the working copy (${r.error ? r.error.message : `exit ${r.status}`}); the project's own packages may be missing`);
 }
 
 // The draft branch follows its base: once its edits are merged (or it has
@@ -164,13 +169,13 @@ function catchUp(dir, base, log) {
     const r = git(dir, [...ident(), 'merge', '--quiet', '--no-edit', '-m', `studio: merge ${base}`, ref], { allowFail: true });
     if (r.status !== 0) {
       git(dir, ['merge', '--abort'], { allowFail: true });
-      log(`rigkit: warning: ${base} moved on and doesn't merge cleanly into the draft branch; the studio stays on the draft's own version until the pull request is resolved`);
+      log(`morshed: warning: ${base} moved on and doesn't merge cleanly into the draft branch; the studio stays on the draft's own version until the pull request is resolved`);
       return none('conflict');
     }
     how = 'merged';
   }
   const files = git(dir, ['diff', '--name-only', before, 'HEAD']).stdout.split('\n').filter(Boolean);
-  log(`rigkit: the draft branch caught up with ${base} (${how}, ${files.length} file${files.length === 1 ? '' : 's'})`);
+  log(`morshed: the draft branch caught up with ${base} (${how}, ${files.length} file${files.length === 1 ? '' : 's'})`);
   return { how, files };
 }
 
@@ -178,7 +183,7 @@ function catchUp(dir, base, log) {
 // usually git-ignored, so a fresh clone has none and the Parts tab would be
 // empty: draw the missing ones. draw.py also rewrites its rig.json; anything it
 // changes that Git tracks is put back, so a start never becomes a commit.
-// Python: RIGKIT_PYTHON, else python3 (rigkit's drawing needs shapely).
+// Python: MORSHED_PYTHON, else python3 (morshed's drawing needs shapely).
 // only: a character folder, to draw just that one (the CLI's parts commands).
 function drawParts(dir, log, { redraw = [], only = null } = {}) {
   const missing = [];
@@ -186,7 +191,7 @@ function drawParts(dir, log, { redraw = [], only = null } = {}) {
   const walk = (d, depth) => {
     if (depth > 4) return;
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-      if (!e.isDirectory() || e.name.startsWith('.') || ['node_modules', 'parts', 'source', 'build', 'rigkit-build', 'rigkit-verify', 'rigkit-render'].includes(e.name)) continue;
+      if (!e.isDirectory() || e.name.startsWith('.') || ['node_modules', 'parts', 'source', 'build', 'morshed-build', 'morshed-verify', 'morshed-render', 'rigkit-build', 'rigkit-verify', 'rigkit-render'].includes(e.name)) continue;
       const sub = path.join(d, e.name), py = path.join(sub, 'draw.py');
       if (fs.existsSync(py) && !fs.readFileSync(py, 'utf8').includes('__NAME__') && (!fs.existsSync(path.join(sub, 'parts', 'layout.json')) || changedDirs.has(sub))) missing.push(py);
       walk(sub, depth + 1);
@@ -197,22 +202,22 @@ function drawParts(dir, log, { redraw = [], only = null } = {}) {
   if (!missing.length) return { drawn: [], failed: [] };
   const changed = () => new Set(git(dir, ['diff', '--name-only'], { allowFail: true }).stdout.split('\n').filter(Boolean));
   const before = changed();
-  const python = process.env.RIGKIT_PYTHON || 'python3';
+  const python = process.env.MORSHED_PYTHON || 'python3';
   const drawn = [], failed = [];
   for (const py of missing) {
     const rel = path.relative(dir, py).split(path.sep).join('/');
-    log(`rigkit: drawing the parts: ${rel} --parts`);
+    log(`morshed: drawing the parts: ${rel} --parts`);
     const r = spawnSync(python, [py, '--parts'], { cwd: dir, encoding: 'utf8', env: npmEnv(), timeout: 180000 });
     if (r.error || r.status !== 0) {
       const why = r.error ? r.error.message : (String(r.stderr || '').trim().split('\n').pop() || `exit ${r.status}`);
-      log(`rigkit: warning: ${rel} --parts failed (${why}); the Parts tab stays empty until From drawing works${/shapely/.test(why) ? " (pip install 'shapely>=2')" : ''}`);
+      log(`morshed: warning: ${rel} --parts failed (${why}); the Parts tab stays empty until From drawing works${/shapely/.test(why) ? " (pip install 'shapely>=2')" : ''}`);
       failed.push(rel);
     } else drawn.push(rel);
   }
   const touched = [...changed()].filter((f) => !before.has(f));
   if (touched.length) {
     git(dir, ['checkout', '--', ...touched], { allowFail: true });
-    log(`rigkit: drawing changed ${touched.join(', ')}; put back as committed (this start saves nothing)`);
+    log(`morshed: drawing changed ${touched.join(', ')}; put back as committed (this start saves nothing)`);
   }
   return { drawn, failed };
 }
@@ -223,47 +228,51 @@ function drawParts(dir, log, { redraw = [], only = null } = {}) {
 function npmEnv() {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (k in SECRETS || (/TOKEN|SECRET|PASSWORD|_API_KEY$|^RIGKIT_ACCESS/i.test(k) && !/^(NPM_TOKEN|NODE_AUTH_TOKEN)$/.test(k))) continue;
+    if (k in SECRETS || (/TOKEN|SECRET|PASSWORD|_API_KEY$|^(MORSHED|RIGKIT)_ACCESS/i.test(k) && !/^(NPM_TOKEN|NODE_AUTH_TOKEN)$/.test(k))) continue;
     env[k] = v;
   }
   return env;
 }
 
-// The rigkit a working copy's require('rigkit/...') finds: {root, version} or null.
-function rigkitFrom(dir) {
+// The morshed a working copy's require('morshed/...') finds: {root, version} or null.
+function morshedFrom(dir) {
   let main;
-  // From the working copy itself (require.resolve here would find this rigkit by its own name first).
-  try { main = require('module').createRequire(path.join(dir, 'rigkit.config.js')).resolve('rigkit'); } catch (e) { return null; }
+  // From the working copy itself (require.resolve here would find this morshed by its own name first).
+  const from = require('module').createRequire(require('./oldname').config(dir));
+  for (const n of require('./oldname').PKG) { try { main = from.resolve(n); break; } catch (e) { /* the other name */ } }
+  if (!main) return null;
   for (let d = path.dirname(main); path.dirname(d) !== d; d = path.dirname(d)) {
     const pj = path.join(d, 'package.json');
     if (fs.existsSync(pj)) {
-      try { const j = JSON.parse(fs.readFileSync(pj, 'utf8')); if (j.name === 'rigkit') return { root: d, version: j.version }; } catch (e) { /* keep looking */ }
+      try { const j = JSON.parse(fs.readFileSync(pj, 'utf8')); if (require('./oldname').isPkg(j.name)) return { root: d, version: j.version }; } catch (e) { /* keep looking */ }
     }
   }
   return null;
 }
 const KIT = path.join(__dirname, '..', '..');
 const KIT_VERSION = require('../../package.json').version;
-// rigkit.config.js requires rigkit's presets: make sure the working copy finds a
-// rigkit. Not installed there (no lockfile, not listed, npm failed): link the
+// morshed.config.js requires morshed's presets: make sure the working copy finds a
+// morshed. Not installed there (no lockfile, not listed, npm failed): link the
 // running one into its node_modules, and say so. Another version: say so too.
-function ensureRigkit(dir, log) {
-  let found = rigkitFrom(dir);
+function ensureMorshed(dir, log) {
+  let found = morshedFrom(dir);
   if (!found) {
-    const nm = path.join(dir, 'node_modules'), at = path.join(nm, 'rigkit');
+    // Under the name its settings ask for.
+    let pkg = 'morshed'; try { if (/['"]rigkit(\/|['"])/.test(fs.readFileSync(require('./oldname').config(dir), 'utf8'))) pkg = 'rigkit'; } catch (e) { /* the new one */ }
+    const nm = path.join(dir, 'node_modules'), at = path.join(nm, pkg);
     try {
       fs.mkdirSync(nm, { recursive: true });
       if (fs.existsSync(at) || isLink(at)) fs.rmSync(at, { recursive: true, force: true }); // a broken install
       fs.symlinkSync(KIT, at, process.platform === 'win32' ? 'junction' : 'dir');
-      found = rigkitFrom(dir);
-      log(`rigkit: the working copy has no rigkit installed (not in its package.json or package-lock.json, or npm failed): using this rigkit ${KIT_VERSION}, linked at node_modules/rigkit`);
+      found = morshedFrom(dir);
+      log(`morshed: the working copy has no morshed installed (not in its package.json or package-lock.json, or npm failed): using this morshed ${KIT_VERSION}, linked at node_modules/${pkg}`);
     } catch (e) {
-      log(`rigkit: warning: the working copy has no rigkit installed, and linking this one failed (${e.message}): its rigkit.config.js won't load`);
+      log(`morshed: warning: the working copy has no morshed installed, and linking this one failed (${e.message}): its morshed.config.js won't load`);
       return { linked: false, version: null };
     }
     return { linked: true, version: found ? found.version : KIT_VERSION };
   }
-  if (found.version !== KIT_VERSION) log(`rigkit: warning: the project uses rigkit ${found.version} and this studio is ${KIT_VERSION}: the studio's build may not match the project's own (rigkit build there)`);
+  if (found.version !== KIT_VERSION) log(`morshed: warning: the project uses morshed ${found.version} and this studio is ${KIT_VERSION}: the studio's build may not match the project's own (morshed build there)`);
   return { linked: false, version: found.version };
 }
 function isLink(p) { try { return fs.lstatSync(p).isSymbolicLink(); } catch (e) { return false; } }
@@ -271,10 +280,10 @@ function isLink(p) { try { return fs.lstatSync(p).isSymbolicLink(); } catch (e) 
 // The sync loop: mark() after a write; commits and pushes after `debounceMs`
 // of quiet (at most `maxWaitMs` after the first unsynced write).
 // project: for a project kept as one file, {settle(), release(),
-// reload()} (bin/rigkit.js): settle saves the working copy into the file and
+// reload()} (bin/morshed.js): settle saves the working copy into the file and
 // closes it, so git reads a whole file; release only closes it; reload lays
 // out what git brought in.
-function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, maxWaitMs = 60000, followMs = +(process.env.RIGKIT_FOLLOW_MS || 60000), log = console.log }) {
+function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, maxWaitMs = 60000, followMs = +(process.env.MORSHED_FOLLOW_MS || 60000), log = console.log }) {
   if (draft === base) throw new Error('the draft branch can\'t be the base branch');
   const gr = ghRepo(repo);
   const st = { repo: redact(repo), base, draft, state: 'clean', lastSync: null, error: null, pr: null, commit: null, pending: false };
@@ -336,7 +345,7 @@ function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, ma
       if (!st.pr && head !== git(dir, ['rev-parse', `origin/${base}`]).stdout.trim()) {
         await findPr();
         if (!st.pr) {
-          const pr = await gh('POST', `/repos/${gr.owner}/${gr.repo}/pulls`, { title: `Studio edits (${draft})`, head: draft, base, body: 'Edits saved in the rigkit studio. Each save pushes to this branch.\n\nMerge to take them into the base branch.', draft: false });
+          const pr = await gh('POST', `/repos/${gr.owner}/${gr.repo}/pulls`, { title: `Studio edits (${draft})`, head: draft, base, body: 'Edits saved in the Morshed studio. Each save pushes to this branch.\n\nMerge to take them into the base branch.', draft: false });
           st.pr = { number: pr.number, url: pr.html_url };
         }
       }
@@ -354,7 +363,7 @@ function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, ma
         const changed = git(dir, ['diff', '--cached', '--name-only']).stdout.trim().split('\n').filter(Boolean);
         if (changed.length) {
           const summary = changed.length <= 3 ? changed.join(', ') : `${changed.slice(0, 3).join(', ')} and ${changed.length - 3} more`;
-          git(dir, [...ident(), 'commit', '--quiet', '-m', `studio: ${summary}`, '-m', 'Saved in the rigkit studio.']);
+          git(dir, [...ident(), 'commit', '--quiet', '-m', `studio: ${summary}`, '-m', 'Saved in the Morshed studio.']);
         }
         const head = await pushWork();
         st.commit = head;
@@ -364,7 +373,7 @@ function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, ma
         st.lastSync = new Date().toISOString();
       } catch (e) {
         st.state = 'error'; st.error = redact(e.message);
-        log(`rigkit: sync failed: ${st.error}`);
+        log(`morshed: sync failed: ${st.error}`);
       } finally { running = null; }
       if (st.pending && !exiting) { st.pending = false; schedule(); }
     })();
@@ -383,14 +392,14 @@ function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, ma
   // included); a second try if that fails; all within about 25 s.
   const flushAndExit = async (sig) => {
     if (exiting) return; exiting = true;
-    log(`rigkit: ${sig}: saving to ${draft} first`);
+    log(`morshed: ${sig}: saving to ${draft} first`);
     const done = (code) => process.exit(code);
-    setTimeout(() => { log(`rigkit: gave up saving after 25 s (state ${st.state})`); done(1); }, 25000).unref();
+    setTimeout(() => { log(`morshed: gave up saving after 25 s (state ${st.state})`); done(1); }, 25000).unref();
     clearTimeout(timer); timer = null;
     try { if (running) await running; } catch (e) { /* the final sync reports */ }
     st.pending = false;
     await sync();
-    if (st.state === 'error') { log('rigkit: retrying the save once'); await sync(); }
+    if (st.state === 'error') { log('morshed: retrying the save once'); await sync(); }
     done(st.state === 'error' ? 1 : 0);
   };
   const hook = () => { process.on('SIGTERM', () => flushAndExit('SIGTERM')); process.on('SIGINT', () => flushAndExit('SIGINT')); };
@@ -401,7 +410,7 @@ function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, ma
     if (running || timer || exiting || st.state === 'error') return { how: 'busy', files: [] };
     let r;
     if (project) project.settle();
-    try { r = catchUp(dir, base, log); } catch (e) { log(`rigkit: following ${base} failed: ${redact(e.message)}`); return { how: 'failed', files: [] }; }
+    try { r = catchUp(dir, base, log); } catch (e) { log(`morshed: following ${base} failed: ${redact(e.message)}`); return { how: 'failed', files: [] }; }
     st.follow = { how: r.how, at: new Date().toISOString() };
     if (r.how === 'fast-forward' || r.how === 'merged') {
       if (r.files.includes('package-lock.json')) npmCi(dir, log);
@@ -417,8 +426,8 @@ function syncer({ dir, base, draft, repo, project = null, debounceMs = 15000, ma
 }
 
 // ---- verify on GitHub --------------------------------------------------------
-// The project's verify workflow (verify.workflow in rigkit.config.js, default
-// "verify.yml"; it should call rigkit-verify.yml and allow workflow_dispatch),
+// The project's verify workflow (verify.workflow in morshed.config.js, default
+// "verify.yml"; it should call morshed-verify.yml and allow workflow_dispatch),
 // run on the draft branch.
 async function verifyStart({ repo, ref, workflow = 'verify.yml' }) {
   const gr = ghRepo(repo);
@@ -436,10 +445,10 @@ async function verifyStatus({ repo, ref, workflow = 'verify.yml', since, extract
   const out = { state: run.status, conclusion: run.conclusion, url: run.html_url, id: run.id };
   if (run.status !== 'completed' || !extractTo) return out;
   const arts = await gh('GET', `/repos/${gr.owner}/${gr.repo}/actions/runs/${run.id}/artifacts`);
-  const art = (arts.artifacts || []).find((a) => a.name === 'rigkit-verify');
-  if (!art) return { ...out, note: 'the run made no rigkit-verify artifact' };
+  const art = (arts.artifacts || []).find((a) => /^(morshed|rigkit)-verify$/.test(a.name));
+  if (!art) return { ...out, note: 'the run made no morshed-verify artifact' };
   const t = tokenOf();
-  const r = await fetch(`${API()}/repos/${gr.owner}/${gr.repo}/actions/artifacts/${art.id}/zip`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'rigkit-studio', ...(t ? { Authorization: `Bearer ${t}` } : {}) }, redirect: 'follow' });
+  const r = await fetch(`${API()}/repos/${gr.owner}/${gr.repo}/actions/artifacts/${art.id}/zip`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'morshed-studio', ...(t ? { Authorization: `Bearer ${t}` } : {}) }, redirect: 'follow' });
   if (!r.ok) return { ...out, note: `couldn't download the report (${r.status})` };
   const files = unzip(Buffer.from(await r.arrayBuffer()));
   fs.rmSync(extractTo, { recursive: true, force: true });
@@ -475,24 +484,24 @@ function unzip(buf) {
 }
 
 // ---- publish ----------------------------------------------------------------
-// publish: { url, tokenEnv (default RIGKIT_PUBLISH_TOKEN), channel (default "beta") }
-// in rigkit.config.js, or RIGKIT_PUBLISH_URL / RIGKIT_PUBLISH_TOKEN. -> settings or null
+// publish: { url, tokenEnv (default MORSHED_PUBLISH_TOKEN), channel (default "beta") }
+// in morshed.config.js, or MORSHED_PUBLISH_URL / MORSHED_PUBLISH_TOKEN. -> settings or null
 function publishSettings(cfg) {
   const p = (cfg && cfg.publish) || {};
-  const url = process.env.RIGKIT_PUBLISH_URL || p.url;
+  const url = process.env.MORSHED_PUBLISH_URL || p.url;
   if (!url) return null;
   if (!/^https?:\/\//.test(url)) throw new Error('publish.url must be an http(s) URL');
-  const tokenEnv = p.tokenEnv || 'RIGKIT_PUBLISH_TOKEN';
+  const tokenEnv = p.tokenEnv || 'MORSHED_PUBLISH_TOKEN';
   return { url, tokenEnv, channel: p.channel || 'beta', channels: p.channels || [p.channel || 'beta'], ready: !!secret(tokenEnv) };
 }
 // POST {repo, branch, commit, channel, character?} with the bearer token. -> {status, body}
 async function publish(settings, payload) {
   const token = secret(settings.tokenEnv);
   if (!token) throw new Error(`${settings.tokenEnv} isn't set: the publish hook needs its bearer token`);
-  const r = await fetch(settings.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'rigkit-studio' }, body: JSON.stringify(payload) });
+  const r = await fetch(settings.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'morshed-studio' }, body: JSON.stringify(payload) });
   const text = (await r.text()).slice(0, 2000).split(token).join('<token>');
   let body = text; try { body = JSON.parse(text); } catch (e) { /* text */ }
   return { ok: r.ok, status: r.status, body };
 }
 
-module.exports = { secret, checkBranch, clone, catchUp, ensureRigkit, drawParts, rigkitFrom, npmEnv, syncer, ghRepo, verifyStart, verifyStatus, unzip, publishSettings, publish, redact, git };
+module.exports = { secret, checkBranch, clone, catchUp, ensureMorshed, drawParts, morshedFrom, npmEnv, syncer, ghRepo, verifyStart, verifyStatus, unzip, publishSettings, publish, redact, git };

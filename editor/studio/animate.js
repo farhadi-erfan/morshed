@@ -86,7 +86,7 @@ function inputsPanel() {
 // View (top of the pane): which animations the list shows, all or one view's
 // (remembered in this browser). Plays on (under the list): the view this state
 // plays on, saved like any edit (Undo takes it back).
-try { A.vf = localStorage.getItem('rigkit-viewfilter') || 'all'; } catch (e) { A.vf = 'all'; }
+try { A.vf = localStorage.getItem('morshed-viewfilter') || 'all'; } catch (e) { A.vf = 'all'; }
 const viewsPick = () => !viewInput() && D.views.length > 1;
 const viewOfState = (s) => (D.states.find((x) => x.name === s) || {}).view || D.views[0];
 function viewPicker() {
@@ -101,7 +101,7 @@ function viewPicker() {
     b.textContent = v === 'all' ? 'All' : cap1(v); b.setAttribute('aria-pressed', String(v === A.vf));
     b.title = v === 'all' ? `Every animation (${n})` : `Only the animations that play on ${viewLabel(v)} (${n})`;
     b.onclick = () => {
-      A.vf = v; try { localStorage.setItem('rigkit-viewfilter', v); } catch (e) { /* this page only */ }
+      A.vf = v; try { localStorage.setItem('morshed-viewfilter', v); } catch (e) { /* this page only */ }
       if (v !== 'all' && viewOfState(A.state) !== v) { const first = D.art.meta.states.find((x) => viewOfState(x) === v); if (first) { A.state = first; A.t = 0; A.sel.clear(); } }
       applyAll();
     };
@@ -118,7 +118,7 @@ function viewPicker() {
     const v = sel.value;
     const poses = JSON.parse(JSON.stringify(D.edits.poses || {}));
     poses[A.state] = { ...(poses[A.state] || {}), view: v };
-    if (A.vf !== 'all') { A.vf = v; try { localStorage.setItem('rigkit-viewfilter', v); } catch (e) { /* this page only */ } } // the list follows it, so the state stays in view
+    if (A.vf !== 'all') { A.vf = v; try { localStorage.setItem('morshed-viewfilter', v); } catch (e) { /* this page only */ } } // the list follows it, so the state stays in view
     await saveEdits({ poses, inputs: D.edits.inputs });
   };
 }
@@ -164,7 +164,7 @@ function tick() {
     else A.t = st.loop || A.loop ? (ms % durMs()) / durMs() : Math.min(1, ms / durMs());
     if (A.loop && !st.loop && ms >= durMs()) for (const x of anims()) x.currentTime = 0; // replay one-shot states
   }
-  if (window.rigkit && rigkit.reshapeAll) rigkit.reshapeAll(); // dynamic layers: shaped for this moment now
+  if (window.morshed && morshed.reshapeAll) morshed.reshapeAll(); // dynamic layers: shaped for this moment now
   const f = A.t * st.frames;
   $('aTime').textContent = `frame ${f.toFixed(0)} / ${st.frames} · ${(f / 60).toFixed(2)} s`;
   const ph = $('playhead'); if (ph) ph.style.left = LABW + A.t * st.frames * A.zoom + 'px';
@@ -209,12 +209,12 @@ const valueNow = (part, ch) => { const v = chanOf(part, ch); return v === undefi
 const fmt = (v) => (Math.round(v * 100) / 100).toString();
 const kid = (part, ch, i) => `${part}|${ch}|${i}`;
 
-// The timing table (js/lib/timing.js, shared with rigkit anim timing and MCP):
+// The timing table (js/lib/timing.js, shared with morshed anim timing and MCP):
 // one row per segment, edits saved like the timeline's (Undo takes them back).
 A.table = false;
 $('aTiming').onclick = () => { A.table = !A.table; $('aTiming').setAttribute('aria-pressed', String(A.table)); $('aTiming').classList.toggle('on', A.table); timeline(); };
 function timingTable() {
-  const st = stateOf(), F = st.frames, T = window.rigkitTiming;
+  const st = stateOf(), F = st.frames, T = window.morshedTiming;
   const ed = (D.edits.poses[A.state] || {}).parts || {};
   const rows = T.table({ frames: F, parts: st.parts });
   const box = $('tlTable');

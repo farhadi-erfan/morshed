@@ -1,7 +1,7 @@
-// A new character in an existing project: rigkit's starter draw.py in
-// characters/<name>/, the entry added to rigkit.config.js, and its first rig
+// A new character in an existing project: morshed's starter draw.py in
+// characters/<name>/, the entry added to morshed.config.js, and its first rig
 // and parts drawn, so the studio can open it straight away. Used by
-// `rigkit init`, the studio's New character and the rigkit_new_character tool.
+// `morshed init`, the studio's New character and the morshed_new_character tool.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +13,7 @@ const NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
 // characters/<name>/draw.py from the starter (side-on biped, or top-down).
 function writeStarter(root, name, { topdown = false, dir = null, views = null } = {}) {
-  // The project's views (rigkit.project.json "views.drawn", or its perspective).
+  // The project's views (morshed.project.json "views.drawn", or its perspective).
   views = views || require('./project').viewsOfRoot(root);
   if (views.some((v) => require('./viewkinds').TOPDOWN.includes(v.kind))) topdown = true;
   if (!NAME.test(name)) throw new Error('name it with lowercase letters, digits and -, starting with a letter');
@@ -28,11 +28,11 @@ function writeStarter(root, name, { topdown = false, dir = null, views = null } 
   return charDir;
 }
 
-// How the config requires a preset: 'rigkit/presets/x' when rigkit is
+// How the config requires a preset: 'morshed/presets/x' when morshed is
 // installed in the project, else a path to it.
 function presetRef(root, preset) {
   const abs = path.join(KIT, 'js', 'presets', preset);
-  if (path.relative(path.join(root, 'node_modules', 'rigkit'), KIT) === '') return `rigkit/presets/${preset}`;
+  for (const n of require('./oldname').PKG) if (path.relative(path.join(root, 'node_modules', n), KIT) === '') return `${n}/presets/${preset}`;
   const rel = path.relative(root, abs).split(path.sep).join('/');
   return rel.startsWith('../../..') ? abs : rel.startsWith('.') ? rel : './' + rel;
 }
@@ -73,10 +73,10 @@ function addToConfig(cfgFile, name, { topdown = false, extra = null, preset = nu
 }
 
 // Where a character's files are: always from the loaded config, never a
-// name rigkit makes up. dir: the folder of the config's rig. drawn: what its
-// draw.py writes (rigkit's Python Character(name) writes <name>.rig.json
+// name morshed makes up. dir: the folder of the config's rig. drawn: what its
+// draw.py writes (morshed's Python Character(name) writes <name>.rig.json
 // beside itself). When rig and drawn differ, the project makes its rigs from
-// the drawing its own way: its build step (rigkit.project.json "make").
+// the drawing its own way: its build step (morshed.project.json "make").
 function where(cfgFile, name) {
   try { delete require.cache[require.resolve(cfgFile)]; } catch (e) { /* not loaded */ }
   const ch = require('./config').load(cfgFile).characters.find((c) => c.name === name);
@@ -108,7 +108,7 @@ function finish(cfgFile, name) {
 }
 
 // A character in the config that has no drawing yet (imported for another
-// setup, or added by hand): rigkit's starter for this project's setup, in the
+// setup, or added by hand): morshed's starter for this project's setup, in the
 // folder the config names, drawn, then the project's build step.
 function start(cfgFile, name, { topdown } = {}) {
   const root = path.dirname(cfgFile);
@@ -116,7 +116,7 @@ function start(cfgFile, name, { topdown } = {}) {
   if (!w) throw new Error(`there's no character called ${name}`);
   if (topdown == null) topdown = require('./project').setupOfProject(cfgFile) === 'topdown';
   // What's there now is kept as a version first, so the starter can be undone.
-  try { require('./versions').save(root, w.ch, { note: 'before Start a drawing', by: 'rigkit', auto: true }); } catch (e) { /* nothing drawn yet */ }
+  try { require('./versions').save(root, w.ch, { note: 'before Start a drawing', by: 'morshed', auto: true }); } catch (e) { /* nothing drawn yet */ }
   writeStarter(root, name, { topdown, dir: w.dir });
   const log = draw(root, w.py);
   diagonals(cfgFile, name, require('./project').viewsOfRoot(root)); // the 8-direction or isometric copies, before finish builds it

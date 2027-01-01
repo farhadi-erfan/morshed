@@ -1,5 +1,5 @@
 // The studio's edit operations, shared by the studio's server (serve.js) and
-// the command line (rigkit parts / anim / behavior / ask): each writes the same
+// the command line (morshed parts / anim / behavior / ask): each writes the same
 // edit files the same way, whichever one asks.
 //
 //   layout:     layoutOf(charDir), saveLayout(charDir, entries)     edits/parts.json (layout, order)
@@ -29,7 +29,7 @@ function sizeOf(partsDir, file) {
 // The layout the parts editor shows: draw.py's, with the edits on top. -> {layout, warnings}
 function layoutOf(charDir) {
   const f = path.join(partsDirOf(charDir), 'layout.json');
-  if (!fs.existsSync(f)) throw new Error(`${path.basename(charDir)} has no parts/layout.json: run draw.py --parts (rigkit draw)`);
+  if (!fs.existsSync(f)) throw new Error(`${path.basename(charDir)} has no parts/layout.json: run draw.py --parts (morshed draw)`);
   const fresh = JSON.parse(fs.readFileSync(f, 'utf8'));
   return PE.merge(fresh, PE.read(charDir));
 }
@@ -129,7 +129,7 @@ function makeVariant(cfg, ch, file, option, { state = null } = {}) {
   const pe = PE.read(charDir);
   if (pe.parts[file] && pe.parts[file].variant) throw new Error(`${file} is itself a variant of ${pe.parts[file].variant}: make the variant of ${pe.parts[file].variant}`);
   const svg = svgText(charDir, file);
-  if (!svg) throw new Error(`${ch.name} has no part "${file}" (rigkit parts ${ch.name} list)`);
+  if (!svg) throw new Error(`${ch.name} has no part "${file}" (morshed parts ${ch.name} list)`);
   if (state) stateOf(cfg, ch, state);
   const name = PE.variantName(file, option);
   const created = !pe.parts[name];
@@ -190,7 +190,7 @@ function makeKey(cfg, ch, file, key) {
   if (e.variant || e.keyOf) throw new Error(`${file} is itself a ${e.variant ? 'look' : 'key shape'} of ${e.variant || e.keyOf}: give ${e.variant || e.keyOf} the key shape`);
   if (PE.variantsOf(pe)[file]) throw new Error(`${file} has expression looks (shape variants): a part has looks or key shapes, not both`);
   const svg = svgText(charDir, file);
-  if (!svg) throw new Error(`${ch.name} has no part "${file}" (rigkit parts ${ch.name} list)`);
+  if (!svg) throw new Error(`${ch.name} has no part "${file}" (morshed parts ${ch.name} list)`);
   const name = SK.keyName(file, key);
   const created = !pe.parts[name];
   if (created) {
@@ -386,7 +386,7 @@ function newExpression(ch, setup, group, name, { from, dflt } = {}) {
     if (!w || !w.parent || !svg) continue;
     if (w.n.children.some((c) => c.kind === 'part')) throw new Error(`${p} has other parts inside it, so it can't be copied into a new expression`);
     const was = pe.parts[file] || pe.parts[p] || {}, meta = (rig.views_meta || {})[w.view];
-    if (!meta) throw new Error('draw the character again first (From drawing): its drawing is from an older rigkit');
+    if (!meta) throw new Error('draw the character again first (From drawing): its drawing is from an older morshed');
     const box = (svg.match(/viewBox="([^"]+)"/) || [])[1].trim().split(/[\s,]+/).map(Number), at = drawn.find((e) => e[0].split('|').pop() === file);
     const stem = p.toLowerCase().endsWith(src.toLowerCase()) ? p.slice(0, -src.length) : p;
     let part = stem + cap; for (let i = 2; where[part] || pe.parts[part]; i++) part = `${stem}${cap}${i}`;
@@ -484,7 +484,7 @@ async function askParts(cfg, ch, message, { view, history = [], expect } = {}) {
   const set = chatFor(cfg, expect);
   const setupNow = setupFor(cfg, ch);
   const { ctx, image, state } = PA.context(charDir, ch, readRig(ch), view, setupNow);
-  const answer = await A.ask(set, A.partsPrompt(ctx, String(message || '').slice(0, 2000), history.slice(-8)), A.partsSchema(), 'rigkit_parts', image);
+  const answer = await A.ask(set, A.partsPrompt(ctx, String(message || '').slice(0, 2000), history.slice(-8)), A.partsSchema(), 'morshed_parts', image);
   const norm = A.partsNormalize(answer, ctx);
   const prop = PA.propose(norm, charDir, state, setupNow);
   return { reply: norm.reply, changed: norm.changed, notes: norm.notes, summary: prop.summary, set: prop.set, preview: prop.preview, view: state.view, by: set.label, image: !!image };
@@ -497,7 +497,7 @@ async function askBehavior(cfg, entry, doc, message, { history = [], expect } = 
   const ctx = BH.context(cfg);
   const set = chatFor(cfg, expect);
   doc = doc || (entry.exists ? BH.read(entry) : BH.blank(entry));
-  const answer = await A.ask(set, BA.prompt(ctx, doc, String(message || '').slice(0, 2000), history.slice(-8)), BA.schema(), 'rigkit_behavior');
+  const answer = await A.ask(set, BA.prompt(ctx, doc, String(message || '').slice(0, 2000), history.slice(-8)), BA.schema(), 'morshed_behavior');
   return { ...BA.normalize(answer, doc, ctx), by: set.label };
 }
 // Scenarios: from a written script, a proposed scenario (applied to a copy, not saved).
@@ -512,18 +512,18 @@ async function askScenario(cfg, cfgFile, name, message, { history = [], expect }
   });
   const others = SC.list(cfgFile).map((x) => x.name).filter((n) => n !== name && !SC.loops(cfgFile, name, n));
   const set = chatFor(cfg, expect);
-  const answer = await A.ask(set, SA.prompt({ scenario: s, characters, others, media: have.filter((x) => x.file) }, String(message || '').slice(0, 8000), history.slice(-8)), SA.schema(), 'rigkit_scenario', null, { check: { kind: 'scenario', scenario: s, config: path.resolve(cfgFile) } });
+  const answer = await A.ask(set, SA.prompt({ scenario: s, characters, others, media: have.filter((x) => x.file) }, String(message || '').slice(0, 8000), history.slice(-8)), SA.schema(), 'morshed_scenario', null, { check: { kind: 'scenario', scenario: s, config: path.resolve(cfgFile) } });
   const r = SA.normalize(answer, s, { apply: SC.apply, normalize: SC.normalize, handOf: (c, side) => SC.handOf(cfgFile, c, side) });
   return { ...r, warnings: r.scenario ? SC.check(cfgFile, r.scenario) : [], by: set.label };
 }
 // "Anything" (the assistant's last area): a free-form task for the connected
-// agent, which does it with rigkit's MCP tools on the project's files (parts,
+// agent, which does it with morshed's MCP tools on the project's files (parts,
 // rig, anim, behavior, source, build), across every step. Only with an agent:
 // it never becomes a paid call. -> {reply, changed: [lines]}
 // The coordinator: one chat for the whole project. It breaks a request into
 // actions the studio runs in order (a new character, images from the project's
 // image provider, a message for an area's assistant), and a connected agent
-// may also do the work itself with rigkit's MCP tools. Works with the agent
+// may also do the work itself with morshed's MCP tools. Works with the agent
 // or with the project's chat provider. -> {reply, changed, actions, by}
 const COORD_ACTIONS = ['new_character', 'import', 'generate', 'use', 'ask'];
 function coordinatorSchema() {
@@ -532,7 +532,7 @@ function coordinatorSchema() {
     type: 'object',
     properties: {
       reply: { type: 'string', description: 'One to three sentences to the user, in their language: the plan, or what you did, or a question when the request is unclear (then no actions).' },
-      changed: { type: 'array', items: { type: 'string' }, description: 'What you changed yourself with rigkit tools, one short line each; [] if nothing.' },
+      changed: { type: 'array', items: { type: 'string' }, description: 'What you changed yourself with Morshed tools, one short line each; [] if nothing.' },
       choices: { type: 'array', items: { type: 'string' }, description: 'When the reply asks the user something: up to 4 short answers, shown as buttons (e.g. "Yes, set it up", "Not yet"); [] otherwise.' },
       actions: {
         type: 'array',
@@ -586,17 +586,17 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
   const past = history.slice(-8).map((m) => `${m.role === 'user' ? 'User' : 'You'}: ${String(m.text || '').slice(0, 1000)}`).join('\n');
   const agent = set.kind === 'agent';
   const prompt = [
-    'You are the coordinator in the rigkit studio, an app for making animated vector characters (drawn as SVG parts, rigged and animated).',
+    'You are the coordinator in the Morshed studio, an app for making animated vector characters (drawn as SVG parts, rigged and animated).',
     `The project's characters: ${names.join(', ') || 'none yet'}. The user is on ${character ? `"${character}"` : 'no character'}, ${tab || 'generate'} tab${state ? `, state "${state}"` : ''}.`,
     'The studio\'s areas: generate (reference images and style ideas for one character, made by the project\'s image provider), parts (the drawing: move, recolour, redraw, split parts, expressions), animate (states, keys, inputs), behavior (the behavior graph), scenarios (several characters on one stage on a timeline: a script, scenes or narration become one, as an ask action with name and the script as message).',
     'Work that belongs to one area (redrawing or adding parts, a new expression, keying or retiming an animation, a behavior change) goes to that area as an ask action (area, character, message), so it shows in that area\'s chat, the user can follow and steer it there, and it runs at the effort the user set for that area (drawing usually high). Keep for yourself only planning, creating characters, imports and generate. When it isn\'t clear which area, or whether to hand it off, ask the user with choices.',
     'Break the request into actions the studio runs in order: new_character (name, kind), generate (character, prompt, count, reference: one action per style or idea; reference true starts from the chosen image; a new character can be generated for in the same answer), use (character, pick, view, column: set up one view of an image as what Parts draws over, then open Parts; one action per view), ask (area, character, message: an instruction for that area\'s own assistant).',
-    (() => { try { const pv = require('./project').viewsOf(require('path').join(cfg.root || '.', 'rigkit.config.js')); return `The project's views (every character is drawn in these, left to right in a turnaround): ${pv.map((v) => `${v.name} (${v.kind})`).join(', ')}. A generate prompt that describes a turnaround asks for exactly these.`; } catch (e) { return ''; } })(),
+    (() => { try { const pv = require('./project').viewsOf(require('./oldname').config(cfg.root || '.')); return `The project's views (every character is drawn in these, left to right in a turnaround): ${pv.map((v) => `${v.name} (${v.kind})`).join(', ')}. A generate prompt that describes a turnaround asks for exactly these.`; } catch (e) { return ''; } })(),
     gallery ? `What ${character} has to draw from:\n${gallery}` : '',
     'References: when the user names a style, a show, an artist or a real thing to match (\u201cin the style of a cartoon\u201d, \u201clike this costume\u201d), look it up first: find what it really looks like (its technique, palette, shapes) and good reference images, rather than guessing from the name. Propose the best one to three as choices that say where each is from, its size if known and its licence; import (import action: url, licence, message = what it shows) only after the user picks. Then generate with references (the imported ones by file name, plus "chosen" when a photo or a picked image should be followed), saying in the prompt what each reference is for. Use references to learn a style; never copy existing characters.',
     'After images are made, or when a step needs the user\'s say (paid images, which image or view to use), ask in the reply and give the answers as choices; act on the next message.',
     'A choice that costs or downloads says so in its words ("Make 2 more (2 paid images)", "Import the poster (48 KB, from Wikipedia)"). Before moving to the next stage (Generate to Parts, Parts to Animate), ask first and offer a way to look and change ("Change something"); the studio also adds one. Mention which images to check by id (g7:1) so the user can open them big.',
-    agent ? 'You can also do work yourself with rigkit\'s MCP tools on this project (rigkit_new_character, rigkit_generate: images from the project\'s image provider, which is paid; rigkit_parts, rigkit_rig, rigkit_anim, rigkit_behavior, rigkit_source, rigkit_build, rigkit_render_frame). List what you did in "changed", and return actions only for what you leave to the studio. Never draw images yourself: use rigkit_generate or a generate action.' : '',
+    agent ? 'You can also do work yourself with morshed\'s MCP tools on this project (morshed_new_character, morshed_generate: images from the project\'s image provider, which is paid; morshed_parts, morshed_rig, morshed_anim, morshed_behavior, morshed_source, morshed_build, morshed_render_frame). List what you did in "changed", and return actions only for what you leave to the studio. Never draw images yourself: use morshed_generate or a generate action.' : '',
     past ? `The conversation so far:\n${past}` : '',
     motion && agent ? importBrief(motion, character) : '',
     `The user asks: ${text}`,
@@ -607,9 +607,9 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
   if (agent) {
     const AG = require('./agent');
     const effort = require('./assistant').effortNow();
-    const id = AG.submit(set.root, 'chat', { prompt: effort ? `Effort: ${effort} (the user's setting for the coordinator).\n\n${prompt}` : prompt, schema, name: 'rigkit_coordinator', character: character || null, tab: tab || null, ...(effort ? { effort } : {}) }, `coordinator: ${text.slice(0, 60)}`);
+    const id = AG.submit(set.root, 'chat', { prompt: effort ? `Effort: ${effort} (the user's setting for the coordinator).\n\n${prompt}` : prompt, schema, name: 'morshed_coordinator', character: character || null, tab: tab || null, ...(effort ? { effort } : {}) }, `coordinator: ${text.slice(0, 60)}`);
     j = ((await AG.wait(set.root, id, { timeoutMs: 30 * 60000 })) || {}).json || {};
-  } else j = await require('./assistant').ask(set, prompt, schema, 'rigkit_coordinator', null, { search: set.provider === 'openai' });
+  } else j = await require('./assistant').ask(set, prompt, schema, 'morshed_coordinator', null, { search: set.provider === 'openai' });
   const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   const actions = [].concat(j.actions || []).filter((a) => a && COORD_ACTIONS.includes(a.do)).slice(0, 12).map((a) => ({
     do: a.do, name: str(a.name), kind: a.kind === 'topdown' ? 'topdown' : null, character: str(a.character), prompt: str(a.prompt),
@@ -624,17 +624,17 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
 function importBrief(motion, character) {
   const c = JSON.stringify;
   return [
-    `Motion to import onto "${character}": ${motion.label}, given to rigkit_anim from-mocap as ${c(motion.clip)}${motion.state ? `, for the state "${motion.state}"` : ''}. Do the import yourself with rigkit's tools, and look at the result before calling it done:`,
-    `1. Preview: rigkit_anim ${c(['from-mocap', motion.clip, '--view', 'auto', '--keys', '--json'])}. Read its notes: the view picked and why, the parts that weren't seen (they keep their own motion), the touches (hands to the head, face, hips, each other), the face.`,
-    `2. Look: apply it to ${motion.state ? `"${motion.state}"` : 'the state the user named, or a new one named for the motion (rigkit_anim ["new-state", name, "--from", "idle"])'} with --state S --apply (the studio keeps a version from before), rigkit_build, then rigkit_render_frame a few moments and compare with what the person did (a capture's picture is mirrored on the front view: the person's left arm moves the character's arm on screen left).`,
-    '3. Fix what\'s off with the options: --view (side or front), --from/--to seconds to trim, --cycle for one loop of a walk, --loop or --no-loop, --no-face or --no-body, --no-reach (copy the angles only), --no-plant (let planted feet slide), --facing left|right. A part following the wrong body part, or a part that should follow one (a tail, a second pair of arms), is the character\'s limbs: rigkit_anim ["limbs", "--view", v] lists them, ["limbs", part, "forearm L"|"none"|"auto", "--view", v] changes one, ["limbs", part, "whole arm R"] a part and those below it, ["limbs", "setup", "four-legs"|"swap"|"head-body"] the whole body. Limbs are kept for every later import, so change them only when the character\'s build calls for it, and say so.',
-    '4. Apply again with the fixes (it replaces the keys it made), look again, rigkit_build, and say in the reply what you changed and what you couldn\'t fix.',
+    `Motion to import onto "${character}": ${motion.label}, given to morshed_anim from-mocap as ${c(motion.clip)}${motion.state ? `, for the state "${motion.state}"` : ''}. Do the import yourself with Morshed's tools, and look at the result before calling it done:`,
+    `1. Preview: morshed_anim ${c(['from-mocap', motion.clip, '--view', 'auto', '--keys', '--json'])}. Read its notes: the view picked and why, the parts that weren't seen (they keep their own motion), the touches (hands to the head, face, hips, each other), the face.`,
+    `2. Look: apply it to ${motion.state ? `"${motion.state}"` : 'the state the user named, or a new one named for the motion (morshed_anim ["new-state", name, "--from", "idle"])'} with --state S --apply (the studio keeps a version from before), morshed_build, then morshed_render_frame a few moments and compare with what the person did (a capture's picture is mirrored on the front view: the person's left arm moves the character's arm on screen left).`,
+    '3. Fix what\'s off with the options: --view (side or front), --from/--to seconds to trim, --cycle for one loop of a walk, --loop or --no-loop, --no-face or --no-body, --no-reach (copy the angles only), --no-plant (let planted feet slide), --facing left|right. A part following the wrong body part, or a part that should follow one (a tail, a second pair of arms), is the character\'s limbs: morshed_anim ["limbs", "--view", v] lists them, ["limbs", part, "forearm L"|"none"|"auto", "--view", v] changes one, ["limbs", part, "whole arm R"] a part and those below it, ["limbs", "setup", "four-legs"|"swap"|"head-body"] the whole body. Limbs are kept for every later import, so change them only when the character\'s build calls for it, and say so.',
+    '4. Apply again with the fixes (it replaces the keys it made), look again, morshed_build, and say in the reply what you changed and what you couldn\'t fix.',
   ].join('\n');
 }
 
 // The Behavior tab's Save.
 function saveBehavior(entry, doc) {
-  if (!doc || typeof doc !== 'object' || doc['rigkit-behavior'] !== 1 || typeof doc.nodes !== 'object') throw new Error('not a behavior (rigkit-behavior 1 with nodes)');
+  if (!doc || typeof doc !== 'object' || require('./oldname').mark(doc, 'behavior') !== 1 || typeof doc.nodes !== 'object') throw new Error('not a behavior (morshed-behavior 1 with nodes)');
   fs.mkdirSync(path.dirname(entry.file), { recursive: true });
   fs.writeFileSync(entry.file, JSON.stringify(doc, null, 1) + '\n');
   return entry.file;

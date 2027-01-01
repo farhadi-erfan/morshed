@@ -30,7 +30,7 @@
     "extraResources": [
       {
         "from": "..",
-        "to": "rigkit",
+        "to": "morshed",
         "filter": [
           "bin/**",
           "js/**",

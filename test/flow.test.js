@@ -12,15 +12,15 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-flow-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|mocap|rigkit-verify|rigkit-render|characters)([/\\]|$)/.test(f) });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-flow-'));
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|mocap|morshed-verify|morshed-render|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(tmp, '.env'), { force: true });
 const { serve } = require(path.join(tmp, 'js/lib/serve'));
 const TOKEN = 'flow-test-token-0123456789';
 const hasPil = spawnSync('python3', ['-c', 'import PIL']).status === 0;
 
 (async () => {
-  const s = serve({ root: tmp, out: '', port: 0, page: 'editor/studio.html', config: path.join(tmp, 'rigkit.config.js'), mcp: { token: TOKEN } });
+  const s = serve({ root: tmp, out: '', port: 0, page: 'editor/studio.html', config: path.join(tmp, 'morshed.config.js'), mcp: { token: TOKEN } });
   await new Promise((ok) => s.on('listening', ok));
   const B = `http://127.0.0.1:${s.address().port}`;
   try {
@@ -51,21 +51,21 @@ const hasPil = spawnSync('python3', ['-c', 'import PIL']).status === 0;
     const ok = (r) => { assert.ok(r && !r.isError, r && r.content && r.content[0].text); return r.content[0].text; };
 
     // 1. The agent makes a character: the studio lists it, the page hears it.
-    ok(await tool('rigkit_new_character', { name: 'shir' }));
+    ok(await tool('morshed_new_character', { name: 'shir' }));
     const listed = await (await fetch(`${B}/studio/characters`)).json();
     assert.ok(listed.some((c) => c.name === 'shir'), 'the studio lists the new character');
     const made = await waitFor((c) => c.type === 'character' && c.character === 'shir', 'character');
     assert.strictEqual(made.by, 'mcp');
 
     // 2. The agent generates (placeholder, free) into its gallery.
-    ok(await tool('rigkit_generate', { character: 'shir', prompt: 'a lion, front and side', count: 1, provider: 'placeholder' }));
+    ok(await tool('morshed_generate', { character: 'shir', prompt: 'a lion, front and side', count: 1, provider: 'placeholder' }));
     const g = await waitFor((c) => c.type === 'generated' && c.character === 'shir', 'generated');
     const rec = await (await fetch(`${B}/source/${encodeURIComponent(g.dir)}`)).json();
     assert.strictEqual(rec.generations.length, 1, 'the Generate page sees the run');
 
     // 3. A reference, set up by the agent: Parts can show it.
     if (hasPil) {
-      ok(await tool('rigkit_reference', { character: 'shir', pick: `${g.id}:1`, view: 'front', column: '1/2' }));
+      ok(await tool('morshed_reference', { character: 'shir', pick: `${g.id}:1`, view: 'front', column: '1/2' }));
       await waitFor((c) => c.type === 'reference' && c.character === 'shir', 'reference');
       const img = await fetch(`${B}/edit/${encodeURIComponent(g.dir)}/reference-image`);
       assert.strictEqual(img.status, 200, 'Parts gets the reference image');

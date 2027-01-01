@@ -12,7 +12,7 @@
 //              "shapes": {"blink": "Blink"}}}
 //   scenario     its title;  actor, effect, nest: their "label"
 //   node         a behavior node's "label"
-//   input, action, event, var   rigkit.project.json "labels": {"actions": {...}}
+//   input, action, event, var   morshed.project.json "labels": {"actions": {...}}
 //
 // Until a label is set, the label is made from the key ("walkTired" -> "Walk tired").
 'use strict';
@@ -217,12 +217,12 @@ function rekey(ctx, kind, key, to, of = {}) {
   } else if (kind === 'state') {
     const ch = charOf(cfg, of.character), poses = E().read(ch, 'poses'), code = require('./config').setupFor(cfg, ch, { edits: false });
     const fromCode = Object.keys(typeof code.states === 'function' ? code.states(ch.options || {}) : code.states || {});
-    if (fromCode.includes(from)) throw new Error(`the animation "${from}" comes from the project's code (its preset or rigkit.config.js): give it a label instead`);
+    if (fromCode.includes(from)) throw new Error(`the animation "${from}" comes from the project's code (its preset or morshed.config.js): give it a label instead`);
     if (poses[from]) { const np = swapKey(poses, from, to); for (const e of Object.values(np)) if (e && e.after === from) e.after = to; E().write(ch, 'poses', np); changed.push('poses.json'); }
     setMore(ch, (m) => { if (m.states && m.states[from]) m.states = swapKey(m.states, from, to); });
     changed.push(...eachActorOf(cfgFile, ch.name, (a) => { let h = false; for (const c of a.clips || []) if (c.state === from) { c.state = to; h = true; } return h; }));
     changed.push(...eachStateStep(cfg, ch, (stp) => (stp.state === from ? ((stp.state = to), true) : false)));
-    warnings.push(`code outside rigkit that plays it by its old key (setState('${from}')) won't follow`);
+    warnings.push(`code outside morshed that plays it by its old key (setState('${from}')) won't follow`);
   } else if (kind === 'expression' || kind === 'option') {
     const ch = charOf(cfg, of.character), ex = E().read(ch, 'expressions');
     const g = kind === 'expression' ? from : resolve(of.expression, list(ctx, 'expression', of), 'expression');
@@ -290,12 +290,12 @@ function validateLabels(labels) {
   }
 }
 
-const USAGE = `rigkit label <kind> [where] <key or label> "<new label>"   rename: sets the label (the key, and everything using it, stay)
+const USAGE = `morshed label <kind> [where] <key or label> "<new label>"   rename: sets the label (the key, and everything using it, stay)
   kinds and where:  character <c> | part|state|expression|shape <character> <x> | option <character> <expression> <x>
                     scenario <s> | actor <scenario> <x> | node [behavior] <x> | input|action|event|var <x>
   an empty label ("") goes back to the one made from the key
-rigkit labels [character] [--json]   every key and its label
-rigkit rekey <kind> [where] <key or label> <new-key>   changes a key on purpose: every file that uses it is rewritten
+morshed labels [character] [--json]   every key and its label
+morshed rekey <kind> [where] <key or label> <new-key>   changes a key on purpose: every file that uses it is rewritten
   (parts, states, expressions, options, scenarios, actors, behavior nodes; the label stays what people saw)`;
 
 module.exports = { KINDS, MAX, REKEYABLE, keyFor, resolve, made, list, setLabel, rekey, all, validateLabels, USAGE };

@@ -2,7 +2,7 @@
 // Angles in degrees (positive = clockwise), offsets in rig units
 // (1 unit = 5 stage px), 60 frames a second.
 //
-// options per character (rigkit.config.js):
+// options per character (morshed.config.js):
 //   lid   rig units a lid travels to close the eye fully
 //   look  how far pupils travel for lookX / lookY
 'use strict';

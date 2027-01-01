@@ -6,7 +6,7 @@
 // timeline) and cropped (a box on the picture, moved and resized by its edges, or
 // fitted to the person: only that part is tracked, for a shot with other people
 // in it). A trim alone cuts what was tracked; a new crop tracks again. RigCapture.open({face}) -> a take (posetake.js) or null.
-// rigkit capture (videotrack.js) runs the same load() and track() headless.
+// morshed capture (videotrack.js) runs the same load() and track() headless.
 (function () {
   'use strict';
   const VER = '1.5.0';
@@ -21,7 +21,7 @@
   const GRIPS = [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]];
   let tracker = null; // {pose, face}, made once
 
-  // urls: where the tracker comes from (rigkit capture serves its cached copy); delegates: tried in order.
+  // urls: where the tracker comes from (morshed capture serves its cached copy); delegates: tried in order.
   async function load(say, { urls = URLS, delegates = ['GPU', 'CPU'] } = {}) {
     if (tracker) return tracker;
     if (say) say('Loading the tracker (the first time downloads about 20 MB)…');
@@ -297,7 +297,7 @@
           const blob = r0.mr ? await new Promise((ok) => { r0.mr.onstop = () => ok(new Blob(r0.chunks, { type: r0.mr.mimeType || 'video/webm' })); r0.mr.stop(); }) : null;
           const n = rec.frames.length, secs = n ? rec.frames[n - 1].t : 0;
           // The picture was shown mirrored; the take keeps it as the camera saw it.
-          take = n > 5 ? { 'rigkit-pose': 1, fps: Math.round((n - 1) / Math.max(secs, 0.1)), width: video.videoWidth, height: video.videoHeight, source: 'webcam', frames: rec.frames } : null;
+          take = n > 5 ? { 'morshed-pose': 1, fps: Math.round((n - 1) / Math.max(secs, 0.1)), width: video.videoWidth, height: video.videoHeight, source: 'webcam', frames: rec.frames } : null;
           tracked = take && { take, from: 0, to: secs, box: null, face: withFace() };
           rec = null; $('[data-k=rec]').textContent = 'Record again';
           const body = take ? take.frames.filter((f) => f.w).length : 0, faces = take ? take.frames.filter((f) => f.f).length : 0;
@@ -535,7 +535,7 @@
         }
         busy = false; $('[data-k=track]').disabled = false;
         const body = frames.filter((x) => x.w).length, faces = frames.filter((x) => x.f).length;
-        take = { 'rigkit-pose': 1, fps: RATE, width: W, height: H, source: flip ? 'webcam' : 'video', name, frames };
+        take = { 'morshed-pose': 1, fps: RATE, width: W, height: H, source: flip ? 'webcam' : 'video', name, frames };
         tracked = { take, from: a, to: b, box: box && box.slice(), face };
         $('[data-k=use]').disabled = !(body || faces);
         say(body || faces ? `${(b - a).toFixed(1)} s: a body in ${Math.round((body / frames.length) * 100)}%, a face in ${Math.round((faces / frames.length) * 100)}%. Play it back to check, then Use it.` : 'No person found there: try a box round them, or another part of the video.');

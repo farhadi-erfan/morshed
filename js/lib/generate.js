@@ -1,4 +1,4 @@
-// Built-in image generators for `rigkit source generate` and the editor's
+// Built-in image generators for `morshed source generate` and the editor's
 // Source page. Each takes {prompt, count, reference (an image path or null),
 // out (a folder), shape ('portrait' | 'landscape' | 'square')} and writes image
 // files into `out` (PNG from OpenAI, JPEG from Gemini), the same contract as a
@@ -9,12 +9,12 @@
 //   placeholder  test cards, no network, no key (templates/generate-placeholder.py)
 //
 // Keys come only from the environment, or from a .env file next to
-// rigkit.config.js that the user creates (and git-ignores). rigkit never
+// morshed.config.js that the user creates (and git-ignores). morshed never
 // writes a key anywhere, and error messages have it redacted.
 //
 // Models default to the ones the providers' docs recommend for new work (as of
-// rigkit 0.4.0); override with RIGKIT_OPENAI_MODEL / RIGKIT_GEMINI_MODEL or
-// --model. RIGKIT_OPENAI_BASE_URL / RIGKIT_GEMINI_BASE_URL point a provider at
+// morshed 0.4.0); override with MORSHED_OPENAI_MODEL / MORSHED_GEMINI_MODEL or
+// --model. MORSHED_OPENAI_BASE_URL / MORSHED_GEMINI_BASE_URL point a provider at
 // another server (a proxy, or a mock in tests).
 //
 // Real calls cost the user money: each alternative is one image.
@@ -23,8 +23,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PROVIDERS = {
-  openai: { key: 'OPENAI_API_KEY', model: 'RIGKIT_OPENAI_MODEL', defaultModel: 'gpt-image-2.6-sunburst', max: 10, paid: true, label: 'OpenAI (GPT Image)' },
-  gemini: { key: 'GEMINI_API_KEY', model: 'RIGKIT_GEMINI_MODEL', defaultModel: 'gemini-nano-banana-2.1', max: 8, paid: true, label: 'Google Gemini (Nano Banana)' },
+  openai: { key: 'OPENAI_API_KEY', model: 'MORSHED_OPENAI_MODEL', defaultModel: 'gpt-image-2.6-sunburst', max: 10, paid: true, label: 'OpenAI (GPT Image)' },
+  gemini: { key: 'GEMINI_API_KEY', model: 'MORSHED_GEMINI_MODEL', defaultModel: 'gemini-nano-banana-2.1', max: 8, paid: true, label: 'Google Gemini (Nano Banana)' },
   placeholder: { key: null, model: null, defaultModel: 'cards', max: 8, paid: false, label: 'Placeholder cards (no AI, for trying the flow)' },
 };
 
@@ -38,7 +38,7 @@ function loadEnv(dir) {
 }
 
 // KEY=value lines from one file into process.env (names already set win).
-// Used for a project's .env, `env:` in rigkit.config.js and `rigkit editor --env`.
+// Used for a project's .env, `env:` in morshed.config.js and `morshed editor --env`.
 function loadEnvFile(f) {
   if (!f || !fs.existsSync(f)) return null;
   for (const line of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
@@ -48,6 +48,7 @@ function loadEnvFile(f) {
     if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
     if (process.env[m[1]] == null) process.env[m[1]] = v;
   }
+  require('./oldname').adopt();
   return f;
 }
 
@@ -101,8 +102,8 @@ const mimeOf = (f) => ({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'im
 async function openai({ prompt, count, reference, references, out, shape, model, quality }) {
   const refs = references && references.length ? references : reference ? [reference] : [];
   const key = keyFor('openai');
-  const base = (process.env.RIGKIT_OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
-  model = model || process.env.RIGKIT_OPENAI_MODEL || PROVIDERS.openai.defaultModel;
+  const base = (process.env.MORSHED_OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+  model = model || process.env.MORSHED_OPENAI_MODEL || PROVIDERS.openai.defaultModel;
   const body = { model, prompt, n: Math.min(count, PROVIDERS.openai.max), size: SIZES.openai[shape] || 'auto', output_format: 'png' };
   if (quality) body.quality = quality; // low is the cheapest
   let url = `${base}/images/generations`;
@@ -127,8 +128,8 @@ async function openai({ prompt, count, reference, references, out, shape, model,
 async function gemini({ prompt, count, reference, references, out, shape, model }) {
   const refs = references && references.length ? references : reference ? [reference] : [];
   const key = keyFor('gemini');
-  const base = (process.env.RIGKIT_GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
-  model = model || process.env.RIGKIT_GEMINI_MODEL || PROVIDERS.gemini.defaultModel;
+  const base = (process.env.MORSHED_GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
+  model = model || process.env.MORSHED_GEMINI_MODEL || PROVIDERS.gemini.defaultModel;
   const parts = [{ text: prompt }];
   for (const f of refs) parts.push({ inline_data: { mime_type: mimeOf(f), data: fs.readFileSync(f).toString('base64') } });
   const body = { contents: [{ parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: SIZES.gemini[shape] || '1:1' } } };
@@ -158,7 +159,7 @@ async function gemini({ prompt, count, reference, references, out, shape, model 
 async function placeholder({ prompt, count, reference, references, out }) {
   const { spawnSync } = require('child_process');
   const r = spawnSync('python3', [path.join(__dirname, '..', '..', 'templates', 'generate-placeholder.py')], {
-    encoding: 'utf8', env: { ...process.env, RIGKIT_PROMPT: prompt, RIGKIT_COUNT: String(count), RIGKIT_OUT: out, RIGKIT_REFERENCE: reference || '', RIGKIT_REFERENCES: (references || []).join('\n') },
+    encoding: 'utf8', env: require('./oldname').both({ ...process.env, MORSHED_PROMPT: prompt, MORSHED_COUNT: String(count), MORSHED_OUT: out, MORSHED_REFERENCE: reference || '', MORSHED_REFERENCES: (references || []).join('\n') }),
   });
   if (r.status !== 0) throw new Error('the placeholder generator failed (needs python3 with pillow): ' + (r.stderr || '').trim().slice(-300));
   return { files: fs.readdirSync(out).sort().map((f) => path.join(out, f)), model: 'cards' };
@@ -166,7 +167,7 @@ async function placeholder({ prompt, count, reference, references, out }) {
 
 const RUN = { openai, gemini, placeholder };
 
-// The request rigkit's drawing step works best from. kind: 'biped' (front +
+// The request morshed's drawing step works best from. kind: 'biped' (front +
 // side) or 'topdown' (down, up, side). description: the user's own words.
 // styled: the user gave the style (style references, or their own words
 // about it), so the sheet keeps only what makes it easy to draw from.

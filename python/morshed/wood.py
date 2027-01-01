@@ -1,8 +1,8 @@
 """Painted wood: cut-out boards with a bare edge, a worn coat of paint and
-brush strokes, all drawn as shapes. Every part of rigkit's starter character is
+brush strokes, all drawn as shapes. Every part of morshed's starter character is
 made with it.
 
-    from rigkit.wood import wood, dab
+    from morshed.wood import wood, dab
     'head': wood('M10 10 ... Z', '#7E1220', seed=8, angle=30)
 """
 import math

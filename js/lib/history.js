@@ -1,6 +1,6 @@
 // A project file's history, as edits (barare.js keeps every change): list
 // them, undo one, or take the whole project back to how it was after one.
-// Used by `rigkit history`, the studio's History window and the rigkit_history
+// Used by `morshed history`, the studio's History window and the morshed_history
 // agent tool. A project kept in folders has no such history (git and a
 // character's versions cover it).
 'use strict';
@@ -10,11 +10,11 @@ const B = require('./barare');
 const W = require('./workcopy');
 
 // The project file behind a folder: the project's own folder, or its working
-// copy (.rigkit/work). -> its path, or null for a project kept in folders.
+// copy (.morshed/work). -> its path, or null for a project kept in folders.
 function fileFor(dir) {
   let d = path.resolve(dir);
-  if (path.basename(d) === 'work' && path.basename(path.dirname(d)) === '.rigkit') d = path.dirname(path.dirname(d));
-  try { return W.find(d, process.env.RIGKIT_PROJECT_FILE ? path.resolve(process.env.RIGKIT_PROJECT_FILE) : undefined); } catch (e) { return null; }
+  if (path.basename(d) === 'work' && require('./oldname').isState(path.dirname(d))) d = path.dirname(path.dirname(d));
+  try { return W.find(d, process.env.MORSHED_PROJECT_FILE ? path.resolve(process.env.MORSHED_PROJECT_FILE) : undefined); } catch (e) { return null; }
 }
 
 const NOT_A_FILE = 'History is kept for a project saved as one project file; this project is kept in folders (its characters\u2019 versions and git keep its past).';
@@ -27,7 +27,7 @@ function who(by) {
   if (b === 'undo') return 'undo';
   if (b === 'back') return 'going back';
   if (/migrate/.test(b)) return 'making the project file';
-  return b === 'cli' ? 'a rigkit command' : `a rigkit command (${b})`;
+  return b === 'cli' ? 'a morshed command' : `a morshed command (${b})`;
 }
 
 const when = (at) => new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -41,7 +41,7 @@ function run(file, args = [], { by, limit = 30 } = {}) {
   if (sub === 'list') {
     const edits = p.edits({ limit });
     const text = edits.length ? edits.map((e) => `${String(e.id).padStart(6)}  ${when(e.at)}  ${who(e.by)}: ${e.paths.slice(0, 4).join(', ')}${e.paths.length > 4 ? ` and ${e.paths.length - 4} more` : ''}`).join('\n')
-      + '\n\nrigkit history undo <id> undoes one edit; rigkit history back <id> takes the whole project back to just after it.' : 'No edits yet.';
+      + '\n\nmorshed history undo <id> undoes one edit; morshed history back <id> takes the whole project back to just after it.' : 'No edits yet.';
     return { text, data: edits.map((e) => ({ ...e, who: who(e.by) })) };
   }
   if (sub === 'undo') {
@@ -53,11 +53,11 @@ function run(file, args = [], { by, limit = 30 } = {}) {
     return { text: `${e.by === 'undo' ? 'Redid what that undo took back' : `Undid ${who(e.by)}\u2019s edit of ${when(e.at)}`}: ${r.undone.join(', ') || 'nothing left to change'}${r.skipped.length ? `. Changed again since, so left as they are: ${r.skipped.join(', ')}` : ''}.${out}`, data: r };
   }
   if (sub === 'back') {
-    if (!id) throw new Error('back takes an edit\u2019s id (rigkit history lists them)');
+    if (!id) throw new Error('back takes an edit\u2019s id (morshed history lists them)');
     const e = p.edit(Number(id));
     const r = p.back(Number(id));
     const out = sync(file, by);
-    return { text: r.changed.length ? `The project is back to just after ${who(e.by)}\u2019s edit of ${when(e.at)} (${r.changed.length} changed: ${r.changed.slice(0, 6).join(', ')}${r.changed.length > 6 ? '\u2026' : ''}). Undo that with rigkit history undo.${out}` : 'The project is already like that.', data: r };
+    return { text: r.changed.length ? `The project is back to just after ${who(e.by)}\u2019s edit of ${when(e.at)} (${r.changed.length} changed: ${r.changed.slice(0, 6).join(', ')}${r.changed.length > 6 ? '\u2026' : ''}). Undo that with morshed history undo.${out}` : 'The project is already like that.', data: r };
   }
   throw new Error('history: list, undo [id] or back <id>');
 }

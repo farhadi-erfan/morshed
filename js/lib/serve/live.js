@@ -69,7 +69,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
     building = true;
     const next = (i, failed) => {
       if (i === names.length) { building = false; tell({ built: [...built, ...names.filter((n) => !failed.some((x) => x.name === n))], ...(failed.length ? { failed } : {}) }); if (due.size) buildSoon(); return; }
-      require('child_process').execFile(process.execPath, [path.join(KIT, 'bin', 'rigkit.js'), 'build', '--config', config, '--only', names[i]], { cwd: path.dirname(config), env: { ...process.env, RIGKIT_INSIDE: '1' }, maxBuffer: 1 << 26 },
+      require('child_process').execFile(process.execPath, [path.join(KIT, 'bin', 'morshed.js'), 'build', '--config', config, '--only', names[i]], { cwd: path.dirname(config), env: { ...process.env, MORSHED_INSIDE: '1' }, maxBuffer: 1 << 26 },
         (e, so, se) => next(i + 1, e ? [...failed, { name: names[i], error: String(se || e.message).trim().split('\n').pop().slice(0, 300) }] : failed));
     };
     next(0, []);
@@ -119,7 +119,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
   };
   return (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-    res.write(': rigkit live updates\n\n');
+    res.write(': morshed live updates\n\n');
     res.write(`data: ${JSON.stringify({ hello: BOOT })}\n\n`); // which run of the studio's server this is
     res.write(`data: ${JSON.stringify({ agent: agentNow().a })}\n\n`);
     clients.add(res);

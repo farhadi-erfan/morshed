@@ -1,4 +1,4 @@
-// A hosted studio (rigkit editor --repo) on a project kept as one file: a save
+// A hosted studio (morshed editor --repo) on a project kept as one file: a save
 // lands in the project file on the draft branch and nothing else does, other
 // people's pushes merge into it document by document, a real clash goes to a
 // rescue branch, the base's changes are followed live, and SIGTERM saves first.
@@ -9,18 +9,18 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
-const ROOT = path.join(__dirname, '..'), BIN = path.join(ROOT, 'bin', 'rigkit.js');
+const ROOT = path.join(__dirname, '..'), BIN = path.join(ROOT, 'bin', 'morshed.js');
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const G = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const ID = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
 const RK = (cwd, ...a) => execFileSync(process.execPath, [BIN, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-hosted-')));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-hosted-')));
 const folder = path.join(tmp, 'folder'), seed = path.join(tmp, 'seed'), bare = path.join(tmp, 'remote.git');
 const FILE = 'art.barare', PARTS = 'characters/cat/edits/parts.json', PIVOTS = 'cat/edits/pivots';
 fs.mkdirSync(path.join(folder, 'characters'), { recursive: true }); fs.mkdirSync(seed);
 fs.cpSync(path.join(ROOT, 'examples', 'cat'), path.join(folder, 'characters', 'cat'), { recursive: true, filter: (f) => !/[/\\]edits([/\\]|$)/.test(f) });
-fs.writeFileSync(path.join(folder, 'rigkit.config.js'), "module.exports = { ...require('rigkit/presets/biped'), characters: [{ rig: 'characters/cat/cat.rig.json' }], out: 'rigkit-build' };\n");
+fs.writeFileSync(path.join(folder, 'morshed.config.js'), "module.exports = { ...require('morshed/presets/biped'), characters: [{ rig: 'characters/cat/cat.rig.json' }], out: 'morshed-build' };\n");
 RK(folder, 'migrate', '.', '--out', path.join(seed, FILE));
 G(tmp, 'init', '--quiet', '--bare', bare);
 fs.writeFileSync(path.join(seed, 'README.md'), 'one file\n');
@@ -34,7 +34,7 @@ function otherEdit(branch, change) {
   G(tmp, 'clone', '--quiet', '--branch', branch, bare, o);
   execFileSync(process.execPath, ['-e', `
     const B = require(${JSON.stringify(path.join(ROOT, 'js/lib/barare.js'))}), p = B.open(${JSON.stringify(path.join(o, FILE))});
-    let j = {}; try { j = JSON.parse(p.get(${JSON.stringify(PARTS)}, { as: 'buffer' }).data); } catch (e) { j = { 'rigkit-parts': 1, parts: {} }; }
+    let j = {}; try { j = JSON.parse(p.get(${JSON.stringify(PARTS)}, { as: 'buffer' }).data); } catch (e) { j = { 'morshed-parts': 1, parts: {} }; }
     (${change})(j); p.put(${JSON.stringify(PARTS)}, JSON.stringify(j, null, 2) + '\\n', { by: 'other' }); p.close();`]);
   G(o, 'add', '-A'); G(o, ...ID, 'commit', '--quiet', '-m', 'other'); G(o, 'push', '--quiet', 'origin', branch);
 }
@@ -47,7 +47,7 @@ function read(branch) {
 // (Run from a folder with a project file of its own: the clone's is the one opened.)
 async function editor(draft, { debounce = 600000, follow = 0 } = {}) {
   const port = 20000 + Math.floor(Math.random() * 5000);
-  const p = spawn(process.execPath, [BIN, 'editor', '--repo', bare, '--branch', 'main', '--draft-branch', draft, '--workdir', path.join(tmp, 'wc-' + draft.replace(/\W/g, '-')), '--port', String(port)], { env: { ...process.env, GITHUB_TOKEN: '', RIGKIT_GITHUB_TOKEN: '', RIGKIT_SYNC_DEBOUNCE_MS: String(debounce), RIGKIT_FOLLOW_MS: String(follow) }, cwd: seed, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, [BIN, 'editor', '--repo', bare, '--branch', 'main', '--draft-branch', draft, '--workdir', path.join(tmp, 'wc-' + draft.replace(/\W/g, '-')), '--port', String(port)], { env: { ...process.env, GITHUB_TOKEN: '', MORSHED_GITHUB_TOKEN: '', MORSHED_SYNC_DEBOUNCE_MS: String(debounce), MORSHED_FOLLOW_MS: String(follow) }, cwd: seed, stdio: ['ignore', 'pipe', 'pipe'] });
   const e = { p, out: '', url: `http://127.0.0.1:${port}`, dir: path.join(tmp, 'wc-' + draft.replace(/\W/g, '-')) };
   p.stdout.on('data', (d) => (e.out += d)); p.stderr.on('data', (d) => (e.out += d));
   e.exit = new Promise((ok) => p.on('exit', ok));
@@ -70,7 +70,7 @@ const running = [];
   await e.save({ tail: [20, 100] });
   st = await e.sync();
   assert.strictEqual(st.state, 'synced', JSON.stringify(st) + e.out);
-  assert.deepStrictEqual(G(bare, 'diff', '--name-only', 'main', 'studio/a').split('\n').filter((f) => !f.startsWith('rigkit-build/')), [FILE]);
+  assert.deepStrictEqual(G(bare, 'diff', '--name-only', 'main', 'studio/a').split('\n').filter((f) => !f.startsWith('morshed-build/')), [FILE]);
   assert.deepStrictEqual(read('studio/a').tail, [20, 100]);
   assert.strictEqual(G(bare, 'rev-parse', 'main'), main);
 
@@ -81,7 +81,7 @@ const running = [];
   assert.strictEqual(st.state, 'synced', JSON.stringify(st) + e.out);
   let got = read('studio/a');
   assert.deepStrictEqual([got.tail, got.head], [[21, 100], [60, 50]]);
-  const local = () => JSON.parse(fs.readFileSync(path.join(e.dir, '.rigkit', 'work', PARTS), 'utf8')).pivots;
+  const local = () => JSON.parse(fs.readFileSync(path.join(e.dir, '.morshed', 'work', PARTS), 'utf8')).pivots;
   assert.deepStrictEqual(local().head, [60, 50], 'the studio kept its old copy');
 
   // 3. The same field changed on both sides: a rescue branch, nothing overwritten.

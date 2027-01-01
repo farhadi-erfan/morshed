@@ -10,6 +10,6 @@ const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]+)?|\.npmrc|\.n
 const isSecret = (rel) => SECRET.test(String(rel).split(path.sep).join('/'));
 
 // The folder a project file sits in, when this process works on one's working copy.
-const projectFolder = () => (process.env.RIGKIT_PROJECT_FILE ? path.dirname(process.env.RIGKIT_PROJECT_FILE) : null);
+const projectFolder = () => (process.env.MORSHED_PROJECT_FILE ? path.dirname(process.env.MORSHED_PROJECT_FILE) : null);
 
 module.exports = { isSecret, projectFolder };

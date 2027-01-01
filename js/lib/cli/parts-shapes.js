@@ -1,4 +1,4 @@
-// rigkit parts: where parts are and their shapes (layout and drawing order, paths, key shapes, pictures).
+// morshed parts: where parts are and their shapes (layout and drawing order, paths, key shapes, pictures).
 'use strict';
 const OPS = require('../ops');
 const PE = require('../partedits');
@@ -72,9 +72,9 @@ function layoutParts({ cfg, ch, charDir, opt, pos, say, sub }) {
     const pe = PE.read(charDir);
     pe.drawRules = { ...(pe.drawRules || {}), [p.node.name]: rule };
     f = PE.write(charDir, pe);
-    return say(`draw rule: ${p.node.name} ${rule.above ? 'above' : 'below'} ${rule.above || rule.below} (outside its group: it still moves with ${p.parent ? p.parent.name : 'its group'}); saved to ${rel(f)}. rigkit build puts it in the app.`);
+    return say(`draw rule: ${p.node.name} ${rule.above ? 'above' : 'below'} ${rule.above || rule.below} (outside its group: it still moves with ${p.parent ? p.parent.name : 'its group'}); saved to ${rel(f)}. morshed build puts it in the app.`);
   }
-  return say(`${sub === 'order' ? 'restacked' : sub === 'move' ? 'moved' : sub === 'scale' ? 'scaled' : sub === 'mirror' ? 'mirrored' : 'rotated'} ${p.node.name}${p.files.length > 1 ? ` (${p.files.length} runs)` : ''}; saved to ${f ? rel(f) : 'edits (no change from draw.py)'}. rigkit build puts it in the app.`);
+  return say(`${sub === 'order' ? 'restacked' : sub === 'move' ? 'moved' : sub === 'scale' ? 'scaled' : sub === 'mirror' ? 'mirrored' : 'rotated'} ${p.node.name}${p.files.length > 1 ? ` (${p.files.length} runs)` : ''}; saved to ${f ? rel(f) : 'edits (no change from draw.py)'}. morshed build puts it in the app.`);
 }
 
 // Path editing (the shape editor's Edit points): one path's data; and the
@@ -83,7 +83,7 @@ function pathPart({ cfg, ch, charDir, opt, pos, say }) {
   const p = findPart(cfg, ch, pos[2]);
   if (p.files.length !== 1) throw new Error(`${pos[2]} is drawn in ${p.files.length} runs (${p.files.join(', ')}): name one`);
   const file = p.files[0], i = pos[3];
-  if (i === undefined || !/^\d+$/.test(i)) throw new Error(`path <part> <path number> --d "M..." (rigkit parts ${ch.name} paths ${file} lists them, with their data)`);
+  if (i === undefined || !/^\d+$/.test(i)) throw new Error(`path <part> <path number> --d "M..." (morshed parts ${ch.name} paths ${file} lists them, with their data)`);
   if (opt.d === undefined || opt.d === true) throw new Error('path: --d "M... " (SVG path data, the part\'s stage pixels)');
   // --expression <name>: edit the part's look for some states only (a shape
   // variant, made from its art if new); --state shows it in that state.
@@ -91,18 +91,18 @@ function pathPart({ cfg, ch, charDir, opt, pos, say }) {
     if (opt.expression === true) throw new Error('--expression <name>: the look\'s name (pounce)');
     const v = OPS.makeVariant(cfg, ch, file, String(opt.expression), { state: opt.state && opt.state !== true ? String(opt.state) : null });
     const f = OPS.setPathD(charDir, v.name, +i, String(opt.d));
-    return say(`${file} path ${i} in the "${v.option}" look only${v.created ? ' (new: a copy of the part to start from)' : ''}; saved to ${rel(f)}.${v.state ? ` ${v.state} shows it.` : ` No state shows it yet (rigkit parts ${ch.name} variant ${file} ${v.option} --state <state>).`} rigkit build puts it in the app.`);
+    return say(`${file} path ${i} in the "${v.option}" look only${v.created ? ' (new: a copy of the part to start from)' : ''}; saved to ${rel(f)}.${v.state ? ` ${v.state} shows it.` : ` No state shows it yet (morshed parts ${ch.name} variant ${file} ${v.option} --state <state>).`} morshed build puts it in the app.`);
   }
   // --key <name>: move the points of a key shape (a dynamic layer's), made from the part if new.
   if (opt.key !== undefined) {
     if (opt.key === true) throw new Error('--key <name>: the key shape\'s name (open)');
     const k = OPS.makeKey(cfg, ch, file, String(opt.key));
     const f = OPS.setPathD(charDir, k.name, +i, String(opt.d));
-    return say(`${file} path ${i} in its "${k.key}" key shape${k.created ? ' (new: a copy of the part to start from)' : ''}; saved to ${rel(f)}. Keep the same points (move them, don't add or remove); key how much shows with rigkit anim ${ch.name} key <state> <part> --at <t> --shape ${k.key}:1`);
+    return say(`${file} path ${i} in its "${k.key}" key shape${k.created ? ' (new: a copy of the part to start from)' : ''}; saved to ${rel(f)}. Keep the same points (move them, don't add or remove); key how much shows with morshed anim ${ch.name} key <state> <part> --at <t> --shape ${k.key}:1`);
   }
   if (opt.state !== undefined) throw new Error('--state goes with --expression <name> (the look that state shows)');
   const f = OPS.setPathD(charDir, file, +i, String(opt.d));
-  return say(`${file} path ${i}: new outline in every state; saved to ${rel(f)}. Its shapes are now this edit, not draw.py's (rigkit parts ${ch.name} revert ${file} goes back). rigkit build puts it in the app.`);
+  return say(`${file} path ${i}: new outline in every state; saved to ${rel(f)}. Its shapes are now this edit, not draw.py's (morshed parts ${ch.name} revert ${file} goes back). morshed build puts it in the app.`);
 }
 
 function keyPart({ cfg, ch, charDir, opt, pos, say }) {
@@ -112,7 +112,7 @@ function keyPart({ cfg, ch, charDir, opt, pos, say }) {
   if (!name) throw new Error('key <part> <name> [--drop]: a key shape of the part (a dynamic layer: open, smile...), a copy of its drawing whose points you move');
   if (opt.drop) { const n = OPS.dropKey(cfg, ch, file, name); return say(`dropped ${n} and its keys`); }
   const k = OPS.makeKey(cfg, ch, file, name);
-  return say(`${file}: key shape ${k.key}${k.created ? ` made (${rel(require('../partedits').svgOf(charDir, k.name))}, a copy of ${file}: move its points, keep their number)` : ' exists'}. Edit it: rigkit parts ${ch.name} path ${pos[2]} <i> --d "M..." --key ${k.key}; show it: rigkit anim ${ch.name} key <state> <part> --at <t> --shape ${k.key}:1`);
+  return say(`${file}: key shape ${k.key}${k.created ? ` made (${rel(require('../partedits').svgOf(charDir, k.name))}, a copy of ${file}: move its points, keep their number)` : ' exists'}. Edit it: morshed parts ${ch.name} path ${pos[2]} <i> --d "M..." --key ${k.key}; show it: morshed anim ${ch.name} key <state> <part> --at <t> --shape ${k.key}:1`);
 }
 
 // A picture put in a part (a drawing as shapes, pixels as they are), or one that's there turned into shapes.
@@ -123,7 +123,7 @@ function picturePart({ cfg, ch, charDir, opt, pos, sub }) {
   let r;
   if (sub === 'picture') {
     if (!pos[3]) throw new Error(`picture <part> <file, or one of the project's pictures> [--as shapes|picture] [--colors 8] [--x --y --width]`);
-    const got = PX.read(opt.config ? path.resolve(opt.config) : path.join(cfg.root, 'rigkit.config.js'), pos[3]);
+    const got = PX.read(opt.config ? path.resolve(opt.config) : require('../oldname').config(cfg.root), pos[3]);
     r = PX.put(svg, got.data, got.ext, { as: opt.as || 'auto', colors, x: opt.x ? num(opt.x, 'x') : undefined, y: opt.y ? num(opt.y, 'y') : undefined, width: opt.width ? num(opt.width, 'width') : undefined });
   } else {
     const has = PX.inside(svg).map((x) => x.path), i = pos[3] === undefined && has.length === 1 ? has[0] : +pos[3];

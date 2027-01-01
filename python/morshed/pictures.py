@@ -1,15 +1,15 @@
 """Pictures as art: any SVG as shapes that can be edited, pixels as a picture
 that stays sharp, and pixels turned into shapes.
 
-    svg_art(text, x, y, w, h)      an SVG, filling the box, as rigkit art
+    svg_art(text, x, y, w, h)      an SVG, filling the box, as morshed art
     picture_art(data, ext, ...)    a pixel picture, kept as it is
     traced_art(data, ...)          a pixel picture, drawn again in flat shapes
 
-Art is what the rest of rigkit draws: <path> tags with absolute M, L, C and Z,
+Art is what the rest of morshed draws: <path> tags with absolute M, L, C and Z,
 and for a picture an <image> followed by the empty path that is its box.
 
 An SVG's shapes, groups, transforms, styles and re-used symbols all become
-plain paths. What rigkit has no shape for (a gradient, a filter, text, a mask)
+plain paths. What morshed has no shape for (a gradient, a filter, text, a mask)
 stays exactly as drawn, as a picture of just that piece, in its place between
 the shapes. So nothing changes looks, and the rest can be edited.
 
@@ -64,7 +64,7 @@ def transform(text):
             if len(v) > 2: t = mul(mul((1, 0, 0, 1, v[1], v[2]), t), (1, 0, 0, 1, -v[1], -v[2]))
         elif kind == 'skewX' and v: t = (1, 0, math.tan(math.radians(v[0])), 1, 0, 0)
         elif kind == 'skewY' and v: t = (1, math.tan(math.radians(v[0])), 0, 1, 0, 0)
-        else: raise ValueError('a transform rigkit can\'t read')
+        else: raise ValueError('a transform morshed can\'t read')
         m = mul(m, t)
     return m
 
@@ -109,14 +109,14 @@ def outline(d):
         nonlocal i
         i = space.match(d, i).end()
         m = NUM.match(d, i)
-        if not m: raise ValueError('path data rigkit can\'t read')
+        if not m: raise ValueError('path data morshed can\'t read')
         i = m.end()
         return float(m.group(0))
 
     def flag():
         nonlocal i
         i = space.match(d, i).end()
-        if i >= len(d) or d[i] not in '01': raise ValueError('path data rigkit can\'t read')
+        if i >= len(d) or d[i] not in '01': raise ValueError('path data morshed can\'t read')
         i += 1
         return d[i - 1] == '1'
 
@@ -124,7 +124,7 @@ def outline(d):
         i = space.match(d, i).end()
         if i >= len(d): break
         if d[i].isalpha(): cmd = d[i]; i += 1
-        elif cmd in 'Zz': raise ValueError('path data rigkit can\'t read')
+        elif cmd in 'Zz': raise ValueError('path data morshed can\'t read')
         rel, C = cmd.islower(), cmd.upper()
         ox, oy = (x, y) if rel else (0, 0)
         if C == 'Z':
@@ -137,7 +137,7 @@ def outline(d):
             cur = {'closed': False, 'start': (x, y), 'segs': []}; subs.append(cur)
             cmd, last = 'l' if rel else 'L', None
             continue
-        if C not in 'LHVCSQTA' or not subs: raise ValueError('path data rigkit can\'t read')
+        if C not in 'LHVCSQTA' or not subs: raise ValueError('path data morshed can\'t read')
         if cur is None: cur = {'closed': False, 'start': (x, y), 'segs': []}; subs.append(cur)
         p = (x, y)
         if C in 'LHV':
@@ -206,7 +206,7 @@ def backwards(s):
 
 def holes_wound(subs):
     """An even-odd outline whose holes run the other way, so it's the same shape
-    under the winding rule rigkit fills with."""
+    under the winding rule morshed fills with."""
     polys = [points(s) for s in subs]
     out = []
     for i, s in enumerate(subs):
@@ -234,7 +234,7 @@ def picture_tag(href, quad, crisp=False):
 
 # ---- an SVG --------------------------------------------------------------------
 class CantBe(Exception):
-    """A piece rigkit has no shape for: kept as a picture."""
+    """A piece morshed has no shape for: kept as a picture."""
 
 
 def colour(value, current='#000000'):
@@ -457,7 +457,7 @@ def svg_art(text, x, y, w, h, flat=False):
         items = s.items()
     except (CantBe, ValueError, ET.ParseError, RecursionError, AttributeError):
         ET.fromstring(text.lstrip('\ufeff \n\r\t'))  # not an SVG at all: say so
-        return whole(), ['this drawing is kept as one picture: it has styles rigkit can\'t take apart']
+        return whole(), ['this drawing is kept as one picture: it has styles morshed can\'t take apart']
     kept = [i for i in items if i[0] == 'picture']
     if len(kept) > 60: return whole(), ['this drawing is kept as one picture: too much of it has no plain shape']
     bx, by, bw, bh = s.box

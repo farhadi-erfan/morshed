@@ -1,21 +1,21 @@
 // A studio page stays live through a restart of its server (an update, a crash):
 // it connects again, starts again on the new one, and shows what it missed.
-// In a real page; needs `rigkit render --setup`.
+// In a real page; needs `morshed render --setup`.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
-const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/rigkit.js');
+const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js');
 const R = require('../js/lib/render'), pw = R.find('playwright-core', KIT);
-if (!pw) { console.log('stay live: skipped (run `rigkit render --setup` to test it)'); process.exit(0); }
+if (!pw) { console.log('stay live: skipped (run `morshed render --setup` to test it)'); process.exit(0); }
 (async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-live-page-')));
-  const cf = path.join(tmp, 'rigkit.config.js');
-  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'rigkit-build' };\n`);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-live-page-')));
+  const cf = path.join(tmp, 'morshed.config.js');
+  fs.writeFileSync(cf, `module.exports = { ...require(${JSON.stringify(path.join(KIT, 'js/presets/biped/basic.js'))}),\n  characters: [\n  ],\n  out: 'morshed-build' };\n`);
   for (const name of ['pip', 'bob']) require('../js/lib/newchar').create(cf, { name });
-  const env = { ...process.env }; delete env.RIGKIT_INSIDE; for (const k of ['CLAUDECODE', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'AI_AGENT']) delete env[k]; // a person's commands
+  const env = { ...process.env }; delete env.MORSHED_INSIDE; for (const k of ['CLAUDECODE', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'AI_AGENT']) delete env[k]; // a person's commands
   const go = (...a) => new Promise((ok, no) => cp.execFile(process.execPath, [BIN, ...a], { cwd: tmp, env }, (e, o, x) => (e ? no(new Error(`${a.join(' ')}: ${x || o}`)) : ok(o))));
   await go('build'); await go('project', 'set', '{"description":"Friends"}');
   const start = (port) => { const p = cp.spawn(process.execPath, [BIN, 'editor', '--port', String(port)], { cwd: tmp }); return new Promise((ok, no) => { let o = ''; for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { o += d; const m = o.match(/http:\/\/[\w.:]+\/[^\s]*/); if (m) ok({ p, url: m[0] }); }); p.on('exit', () => no(new Error(o))); }); };

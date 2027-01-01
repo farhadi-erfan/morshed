@@ -15,9 +15,9 @@ const ROOT = path.join(__dirname, '..');
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const G = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rigkit-git-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-git-'));
 const seed = path.join(tmp, 'seed'), bare = path.join(tmp, 'remote.git');
-fs.cpSync(ROOT, seed, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.rigkit|rigkit-verify|rigkit-baseline|examples[/\\][a-z]+[/\\]edits)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, seed, { recursive: true, filter: (f) => !/[/\\](\.git|node_modules|\.morshed|morshed-verify|morshed-baseline|examples[/\\][a-z]+[/\\]edits)([/\\]|$)/.test(f) });
 G(tmp, 'init', '--quiet', '--bare', bare);
 G(seed, 'init', '--quiet', '-b', 'main'); G(seed, 'add', '-A');
 G(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '-m', 'seed');
@@ -63,7 +63,7 @@ const api = http.createServer((req, res) => {
     if (u.pathname === '/repos/o/r/pulls' && req.method === 'POST') { const p = { number: 7, ...JSON.parse(b) }; seen.prs.push(p); return j(201, { number: 7, html_url: 'https://github.com/o/r/pull/7' }); }
     if (/\/actions\/workflows\/verify\.yml\/dispatches$/.test(u.pathname)) { seen.dispatches.push(JSON.parse(b)); res.writeHead(204); return res.end(); }
     if (/\/actions\/workflows\/verify\.yml\/runs$/.test(u.pathname)) return j(200, { workflow_runs: seen.dispatches.length ? [{ id: 99, status: 'completed', conclusion: 'failure', html_url: 'https://github.com/o/r/actions/runs/99', created_at: new Date().toISOString() }] : [] });
-    if (u.pathname === '/repos/o/r/actions/runs/99/artifacts') return j(200, { artifacts: [{ id: 5, name: 'rigkit-verify' }] });
+    if (u.pathname === '/repos/o/r/actions/runs/99/artifacts') return j(200, { artifacts: [{ id: 5, name: 'morshed-verify' }] });
     if (u.pathname === '/repos/o/r/actions/artifacts/5/zip') { res.writeHead(200, { 'Content-Type': 'application/zip' }); return res.end(zip({ 'report.json': JSON.stringify(report), 'sheets/cat-wave.png': 'PNGDATA' })); }
     j(404, { message: 'not found ' + u.pathname });
   });
@@ -72,18 +72,18 @@ const api = http.createServer((req, res) => {
 (async () => {
   await new Promise((ok) => api.listen(0, '127.0.0.1', ok));
   const A = `http://127.0.0.1:${api.address().port}`;
-  Object.assign(process.env, { RIGKIT_GITHUB_API: A, RIGKIT_GITHUB_REPO: 'o/r', GITHUB_TOKEN: TOKEN, RIGKIT_PUBLISH_URL: `${A}/publish`, RIGKIT_PUBLISH_TOKEN: 'pub-token-123' });
+  Object.assign(process.env, { MORSHED_GITHUB_API: A, MORSHED_GITHUB_REPO: 'o/r', GITHUB_TOKEN: TOKEN, MORSHED_PUBLISH_URL: `${A}/publish`, MORSHED_PUBLISH_TOKEN: 'pub-token-123' });
   const GS = require('../js/lib/gitsync');
   const quiet = () => {};
   assert.throws(() => GS.clone({ repo: bare, base: 'main', draft: 'main', log: quiet }), /can't be the base branch/);
 
   // 1. Clone, then a studio save lands on the draft branch with one pull request; main is untouched.
   const wc = GS.clone({ repo: bare, base: 'main', workdir: path.join(tmp, 'wc'), log: quiet });
-  assert.strictEqual(wc.draft, 'rigkit-studio/main');
+  assert.strictEqual(wc.draft, 'morshed-studio/main');
   const git = GS.syncer({ ...wc, debounceMs: 300, log: quiet });
   const { serve } = require('../js/lib/serve');
   const log = console.log; console.log = () => {};
-  const s = serve({ root: wc.dir, out: '', port: 0, page: 'editor/studio.html', config: path.join(wc.dir, 'rigkit.config.js'), git });
+  const s = serve({ root: wc.dir, out: '', port: 0, page: 'editor/studio.html', config: path.join(wc.dir, 'morshed.config.js'), git });
   await new Promise((ok) => s.on('listening', ok));
   console.log = log;
   const B = `http://127.0.0.1:${s.address().port}`;
@@ -93,19 +93,19 @@ const api = http.createServer((req, res) => {
   let st = await (await fetch(`${B}/studio/git`)).json();
   assert.strictEqual(st.state, 'synced', JSON.stringify(st));
   assert.strictEqual(G(bare, 'rev-parse', 'main'), mainHead, 'the base branch was pushed to');
-  assert.ok(G(bare, 'show', '--name-only', '--format=%s', 'rigkit-studio/main').includes('examples/cat/edits/parts.json'));
-  assert.strictEqual(seen.prs.length, 1); assert.strictEqual(seen.prs[0].head, 'rigkit-studio/main'); assert.strictEqual(seen.prs[0].base, 'main');
+  assert.ok(G(bare, 'show', '--name-only', '--format=%s', 'morshed-studio/main').includes('examples/cat/edits/parts.json'));
+  assert.strictEqual(seen.prs.length, 1); assert.strictEqual(seen.prs[0].head, 'morshed-studio/main'); assert.strictEqual(seen.prs[0].base, 'main');
   assert.strictEqual(st.pr.number, 7);
   // A second save: another push, the same pull request.
   await fetch(`${B}/studio/cat/edits/pivots`, { method: 'POST', body: JSON.stringify({ tail: [21, 100] }) });
   await (await fetch(`${B}/studio/git/sync`, { method: 'POST' })).json();
-  assert.strictEqual(G(bare, 'rev-list', '--count', 'main..rigkit-studio/main'), '2');
+  assert.strictEqual(G(bare, 'rev-list', '--count', 'main..morshed-studio/main'), '2');
   assert.strictEqual(seen.prs.length, 1);
 
   // 2. Verify on GitHub: dispatched on the draft branch; the report artifact comes back.
   r = await fetch(`${B}/studio/git/verify`, { method: 'POST' });
   assert.ok(r.ok, await r.clone().text());
-  assert.deepStrictEqual(seen.dispatches[0], { ref: 'rigkit-studio/main' });
+  assert.deepStrictEqual(seen.dispatches[0], { ref: 'morshed-studio/main' });
   const v = await (await fetch(`${B}/studio/git/verify`)).json();
   assert.strictEqual(v.state, 'completed'); assert.strictEqual(v.report.pass, false);
   assert.strictEqual(await (await fetch(`${B}/studio/git/verify/file/sheets/cat-wave.png`)).text(), 'PNGDATA');
@@ -117,28 +117,28 @@ const api = http.createServer((req, res) => {
   const pr = await r.json();
   assert.ok(pr.ok);
   assert.strictEqual(seen.publish[0].auth, 'Bearer pub-token-123');
-  assert.strictEqual(seen.publish[0].body.commit, G(bare, 'rev-parse', 'rigkit-studio/main'));
-  assert.strictEqual(seen.publish[0].body.branch, 'rigkit-studio/main'); assert.strictEqual(seen.publish[0].body.channel, 'beta');
+  assert.strictEqual(seen.publish[0].body.commit, G(bare, 'rev-parse', 'morshed-studio/main'));
+  assert.strictEqual(seen.publish[0].body.branch, 'morshed-studio/main'); assert.strictEqual(seen.publish[0].body.channel, 'beta');
 
   // 3b. Someone else pushed to the draft branch: the studio's save goes on top of it.
-  otherPush('rigkit-studio/main', 'NOTES.md', 'from a reviewer\n');
+  otherPush('morshed-studio/main', 'NOTES.md', 'from a reviewer\n');
   await fetch(`${B}/studio/cat/edits/pivots`, { method: 'POST', body: JSON.stringify({ tail: [22, 100] }) });
   st = await (await fetch(`${B}/studio/git/sync`, { method: 'POST' })).json();
   st = await (await fetch(`${B}/studio/git`)).json();
   assert.strictEqual(st.state, 'synced', JSON.stringify(st));
-  assert.strictEqual(remoteFile('rigkit-studio/main', 'NOTES.md'), 'from a reviewer');
-  assert.deepStrictEqual(JSON.parse(remoteFile('rigkit-studio/main', 'examples/cat/edits/parts.json')).pivots.tail, [22, 100]);
-  assert.strictEqual(G(bare, 'rev-list', '--count', 'main..rigkit-studio/main'), '4');
+  assert.strictEqual(remoteFile('morshed-studio/main', 'NOTES.md'), 'from a reviewer');
+  assert.deepStrictEqual(JSON.parse(remoteFile('morshed-studio/main', 'examples/cat/edits/parts.json')).pivots.tail, [22, 100]);
+  assert.strictEqual(G(bare, 'rev-list', '--count', 'main..morshed-studio/main'), '4');
 
   // 3c. A conflicting push: the studio's edits go to a rescue branch; nothing is overwritten.
-  otherPush('rigkit-studio/main', 'examples/cat/edits/parts.json', JSON.stringify({ 'rigkit-parts': 1, parts: {}, pivots: { tail: [1, 1] } }, null, 2) + '\n');
-  const theirs = G(bare, 'rev-parse', 'rigkit-studio/main');
+  otherPush('morshed-studio/main', 'examples/cat/edits/parts.json', JSON.stringify({ 'morshed-parts': 1, parts: {}, pivots: { tail: [1, 1] } }, null, 2) + '\n');
+  const theirs = G(bare, 'rev-parse', 'morshed-studio/main');
   await fetch(`${B}/studio/cat/edits/pivots`, { method: 'POST', body: JSON.stringify({ tail: [23, 100] }) });
   await (await fetch(`${B}/studio/git/sync`, { method: 'POST' })).json();
   st = await (await fetch(`${B}/studio/git`)).json();
-  assert.strictEqual(st.state, 'error'); assert.ok(st.rescue && /^rigkit-studio\/main-rescue-/.test(st.rescue.branch), JSON.stringify(st));
+  assert.strictEqual(st.state, 'error'); assert.ok(st.rescue && /^morshed-studio\/main-rescue-/.test(st.rescue.branch), JSON.stringify(st));
   assert.ok(st.error.includes(st.rescue.branch));
-  assert.strictEqual(G(bare, 'rev-parse', 'rigkit-studio/main'), theirs, 'the draft branch was overwritten');
+  assert.strictEqual(G(bare, 'rev-parse', 'morshed-studio/main'), theirs, 'the draft branch was overwritten');
   assert.deepStrictEqual(JSON.parse(remoteFile(st.rescue.branch, 'examples/cat/edits/parts.json')).pivots.tail, [23, 100]);
   // A later save joins the same rescue branch.
   const rescue = st.rescue.branch;
@@ -147,13 +147,13 @@ const api = http.createServer((req, res) => {
   st = await (await fetch(`${B}/studio/git`)).json();
   assert.strictEqual(st.rescue.branch, rescue);
   assert.deepStrictEqual(JSON.parse(remoteFile(rescue, 'examples/cat/edits/parts.json')).pivots.tail, [24, 100]);
-  assert.strictEqual(G(bare, 'branch', '--list', 'rigkit-studio/main-rescue-*').split('\n').length, 1);
+  assert.strictEqual(G(bare, 'branch', '--list', 'morshed-studio/main-rescue-*').split('\n').length, 1);
   s.close();
 
-  // 4. A real `rigkit editor --repo` (the secrets left this process's environment, so they're passed on).
+  // 4. A real `morshed editor --repo` (the secrets left this process's environment, so they're passed on).
   async function editor(draft, debounce) {
     const port = 18000 + Math.floor(Math.random() * 2000);
-    const p = spawn(process.execPath, [path.join(ROOT, 'bin', 'rigkit.js'), 'editor', '--repo', bare, '--branch', 'main', '--draft-branch', draft, '--workdir', path.join(tmp, 'wc-' + draft.replace(/\W/g, '-')), '--port', String(port)], { env: { ...process.env, GITHUB_TOKEN: TOKEN, RIGKIT_SYNC_DEBOUNCE_MS: String(debounce) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [path.join(ROOT, 'bin', 'morshed.js'), 'editor', '--repo', bare, '--branch', 'main', '--draft-branch', draft, '--workdir', path.join(tmp, 'wc-' + draft.replace(/\W/g, '-')), '--port', String(port)], { env: { ...process.env, GITHUB_TOKEN: TOKEN, MORSHED_SYNC_DEBOUNCE_MS: String(debounce) }, stdio: ['ignore', 'pipe', 'pipe'] });
     const e = { p, out: '', url: `http://127.0.0.1:${port}` };
     p.stdout.on('data', (d) => (e.out += d)); p.stderr.on('data', (d) => (e.out += d));
     e.exit = new Promise((ok) => p.on('exit', ok));
@@ -198,8 +198,8 @@ const api = http.createServer((req, res) => {
 
   // 5. The token left the environment (children don't inherit it); a failing push names no token.
   assert.strictEqual(process.env.GITHUB_TOKEN, undefined);
-  assert.strictEqual(process.env.RIGKIT_PUBLISH_TOKEN, undefined);
-  const bad = GS.syncer({ dir: wc.dir, base: 'main', draft: 'rigkit-studio/main', repo: 'https://github.com/o/does-not-exist-' + TOKEN, log: quiet });
+  assert.strictEqual(process.env.MORSHED_PUBLISH_TOKEN, undefined);
+  const bad = GS.syncer({ dir: wc.dir, base: 'main', draft: 'morshed-studio/main', repo: 'https://github.com/o/does-not-exist-' + TOKEN, log: quiet });
   assert.ok(!GS.redact(`x ${TOKEN} y AUTHORIZATION: basic abc`).includes(TOKEN));
   assert.ok(bad);
 

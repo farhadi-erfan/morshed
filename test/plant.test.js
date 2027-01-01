@@ -65,7 +65,7 @@ const person = (i) => {
   if (i >= 40 && i < 70) { const j = i % 2 ? 0.3 : -0.3; put(13, 1.05, 0.35 + j); put(15, 1.2, 0.35 - j); put(19, 1.25, 0.35 + j); } else { put(13, 0.88, 0.35); put(15, 0.96, 0.35); put(19, 0.98, 0.35); }
   return { t: i / 30, i: im, w: im.map(([x, y]) => [(x - 0.7) * 1.6, (y - 0.65) * 1.6, 0, 0.9]) };
 };
-const sk = T.skeleton({ 'rigkit-pose': 1, fps: 30, width: 100, height: 100, frames: Array.from({ length: 110 }, (_, i) => person(i)) });
+const sk = T.skeleton({ 'morshed-pose': 1, fps: 30, width: 100, height: 100, frames: Array.from({ length: 110 }, (_, i) => person(i)) });
 const id = (n) => sk.joints.findIndex((j) => j.name === n);
 const armDir = (f) => { const a = sk.positions[f][id('LeftArm')], b = sk.positions[f][id('LeftForeArm')]; const d = [b[0] - a[0], b[1] - a[1]], n = Math.hypot(...d); return d.map((v) => v / n); };
 assert.ok(armDir(20)[0] > 0.95, 'raised while seen');

@@ -1,5 +1,5 @@
 // A character's animation as BVH, for 3D tools (Blender, MotionBuilder, game
-// engines): the reverse of rigkit's BVH import (mocap.js).
+// engines): the reverse of morshed's BVH import (mocap.js).
 //
 // One view of the rig becomes the skeleton: each part is a joint at its pivot,
 // in rig units, x to the right and y up (the rig's y is down), z towards the
@@ -23,7 +23,7 @@ const r4 = (v) => { const x = Math.round(v * 10000) / 10000; return Object.is(x,
 function exportBvh(cfg, ch, state, { view = null } = {}) {
   const C = require('./config'), S = require('./states'), SV = require('./svg');
   const rig = C.readRig(ch), setup = C.setupFor(cfg, ch);
-  if (!setup.states[state]) throw new Error(`${ch.name} has no animation "${state}" (rigkit anim ${ch.name} states)`);
+  if (!setup.states[state]) throw new Error(`${ch.name} has no animation "${state}" (morshed anim ${ch.name} states)`);
   const res = S.resolve(rig, setup, ch.options || {});
   const st = res.states.find((s) => s.name === state);
   const views = Object.keys(rig.views || {});
@@ -66,7 +66,7 @@ function exportBvh(cfg, ch, state, { view = null } = {}) {
       let far = null, best = 0;
       const pts = (o) => { if (Array.isArray(o) && o.length === 2 && o.every((v) => typeof v === 'number')) { const d = Math.hypot(o[0] - pivot[0], o[1] - pivot[1]); if (d > best) { best = d; far = o; } } else if (o && typeof o === 'object') for (const v of Object.values(o)) pts(v); };
       for (const c of node.children || []) if (c.kind !== 'part') pts(c);
-      // Limbs rest pointing down and the torso and head up, as rigkit's import reads them; other parts towards their far end.
+      // Limbs rest pointing down and the torso and head up, as morshed's import reads them; other parts towards their far end.
       const role = roles[node.name] && roles[node.name].view === view ? roles[node.name].key.split('|')[0] : null;
       if (far) j.tip = !role ? [far[0] - pivot[0], -(far[1] - pivot[1]), 0] : ['spine', 'head', 'hips'].includes(role) ? [0, best, 0] : [0, -best, 0];
     }

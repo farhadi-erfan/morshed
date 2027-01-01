@@ -1,4 +1,4 @@
-// `rigkit gait`: what makes a walk or run look wrong, measured from the pose
+// `morshed gait`: what makes a walk or run look wrong, measured from the pose
 // table and the drawing (no browser). Each finding says what to change.
 //
 //   skate      a planted foot doesn't move in a straight line at one speed
@@ -143,7 +143,7 @@ function analyse(cfg, ch, { states: only } = {}) {
   for (const s of states) {
     const vs = viewsOf(s);
     coverage[s.name] = { checked: vs.filter((v) => axes[v]), unknown: vs.filter((v) => axes[v] === undefined) };
-    if (coverage[s.name].unknown.length) add('coverage', `${s.name}, ${coverage[s.name].unknown.join(', ')} view${coverage[s.name].unknown.length > 1 ? 's' : ''}`, `not checked: rigkit can't tell which way the character travels in ${coverage[s.name].unknown.length > 1 ? 'these views' : 'this view'}, so their feet weren't measured`, `name the view by its direction (downRight, upLeft, side...) or set the character option gait.axes.<view> to the travel direction in that view's drawing: [dx, dy] (screen y down), e.g. [1, 1] for down-right`);
+    if (coverage[s.name].unknown.length) add('coverage', `${s.name}, ${coverage[s.name].unknown.join(', ')} view${coverage[s.name].unknown.length > 1 ? 's' : ''}`, `not checked: morshed can't tell which way the character travels in ${coverage[s.name].unknown.length > 1 ? 'these views' : 'this view'}, so their feet weren't measured`, `name the view by its direction (downRight, upLeft, side...) or set the character option gait.axes.<view> to the travel direction in that view's drawing: [dx, dy] (screen y down), e.g. [1, 1] for down-right`);
   }
   const carried = {}; // state -> {view: rig units per cycle}
 
@@ -314,7 +314,7 @@ function analyse(cfg, ch, { states: only } = {}) {
           for (let i = 0; i < N; i++) { let j = 0; while (j < N && back[(i + j) % N] < 0 && Math.abs(back[(i + j) % N] - med) <= Math.abs(med) * 0.1) j++; bestRun = Math.max(bestRun, j); if (j === N) break; }
           steady = bestRun >= Math.max(3, stanceShareOf(tr) * N * 0.5);
         }
-        if (k !== 0 ? !steady : Math.abs(mean) > 1e-6 && sd / Math.abs(mean) > 0.15) add('skate', `${where}, ${tr.f.name}`, `the foot changes speed while it's on the ground (it eases in and out), so it slides instead of standing still`, `move a planted foot in a straight line at one speed (linear keys), and do all easing while it's in the air; require('rigkit/motion').foot gives that path, and the topdown preset uses it`);
+        if (k !== 0 ? !steady : Math.abs(mean) > 1e-6 && sd / Math.abs(mean) > 0.15) add('skate', `${where}, ${tr.f.name}`, `the foot changes speed while it's on the ground (it eases in and out), so it slides instead of standing still`, `move a planted foot in a straight line at one speed (linear keys), and do all easing while it's in the air; require('morshed/motion').foot gives that path, and the topdown preset uses it`);
         // Sideways drift while planted (front, back and diagonal views; a side
         // view's 'across' is its height, checked below).
         if (k !== 0) {
@@ -364,7 +364,7 @@ function analyse(cfg, ch, { states: only } = {}) {
     }
   }
   // A pair no checked view has: a typo, or parts renamed since.
-  if (states.length) for (const a of attach) if (!attached.has(a)) add('detached', `${a.foot} and ${a.to}`, `not checked: no view a walk shows has both ${a.foot} and ${a.to}${a.views ? ` (views: ${a.views.join(', ')})` : ''}`, 'use the part names as drawn in that view (rigkit parts lists them)');
+  if (states.length) for (const a of attach) if (!attached.has(a)) add('detached', `${a.foot} and ${a.to}`, `not checked: no view a walk shows has both ${a.foot} and ${a.to}${a.views ? ` (views: ${a.views.join(', ')})` : ''}`, 'use the part names as drawn in that view (morshed parts lists them)');
   // Per state: do the feet carry the character as far as it moves, in every view?
   for (const [st, c] of Object.entries(carried)) {
     const list = Object.entries(c.views).map(([v, d]) => `${v} ${d.toFixed(1)}`).join(', ');
@@ -379,21 +379,21 @@ function analyse(cfg, ch, { states: only } = {}) {
         const r = d / c.ground;
         if (r < 0.85 || r > 1.15) add('skate', `${st}, ${v} view`, `the feet carry the character ${d.toFixed(1)} units per cycle but it travels ${c.ground}: the feet ${r < 1 ? 'skate forwards' : 'run on the spot'}`, `make them match: change the stride (or \`step\`), or how far the game moves the character per cycle`);
       }
-    } else add('ground', st, `the feet are planted for ${list} rig units of travel per ${st} cycle, but nothing tells rigkit how far the character really moves per cycle, so skating can't be checked`, `advance the ${st} one cycle per (that distance × the art's scale) pixels moved; or tell rigkit the real distance (topdown preset: \`step\`; any character: option gait.ground.${st}) and run rigkit gait again`);
+    } else add('ground', st, `the feet are planted for ${list} rig units of travel per ${st} cycle, but nothing tells morshed how far the character really moves per cycle, so skating can't be checked`, `advance the ${st} one cycle per (that distance × the art's scale) pixels moved; or tell morshed the real distance (topdown preset: \`step\`; any character: option gait.ground.${st}) and run morshed gait again`);
   }
   for (const [st, c] of Object.entries(coverage)) info.push(`${st}: checked the ${c.checked.join(', ') || 'no'} view${c.checked.length === 1 ? '' : 's'}${c.unknown.length ? `; not ${c.unknown.join(', ')} (no travel direction)` : ''}`);
   return { character: ch.name, findings, info, coverage };
 }
 
 function check(root, { config, only, states } = {}) {
-  const cfg = load(config || require('path').join(root, 'rigkit.config.js'));
+  const cfg = load(config || require('./oldname').config(root));
   for (const n of only || []) if (!cfg.characters.some((c) => c.name === n)) throw new Error(`no character "${n}" (${cfg.characters.map((c) => c.name).join(', ')})`);
   const chars = cfg.characters.filter((c) => !only || only.includes(c.name));
-  const P = require('./project'), p = (() => { try { return P.read(config || require('path').join(root, 'rigkit.config.js')) || {}; } catch (e) { return {}; } })();
+  const P = require('./project'), p = (() => { try { return P.read(config || require('./oldname').config(root)) || {}; } catch (e) { return {}; } })();
   return chars.map((c) => {
     try {
       const r = analyse(cfg, c, { states });
-      // Findings the user marked as intended (rigkit project accept) are kept apart.
+      // Findings the user marked as intended (morshed project accept) are kept apart.
       const accepted = r.findings.filter((f) => P.isAccepted(p, { check: 'gait', character: c.name, view: f.where, kind: f.kind }));
       return accepted.length ? { ...r, findings: r.findings.filter((f) => !accepted.includes(f)), accepted } : r;
     } catch (e) { return { character: c.name, error: e.message, findings: [], info: [] }; }

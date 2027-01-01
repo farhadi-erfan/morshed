@@ -3,7 +3,7 @@
 # front, three-quarter and side drawings. Opt-in: characters whose profile is
 # meant to look different just keep drawing their eyes by hand.
 #
-#   from rigkit.eyes import Eye
+#   from morshed.eyes import Eye
 #   EYE = Eye(rx=30, ry=46, pupil=(0.35, 0.4), pupil_at=(0.15, 0.25))
 #
 #   l, r = EYE.at(322, 226), EYE.at(398, 226)               # front: both, the same design

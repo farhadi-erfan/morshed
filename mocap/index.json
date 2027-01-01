@@ -3669,6 +3669,6 @@
  ],
  "credits": {
   "cmu": "Carnegie Mellon University Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), created with funding from NSF EIA-0196217; BVH conversion by Bruce Hahne (cgspeed). Free for any use; the raw data may not be resold.",
-  "100style": "100STYLE by Ian Mason, Sebastian Starke and Taku Komura (2022), \"Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases\", licensed CC BY 4.0 (creativecommons.org/licenses/by/4.0); trimmed to one cycle and resampled by rigkit."
+  "100style": "100STYLE by Ian Mason, Sebastian Starke and Taku Komura (2022), \"Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases\", licensed CC BY 4.0 (creativecommons.org/licenses/by/4.0); trimmed to one cycle and resampled by morshed."
  }
 }
