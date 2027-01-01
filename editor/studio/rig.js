@@ -75,20 +75,8 @@ function joints() {
   fit(hold);
   const p = puppet(hold);
   p.svg.dataset.state = '__rest'; // no state's rules: every part at rest
-  J = { p, pivots: JSON.parse(JSON.stringify(D.pivots)), sel: null, dirty: false, view: J && D.views.includes(J.view) ? J.view : D.views[0] };
-  $('jView').innerHTML = '';
-  const copies = D.copies || {};
-  for (const v of D.views) $('jView').add(new Option(copies[v] ? `${viewLabel(v)}: a copy of ${copies[v].from}` : viewLabel(v), v));
-  $('jView').value = J.view;
-  $('jRmView').hidden = !copies[J.view] || !!D.preview;
-  $('jView').onchange = () => { if (J.sel) bend(J.sel, 0); J.view = $('jView').value; J.sel = null; J.bend = 0; $('jRmView').hidden = !copies[J.view] || !!D.preview; showView(); };
-  $('jCopyView').disabled = !!D.preview;
-  $('jCopyView').onclick = copyView;
-  $('jRmView').onclick = async () => {
-    const v = J.view;
-    if (!(await UI.confirm(`Remove the ${v} view?`, `${v} is a copy of ${copies[v].from}; its own keys go with it (a saved version keeps them).`, { ok: 'Remove', danger: true }))) return;
-    try { await editCmd({ tool: 'rig', character: cur.name, args: ['view', 'rm', v] }); say(`Removed the ${v} view.`); J.view = null; await reloadChar(); } catch (e) { say(e.message, true); }
-  };
+  J = { p, pivots: JSON.parse(JSON.stringify(D.pivots)), sel: null, dirty: false, view: J && D.views.includes(J.view) ? J.view : A.look && D.views.includes(A.look.view) ? A.look.view : D.views[0] };
+  $('jMore').hidden = !!D.preview;
   $('jSave').title = 'Save the joints you moved (Ctrl/⌘ S). They sit on top of the drawing, which stays as it is; Build puts them in the app.';
   const ov = document.createElementNS(NS, 'svg');
   ov.setAttribute('class', 'overlay');
@@ -96,6 +84,25 @@ function joints() {
   hold.append(ov);
   J.ov = ov;
   showView();
+}
+// Its views, as over Animate's stage, and a menu to copy one or remove a copy.
+function rigView(v) { if (!J || !D.views.includes(v)) return; if (J.sel) bend(J.sel, 0); J.view = v; J.sel = null; J.bend = 0; showView(); }
+function rigViews() {
+  const copies = D.copies || {};
+  $('jView').hidden = D.views.length < 2;
+  viewButtons($('jView'), J.view, rigView, { words: (v) => (copies[v] ? `${viewLabel(v)}, a copy of ${viewLabel(copies[v].from)}` : viewLabel(v)) });
+}
+$('jMore').onclick = () => {
+  const v = J.view, from = ((D.copies || {})[v] || {}).from, r = $('jMore').getBoundingClientRect();
+  UI.menu(r.left, r.bottom + 4, [
+    { note: from ? `${viewLabel(v)}, a copy of ${viewLabel(from)}` : viewLabel(v) },
+    { label: 'Copy a view\u2026', run: copyView },
+    ...(from ? [{ label: 'Remove this copy\u2026', run: () => removeView(v, from) }] : []),
+  ]);
+};
+async function removeView(v, from) {
+  if (!(await UI.confirm(`Remove the ${viewLabel(v)} view?`, `It is a copy of ${viewLabel(from)}; its own keys go with it (a saved version keeps them).`, { ok: 'Remove', danger: true }))) return;
+  try { await editCmd({ tool: 'rig', character: cur.name, args: ['view', 'rm', v] }); say(`Removed the ${viewLabel(v)} view.`); J.view = null; await reloadChar(); } catch (e) { say(e.message, true); }
 }
 // A new view copied from a drawn one: picked by the character's view input
 // (facing) when it has one, so the game can show it.
@@ -124,7 +131,7 @@ function showView() {
   else for (const v of D.views) { const g = J.p.svg.querySelector('.p-' + CSS.escape(v)); if (g) g.style.opacity = v === J.view ? 1 : 0; }
   for (const el of J.p.svg.querySelectorAll('g[class^="p-"]')) { el.style.rotate = ''; el.style.filter = ''; }
   for (const [name, pv] of Object.entries(J.pivots)) origin(name, pv);
-  drawHandles(); list(); selPanel();
+  rigViews(); drawHandles(); list(); selPanel();
 }
 const partsInView = () => (D.tree[J.view] || []).filter((n) => n.depth > 0 && !isVariant(n.name));
 const edited = (name) => { const a = J.pivots[name], b = D.drawnPivots[name]; return a && b && (Math.abs(a[0] - b[0]) > 1e-6 || Math.abs(a[1] - b[1]) > 1e-6); };

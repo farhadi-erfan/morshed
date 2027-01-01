@@ -62,8 +62,7 @@ aside h2:first-child { margin-top: 0; }
 #aStates { width: 210px; flex: none; display: flex; flex-direction: column; gap: 10px; }
 #aStates h2 { margin: 0; }
 #aStates .phd { display: flex; align-items: center; justify-content: space-between; }
-#aView[hidden] { display: none; }
-#aView button.still { opacity: .55; font-style: italic; }
+.sthead .seg button.still { opacity: .55; font-style: italic; }
 #states .vw { color: var(--muted); font-size: 11px; white-space: nowrap; margin-left: auto; }
 #states .vw.off { color: var(--warn-ink); font-weight: 650; }
 #states .vw + .sm { margin-left: 8px; }
@@ -76,8 +75,8 @@ aside h2:first-child { margin-top: 0; }
 #aInputs { display: grid; gap: 6px; }
 #aInputs .inp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin: 0; font-size: 12.5px; }
 #aInputs input[type=range] { flex: 1 1 100%; min-width: 0; }
-#aHead { position: absolute; left: 12px; top: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--stage-ink); }
-#aHead .seg[hidden], #aHead label[hidden], #aHead .hint[hidden], #aHead button[hidden] { display: none; }
+.sthead { position: absolute; left: 12px; top: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--stage-ink); }
+.sthead .seg[hidden], .sthead .hint[hidden], .sthead button[hidden] { display: none; }
 .b.ic { padding: 0; width: 28px; min-height: 28px; display: inline-grid; place-items: center; }
 .tlzoom { display: inline-flex; align-items: center; gap: 4px; }
 .tlzoom input { width: 90px; }

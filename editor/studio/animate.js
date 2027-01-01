@@ -99,22 +99,32 @@ const viewOfState = (s) => (D.states.find((x) => x.name === s) || {}).view || D.
 const lookView = () => (viewsPick() && !D.preview && A.look && A.look.state === A.state && D.views.includes(A.look.view) ? A.look.view : stateView());
 const movesIn = (s) => (D.states.find((x) => x.name === s) || {}).moves || [];
 const isStill = (s, v) => { const m = movesIn(s); return m.length > 0 && !m.includes(v); }; // it moves, but not in this view
-const seeView = (v) => { A.look = { state: A.state, view: v }; A.sel.clear(); applyAll(); };
+const seeView = (v) => { A.look = { state: A.state, view: v }; if (J) J.view = v; A.sel.clear(); applyAll(); }; // Rig opens on it too
+// The view buttons over a stage (Animate, Rig): a menu when there are many.
+// still: faded, nothing moves there; words: what a button says when pointed at.
+function viewButtons(box, now, pick, { still = () => false, words = viewLabel } = {}) {
+  box.innerHTML = '';
+  if (box.hidden) return;
+  if (D.views.length > 4) {
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Look at a view');
+    sel.innerHTML = D.views.map((v) => `<option value="${esc(v)}">${esc(viewLabel(v))}${still(v) ? ' (no movement yet)' : ''}</option>`).join('');
+    sel.value = now; sel.onchange = () => pick(sel.value); box.append(sel);
+    return;
+  }
+  for (const v of D.views) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.view = v; b.textContent = viewLabel(v);
+    b.classList.toggle('still', still(v)); b.setAttribute('aria-pressed', String(v === now));
+    b.title = `Look at ${words(v)}`; b.setAttribute('aria-label', words(v)); b.onclick = () => pick(v);
+    box.append(b);
+  }
+}
 function viewPicker() {
   const box = $('aView'), now = lookView(), plays = stateView();
   box.hidden = !viewsPick() || !!D.preview;
-  box.innerHTML = '';
-  const words = (v) => `${viewLabel(v)}${isStill(A.state, v) ? ': no movement yet' : ''}${v === plays ? ' (plays here in your app or game)' : ''}`;
-  if (!box.hidden && D.views.length > 4) { // many views: a menu
-    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Look at a view');
-    sel.innerHTML = D.views.map((v) => `<option value="${esc(v)}">${esc(viewLabel(v))}${isStill(A.state, v) ? ' (no movement yet)' : ''}</option>`).join('');
-    sel.value = now; sel.onchange = () => seeView(sel.value); box.append(sel);
-  } else if (!box.hidden) for (const v of D.views) {
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.view = v; b.textContent = viewLabel(v);
-    b.classList.toggle('still', isStill(A.state, v)); b.setAttribute('aria-pressed', String(v === now));
-    b.title = `Look at ${words(v)}`; b.setAttribute('aria-label', words(v)); b.onclick = () => seeView(v);
-    box.append(b);
-  }
+  viewButtons(box, now, seeView, {
+    still: (v) => isStill(A.state, v),
+    words: (v) => `${viewLabel(v)}${isStill(A.state, v) ? ': no movement yet' : ''}${v === plays ? ' (plays here in your app or game)' : ''}`,
+  });
   // Show it: over the state's own choice of view.
   if (viewsPick()) for (const v of D.views) {
     const g = A.p.svg.querySelector('.p-' + CSS.escape(v)); if (!g) continue;
