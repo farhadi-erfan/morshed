@@ -80,11 +80,11 @@ function partsCmd(argv) {
   if (sub === 'hands') {
     const H = require('../hands');
     if (pos[2] === 'remove') { const r = H.remove(cfg, ch); return out(r, opt.json, () => `took out ${r.removed.join(', ')}`); }
-    if (pos[2] && pos[2] !== true) throw new Error('hands [--style fingers|fingerless] [--size 1.2] [--color "#f6f1e6"] [--wrist] (the arms end at the wrist), or hands remove');
+    if (pos[2] && pos[2] !== true) throw new Error('hands [--style fingers|fingerless|round] [--size 1.2] [--color "#f6f1e6"] [--wrist] (the arms end at the wrist), or hands remove');
     const color = opt.color && opt.color !== true ? String(opt.color) : null;
     if (color && !/^#[0-9a-f]{3,8}$/i.test(color)) throw new Error('--color: a hex colour like "#f6f1e6"');
     const size = opt.size !== undefined ? num(opt.size, 'size') : 1, style = opt.style;
-    if (style !== undefined && !H.STYLES[style]) throw new Error(`--style: ${Object.keys(H.STYLES).join(' or ')}`);
+    if (style !== undefined && !H.STYLES[style]) throw new Error(`--style: ${Object.keys(H.STYLES).join(', ')}`);
     if (!(size >= 0.3 && size <= 3)) throw new Error('--size: 0.3 to 3 times the usual');
     // There already: the same hands drawn another way, the animations kept.
     if (H.madeOf(ch) && (style || opt.size !== undefined || color)) {
