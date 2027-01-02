@@ -143,6 +143,8 @@ async function onChange(c) {
   if (c.type === 'chat') { await xSync(); return; }
   // An edit of the agent's: played where it happens, one after the other.
   if (c.type === 'did') { if (!(AGL && AGL.paused)) { const at = pointAt(c); if (at) await AgentPointer.play({ ...at, at: c.at }); } return; }
+  // Parts of a drawing it's still making.
+  if (c.type === 'drafted') { if (!(AGL && AGL.paused) && cur && cur.name === c.character) await pDrafted(c); return; }
   // Something no tool could do, or changed by hand: it waits for you in the Project tab.
   if (c.type === 'unplanned') {
     if (UNPLANNED_DRAW && tab === 'project') UNPLANNED_DRAW();

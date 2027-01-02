@@ -34,6 +34,8 @@ const crypto = require('crypto');
 const FRESH_MS = 30000;
 // What every agent working the studio's tasks is told (MCP instructions, the
 // task tool, each chat task): the person is in the studio, so that's where it talks.
+const AS_YOU_DRAW = 'The person is watching the stage, so let them see it drawn: when you redraw or add more than three parts, send each part, or a pair that belongs together, as soon as you have it, back to front, with morshed_agent_progress (message: what it is, in plain words; json: {"shapes": [it]}), rather than all at the end. Your final answer then leaves those out of "shapes" ([] if that was all). '
+  + 'If one looks wrong beside the others, send it again.\n\n';
 const HARNESS = require('./unplanned').RULE
   + 'Between tasks call morshed_agent_wait in a loop (it answers as soon as the studio sends work, or after a few quiet minutes) rather than ending your turn, until the person tells you to stop: the studio only reaches you while you take a turn. '
   + 'If your harness wakes you when a background command ends (Claude Code does), you may end your turn instead once `npx morshed agent watch` runs in the background in the project\'s folder: it ends when the studio sends work, and you then call morshed_agent_tasks. '
@@ -138,6 +140,18 @@ function progress(root, id, message) {
   if (typeof message !== 'string' || !message.trim()) throw new Error('progress needs a message (a short note for the studio)');
   return update(root, id, (t) => { if (t.state !== 'claimed') throw new Error(`task ${id} is ${t.state}`); t.progress.push({ at: Date.now(), message: String(message).slice(0, 300) }); });
 }
+// Parts drawn so far, sent with a progress note: the studio shows them as they come. The answer
+// then needs only the rest (a part sent again replaces the one before).
+function draft(root, id, json) {
+  const got = (typeof json === 'string' ? JSON.parse(json) : json || {}).shapes;
+  if (!Array.isArray(got) || !got.length) throw new Error('send the parts as {"shapes": [...]}, each as input.schema has them');
+  return update(root, id, (t) => {
+    if (t.state !== 'claimed') throw new Error(`task ${id} is ${t.state}`);
+    if (!t.input || t.input.name !== 'morshed_parts') throw new Error('only a drawing task (its schema has "shapes") takes parts as you go');
+    t.draft = merged(t.draft, got).slice(0, 200); t.drawn = got.map((s) => String((s || {}).part || ''));
+  });
+}
+const merged = (was, now) => { const m = new Map((was || []).map((s) => [s.part, s])); for (const s of now || []) if (s && s.part) m.set(s.part, s); return [...m.values()]; };
 // The user's messages to a task while it runs (the studio's chat stays open).
 // The agent gets them with its next progress note (and from the task); each is
 // marked read once it has.
@@ -158,7 +172,7 @@ function complete(root, id, result) {
   if (result && Array.isArray(result.images) && result.images.length > MAX_IMAGES) throw new Error(`at most ${MAX_IMAGES} images`);
   return update(root, id, (t) => {
     if (t.state !== 'claimed' && t.state !== 'open') throw new Error(`task ${id} is ${t.state}`);
-    t.result = checkResult(t, result); t.state = 'done';
+    t.result = checkResult(t, withDraft(t, result)); t.state = 'done'; delete t.draft;
   });
 }
 // A picture the agent saved somewhere on this machine (its own image folder, say): read here,
@@ -169,6 +183,13 @@ function pictureFile(f) {
   const h = b.subarray(0, 12), mime = h.readUInt32BE(0) === 0x89504e47 ? 'image/png' : h[0] === 0xff && h[1] === 0xd8 ? 'image/jpeg' : h.toString('latin1', 0, 4) === 'RIFF' && h.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
   if (!mime) throw new Error(`${path.basename(abs)} isn't a PNG, JPEG or WebP picture`);
   return { data: b, mime };
+}
+// The parts already sent as it drew are part of the answer.
+function withDraft(t, result) {
+  if (!t.draft || !result || typeof result !== 'object' || Array.isArray(result)) return result;
+  let j = result.json !== undefined ? result.json : result;
+  if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { return result; } }
+  return j && typeof j === 'object' && !Array.isArray(j) ? { json: { ...j, shapes: merged(t.draft, j.shapes) } } : result;
 }
 // A result the studio can use, or an error back to the agent (the task stays
 // as it was, so the agent can send it again): a chat answer is a JSON object
@@ -233,8 +254,8 @@ function wait(root, id, { claimMs = harness(root) ? 30 * 60000 : 30000, timeoutM
 }
 
 // The studio's assistants, through the agent: {prompt, schema, name, image} -> the JSON answer.
-async function chat(root, prompt, schema, name, image, title, effort, check) {
-  const id = submit(root, 'chat', { prompt: `${prompt}\n\n${HARNESS}`, schema, name, ...(effort ? { effort } : {}), ...(check ? { check } : {}), ...(image ? { image: `data:${image.mime};base64,${image.data}` } : {}) }, title || `assistant: ${name}`);
+async function chat(root, prompt, schema, name, image, title, effort, check, about) {
+  const id = submit(root, 'chat', { prompt: `${prompt}\n\n${about ? AS_YOU_DRAW : ''}${HARNESS}`, schema, name, ...(about ? { about } : {}), ...(effort ? { effort } : {}), ...(check ? { check } : {}), ...(image ? { image: `data:${image.mime};base64,${image.data}` } : {}) }, title || `assistant: ${name}`);
   const r = await wait(root, id);
   const j = r && (r.json !== undefined ? r.json : r);
   if (typeof j === 'string') { try { return JSON.parse(j); } catch (e) { throw new Error('your agent\'s answer wasn\'t JSON'); } }
@@ -256,4 +277,4 @@ async function images(root, { prompt, count, reference, references, out }) {
   return { model: (r && r.model) || 'your agent' };
 }
 
-module.exports = { pictureFile, HARNESS, reachable, present, presence, whereIs, waitWork, harness, stop, checkResult, enable, enabledRoot, beat, connected, list, get, submit, claim, progress, tell, takeInbox, unread, complete, fail, wait, chat, images, FRESH_MS };
+module.exports = { draft, pictureFile, HARNESS, reachable, present, presence, whereIs, waitWork, harness, stop, checkResult, enable, enabledRoot, beat, connected, list, get, submit, claim, progress, tell, takeInbox, unread, complete, fail, wait, chat, images, FRESH_MS };

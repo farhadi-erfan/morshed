@@ -491,10 +491,19 @@ async function askParts(cfg, ch, message, { view, history = [], expect } = {}) {
   const set = chatFor(cfg, expect);
   const setupNow = setupFor(cfg, ch);
   const { ctx, image, state } = PA.context(charDir, ch, readRig(ch), view, setupNow);
-  const answer = await A.ask(set, A.partsPrompt(ctx, String(message || '').slice(0, 2000), history.slice(-8)), A.partsSchema(), 'morshed_parts', image);
+  const answer = await A.ask(set, A.partsPrompt(ctx, String(message || '').slice(0, 2000), history.slice(-8)), A.partsSchema(), 'morshed_parts', image, { about: { character: ch.name, view: view || state.view } });
   const norm = A.partsNormalize(answer, ctx);
   const prop = PA.propose(norm, charDir, state, setupNow);
   return { reply: norm.reply, changed: norm.changed, notes: norm.notes, summary: prop.summary, set: prop.set, preview: prop.preview, previews: prop.previews, view: prop.view, by: set.label, image: !!image };
+}
+// The parts an agent has sent so far of a drawing it's still making, as the proposal they'd be. -> or null
+function draftOf(root, cfg, ch, task) {
+  const { readRig, setupFor } = require('./config'), A = require('./assistant'), PA = require('./partassist');
+  const t = require('./agent').get(root, task), about = (t.input || {}).about || {};
+  if (!t.draft || about.character !== ch.name) return null;
+  const charDir = path.dirname(ch.rig), su = setupFor(cfg, ch), { ctx, state } = PA.context(charDir, ch, readRig(ch), about.view, su);
+  const norm = A.partsNormalize({ shapes: t.draft }, ctx), prop = PA.propose(norm, charDir, state, su);
+  return { set: prop.set, preview: prop.preview, previews: prop.previews, view: prop.view, count: norm.shapes.length };
 }
 // Behavior: one file. -> {reply, doc (or null), notes, summary, problems, by}
 async function askBehavior(cfg, entry, doc, message, { history = [], expect } = {}) {
@@ -669,4 +678,4 @@ function previewsOf(ch) {
   return fs.readdirSync(dir).filter((f) => /^preview-.*\.png$/.test(f)).sort().map((f) => ({ name: f, file: path.join(dir, f), at: fs.statSync(path.join(dir, f)).mtimeMs }));
 }
 
-module.exports = { newExpression, mapD, askScenario, importBrief, makeKey, dropKey, keyList, makeVariant, pickVariant, dropVariant, variantList, sizeOf, layoutOf, saveLayout, unplaced, svgText, saveSvg, revertShapes, keepShapes, setPathD, pathList, splitPart, mapD, transformPaths, layers, askAnim, mergeAnim, applyAnim, askParts, askBehavior, coordinate, coordinatorSchema, saveBehavior, previewsOf };
+module.exports = { draftOf, newExpression, mapD, askScenario, importBrief, makeKey, dropKey, keyList, makeVariant, pickVariant, dropVariant, variantList, sizeOf, layoutOf, saveLayout, unplaced, svgText, saveSvg, revertShapes, keepShapes, setPathD, pathList, splitPart, mapD, transformPaths, layers, askAnim, mergeAnim, applyAnim, askParts, askBehavior, coordinate, coordinatorSchema, saveBehavior, previewsOf };
