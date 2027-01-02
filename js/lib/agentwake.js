@@ -52,7 +52,7 @@ function command(root, harness) {
   }
   if (harness === 'codex') {
     const set = (k, v) => ['-c', `mcp_servers.morshed.${k}=${JSON.stringify(v)}`];
-    return { bin: 'codex', cwd: s.cwd, label: 'Codex', args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', ...set('command', process.execPath), ...set('args', s.args), ...(AS_NODE ? ['-c', 'mcp_servers.morshed.env={ELECTRON_RUN_AS_NODE="1"}'] : []), SAY] };
+    return { bin: 'codex', cwd: s.cwd, label: 'Codex', args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', ...set('command', process.execPath), ...set('args', s.args), ...set('default_tools_approval_mode', 'approve'), ...(AS_NODE ? ['-c', 'mcp_servers.morshed.env={ELECTRON_RUN_AS_NODE="1"}'] : []), SAY] };
   }
   return null;
 }
