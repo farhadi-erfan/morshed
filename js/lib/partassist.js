@@ -79,6 +79,13 @@ function context(charDir, ch, rig, view, setup) {
       entry: e, svgBox: [x0, y0, w, h],
     });
   }
+  // The other views' parts, which the same answer may redraw.
+  const viewOfEntry = (e) => (e[5] === 'view' ? e[0].split('|')[0] : e[6] || (runs.get(fileName(e[0])) || {}).view || null);
+  const others = copyOf || views.length < 2 ? [] : merged.filter((e) => !inView(e) && viewOfEntry(e)).map((e) => {
+    const file = fileName(e[0]), svg = svgText(charDir, file); if (!svg) return null;
+    const svgBox = boxOf(svg), [sx, sy] = scl(e[3]), o = optionOf[parentOf[file] ? parentOf[file].part : file] || optionOf[file];
+    return { name: file, view: viewOfEntry(e), box: [e[1], e[2], svgBox[2] * Math.abs(sx), svgBox[3] * Math.abs(sy)], parent: parentOf[file] ? parentOf[file].parent || '' : '', group: o ? o.group : '', option: o ? o.option : '', shown: o ? o.shown : false, entry: e, svgBox };
+  }).filter(Boolean);
   const top = (m) => Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   const stage = (rig.views_meta && rig.views_meta[view] && rig.views_meta[view].stage) || [700, 1000];
   // The reference image the parts editor shows (if any), for the assistant to look at.
@@ -93,11 +100,11 @@ function context(charDir, ch, rig, view, setup) {
     if (f && fs.existsSync(f) && fs.statSync(f).size < 4e6) image = { mime: /\.jpe?g$/i.test(f) ? 'image/jpeg' : /\.webp$/i.test(f) ? 'image/webp' : 'image/png', data: fs.readFileSync(f).toString('base64') };
   } catch (e) { /* no reference */ }
   const ctx = {
-    name: ch.name, view: asked || view, kind, copyOf, stage, parts: parts.map(({ entry, svgBox, ...p }) => p), allParts: [...new Set([...allParts, ...merged.map((e) => fileName(e[0]))])],
+    name: ch.name, view: asked || view, kind, copyOf, stage, parts: parts.map(({ entry, svgBox, ...p }) => p), others: others.map(({ name, view: v, box, parent }) => ({ name, view: v, box, parent })), allParts: [...new Set([...allParts, ...merged.map((e) => fileName(e[0]))])],
     groups: groups.map((g) => ({ name: g.name, options: g.options })),
     keys: Object.fromEntries(Object.entries(require('./shapekeys').keysOf(pe)).map(([f, ks]) => [f, ks.map((k) => k.key)])), palette: top(fills).slice(0, 16), ink: top(strokes)[0] || '#3B2A20', line: +(top(widths)[0] || 5), hasImage: !!image,
   };
-  return { ctx, image, state: { fresh, merged, pe, parts, groups, view, views, inView, runs, parentOf } };
+  return { ctx, image, state: { fresh, merged, pe, parts, others, groups, view, views, inView, runs, parentOf } };
 }
 
 const fmtN = (v) => +(+v).toFixed(1);
@@ -120,15 +127,17 @@ function propose(norm, charDir, st, setup) {
   const svgs = {};
   const expressions = JSON.parse(JSON.stringify(readExpressions(charDir)));
   const summary = [];
-  const byFile = new Map(st.parts.map((p) => [p.name, p]));
+  const all = [...st.parts, ...(st.others || [])], byFile = new Map(all.map((p) => [p.name, p]));
+  const viewOf = (file) => (byFile.get(file) || {}).view || st.view, touched = new Set(); // the views this changes
   const freshOf = (file) => st.fresh.find((e) => fileName(e[0]) === file);
   // Moves: the editor's layout entry, changed; recorded against draw.py's place.
   for (const t of norm.transforms) {
     const p = byFile.get(t.part), e = p.entry, [sx, sy] = scl(e[3]);
     const cur = (pe.parts[t.part] = pe.parts[t.part] || {});
-    const fr = freshOf(t.part);
+    const fr = freshOf(t.part); touched.add(viewOf(t.part));
     const newMerged = [e[1] + t.dx, e[2] + t.dy, [+(sx * t.sx).toFixed(4), +(sy * t.sy).toFixed(4)], +((e[4] || 0) + t.rot).toFixed(2)];
-    if (fr) {
+    if (cur.box) cur.layout = newMerged.map((v) => (Array.isArray(v) ? v : fmtN(v)));
+    else if (fr) {
       const base = cur.base || [fr[1], fr[2], p.svgBox[2], p.svgBox[3]];
       cur.base = base;
       cur.layout = [+(base[0] + newMerged[0] - fr[1]).toFixed(1), +(base[1] + newMerged[1] - fr[2]).toFixed(1), newMerged[2], newMerged[3]];
@@ -143,7 +152,7 @@ function propose(norm, charDir, st, setup) {
       svg = svg.replace(/(fill|stroke)="(#[0-9a-fA-F]{3,6})"/g, (m, k, c) => (k === 'fill' && (!from || c.toLowerCase() === from)) || (from && c.toLowerCase() === from) ? `${k}="${r.to}"` : m);
     }
     if (r.width) svg = svg.replace(/stroke-width="[^"]*"/g, `stroke-width="${r.width}"`);
-    svgs[r.part] = svg;
+    svgs[r.part] = svg; touched.add(viewOf(r.part));
     (pe.parts[r.part] = pe.parts[r.part] || {}).shapes = true;
     summary.push(`restyle ${r.part}${r.to ? ` ${r.from || 'fill'} → ${r.to}` : ''}${r.width ? ` outline ${r.width}px` : ''}`);
   }
@@ -151,24 +160,31 @@ function propose(norm, charDir, st, setup) {
   for (const s of norm.shapes) {
     if (!s.new) {
       const p = byFile.get(s.part);
-      svgs[s.part] = svgDoc(p.svgBox, s.paths); // keeps its box, so it stays where the editor places it
-      (pe.parts[s.part] = pe.parts[s.part] || {}).shapes = true;
+      const e = (pe.parts[s.part] = pe.parts[s.part] || {}), b = bboxOf(s.paths), o = p.svgBox;
+      // Its box grows to hold all of the new drawing; the part stays placed as it was.
+      const x = Math.min(o[0], b[0]), y = Math.min(o[1], b[1]), box = [x, y, Math.max(o[0] + o[2], b[0] + b[2]) - x, Math.max(o[1] + o[3], b[1] + b[3]) - y].map(fmtN);
+      const grown = box.some((v, i) => Math.abs(v - o[i]) > 0.1);
+      svgs[s.part] = svgDoc(grown ? box : o, s.paths); touched.add(viewOf(s.part));
+      if (grown && freshOf(s.part)) PE.setBox(e, box, o);
+      else if (grown && e.base) { const lay = PE.reframe(e.layout, e.base, box); e.base = box; if (lay) e.layout = lay; else delete e.layout; }
+      e.shapes = true;
       summary.push(`redraw ${s.part} (${s.paths.length} path${s.paths.length > 1 ? 's' : ''})`);
       continue;
     }
     const box = bboxOf(s.paths);
     svgs[s.part] = svgDoc(box, s.paths);
     const group = s.group;
-    const sib = group ? st.parts.find((p) => p.group === group) : null; // where the group's options sit
+    const at = viewOf(s.parent); touched.add(at);
+    const sib = group ? all.find((p) => p.group === group && (p.view || st.view) === at) : null; // where the group's options sit
     pe.parts[s.part] = {
       add: { parent: s.parent, ...(sib ? { after: sib.name } : {}), pivot: [fmtN(box[0] + box[2] / 2), fmtN(box[1] + box[3] / 2)], ...(group ? { opacity: 0 } : {}) },
-      ...(group ? { group, option: s.option || s.part } : {}), view: st.view, base: box.map(fmtN), shapes: true,
+      ...(group ? { group, option: s.option || s.part } : {}), view: at, base: box.map(fmtN), shapes: true,
     };
     if (group) {
       const g = st.groups.find((x) => x.name === group);
       if (g) {
         // Other views keep their default look when a state picks this option.
-        const others = (g.parts[g.def] || []).filter((n) => !st.parts.some((p) => p.name === n));
+        const others = (g.parts[g.def] || []).filter((n) => !all.some((p) => p.name === n && (p.view || st.view) === at));
         expressions[group] = { ...(expressions[group] || {}), options: { ...((expressions[group] || {}).options || {}), [s.option || s.part]: [s.part, ...others] } };
       } else {
         expressions[group] = { default: s.baseOption, options: { ...((expressions[group] || {}).options || {}), [s.baseOption]: [s.basePart], [s.option || s.part]: [s.part] } };
@@ -185,14 +201,14 @@ function propose(norm, charDir, st, setup) {
     const base = svgs[k.part] || svgText(charDir, k.part);
     const own = byFile.get(k.part);
     const newOne = norm.shapes.find((x) => x.new && x.part === k.part);
-    const box = own ? own.svgBox : newOne ? bboxOf(newOne.paths) : null;
+    const box = own ? boxOf(base) : newOne ? bboxOf(newOne.paths) : null;
     if (!base || !box) { norm.notes.push(`${k.part}'s key shape ${k.key}: no drawing to start from; skipped`); continue; }
     const doc = svgDoc(box, k.paths);
     const a = pathsOf(base), b = pathsOf(doc);
     const why = a.length !== b.length ? `${b.length} paths where the drawing has ${a.length}` : a.map((t, i) => SK.mismatch(SK.geometry(t), SK.geometry(b[i]))).find(Boolean);
     if (why) { norm.notes.push(`${k.part}'s key shape ${k.key} doesn't match its drawing (${why}); skipped`); continue; }
     if ((pe.parts[name] && !pe.parts[name].keyOf) || Object.values(pe.parts).some((x) => x && x.variant === k.part)) { norm.notes.push(`${k.part}: has expression looks, so no key shapes; ${k.key} skipped`); continue; }
-    svgs[name] = doc;
+    svgs[name] = doc; touched.add(viewOf(k.part));
     pe.parts[name] = { keyOf: k.part, key: k.key, shapes: true };
     summary.push(`key shape ${k.key} for ${k.part}`);
   }
@@ -201,20 +217,23 @@ function propose(norm, charDir, st, setup) {
     const src = svgs[sp.part] || svgText(charDir, sp.part);
     const { piece, rest } = PE.splitSvg(src, sp.paths);
     svgs[sp.part] = rest;
-    svgs[sp.name] = piece;
+    svgs[sp.name] = piece; touched.add(viewOf(sp.part));
     (pe.parts[sp.part] = pe.parts[sp.part] || {}).shapes = true;
     const fr = freshOf(sp.part), p = byFile.get(sp.part);
-    pe.parts[sp.name] = { split: sp.part, pivot: PE.pivotOfPaths(PE.pathTags(piece)), ...(fr ? { base: [fr[1], fr[2], p.svgBox[2], p.svgBox[3]] } : {}), shapes: true };
+    pe.parts[sp.name] = { split: sp.part, pivot: PE.pivotOfPaths(PE.pathTags(piece)), ...(pe.parts[sp.part].box ? { base: pe.parts[sp.part].box.slice() } : fr ? { base: [fr[1], fr[2], p.svgBox[2], p.svgBox[3]] } : {}), shapes: true };
     summary.push(`split ${sp.name} out of ${sp.part} (path${sp.paths.length > 1 ? 's' : ''} ${sp.paths.join(', ')})`);
   }
   // The preview: the view as the editor would show it, with the new option shown.
   const shownOpt = {};
   const hide = new Set(); // a new group's default look, while its new option is shown
   for (const s of norm.shapes) if (s.new && s.group) { shownOpt[s.group] = s.option || s.part; if (s.basePart) hide.add(s.basePart); }
-  const merged = PE.merge(st.fresh, pe).layout.filter(st.inView);
+  const whole = PE.merge(st.fresh, pe).layout;
+  const look = (view) => {
+  const inView = (e) => (view === st.view ? st.inView(e) : e[5] === 'view' ? e[0].split('|')[0] === view : e[6] ? e[6] === view : true);
+  const merged = whole.filter(inView);
   const ownShown = (e) => {
     if (hide.has(fileName(e[0]))) return false;
-    const p = st.parts.find((x) => x.entry[0] === e[0]);
+    const p = all.find((x) => x.entry[0] === e[0]);
     const g = (p && p.group) || (pe.parts[fileName(e[0])] && pe.parts[fileName(e[0])].group);
     if (!g) return true;
     const opt = p ? p.option : pe.parts[fileName(e[0])].option;
@@ -231,8 +250,12 @@ function propose(norm, charDir, st, setup) {
   const entries = merged.filter((e) => ownShown(e) && !underHidden(rigPart(fileName(e[0]))));
   const sizes = {};
   for (const e of entries) { const f = fileName(e[0]); const b = boxOf(svgs[f] || svgText(charDir, f)); sizes[f] = [b[2], b[3]]; }
+  return { entries, svgs: Object.fromEntries(Object.entries(svgs).filter(([f]) => sizes[f])), sizes };
+  };
   const set = { parts: pe, svgs, expressions };
-  return { set, preview: { entries, svgs, sizes }, summary };
+  // Each view it changes, the one asked about first.
+  const shown = [...(touched.has(st.view) || !touched.size ? [st.view] : []), ...[...touched].filter((v) => v !== st.view)], previews = Object.fromEntries(shown.map((v) => [v, look(v)]));
+  return { set, preview: previews[shown[0]], previews, view: shown[0], summary };
 }
 
 function readExpressions(charDir) {

@@ -37,7 +37,8 @@
 // base: the part as draw.py --parts placed it (its box, stage pixels); layout:
 // where the editor put it (the layout.json entry: left, top, scale, rotation
 // about its top centre; a negative sx mirrors). shapes: its shapes were edited
-// (the SVG above replaces them). split: a new part split off another (its
+// (the SVG above replaces them). box: those shapes needed another box than the
+// drawing's (its SVG's viewBox); base and layout are then in that one. split: a new part split off another (its
 // paths, exactly as drawn, moved out of that part): it goes inside that part,
 // right after the paths it came from, turning about its own `pivot` (stage
 // pixels; the middle of its shapes if not given), so it follows the part and
@@ -145,6 +146,22 @@ function moveOf(edit) {
 }
 const identity = (m) => !differs(m.a, 1) && !differs(m.b, 0) && !differs(m.c, 0) && !differs(m.d, 1) && !differs(m.e, 0) && !differs(m.f, 0);
 
+// The same placement for a part whose SVG now has the box `to` (stage pixels), not `from`. -> a layout, or null (at rest)
+function reframe(layout, from, to) {
+  if (!layout) return null;
+  const m = moveOf({ base: from, layout }); if (identity(m)) return null;
+  const [x, y] = mapPt(m, [to[0] + to[2] / 2, to[1]]);
+  return [+(x - to[2] / 2).toFixed(2), +y.toFixed(2), layout[2], layout[3]];
+}
+// A part's shapes got another box (null: back to the drawing's, `drawn`).
+function setBox(edit, box, drawn) {
+  const was = edit.box || edit.base || drawn, now = box || drawn, lay = reframe(edit.layout, was, now);
+  delete edit.layout; delete edit.box; edit.base = now.slice();
+  if (box) edit.box = box.slice();
+  if (lay) edit.layout = lay;
+  return edit;
+}
+
 // ---- the editor's side: layout.json in, edits out, and back ------------------
 // sizeOf(file) -> [w, h] of a part's SVG as draw.py --parts wrote it.
 function record(fresh, posted, pe, sizeOf) {
@@ -155,6 +172,8 @@ function record(fresh, posted, pe, sizeOf) {
     const file = fileName(e[0]);
     const was = byName.get(e[0]);
     if (was) {
+      const own = parts[file] && parts[file].box; // redrawn in another box: it sits there
+      if (own) { const at = [own[0], own[1], 1, 0], off = differs(e[1], at[0]) || differs(e[2], at[1]) || scl(e[3]).some((v) => differs(v, 1)) || differs(e[4] || 0, 0); parts[file].base = own.slice(); if (off) parts[file].layout = [e[1], e[2], e[3], e[4] || 0]; else delete parts[file].layout; return; }
       const [w, h] = sizeOf(file);
       const moved = differs(e[1], was[1]) || differs(e[2], was[2]) || scl(e[3]).some((v, k) => differs(v, scl(was[3])[k])) || differs(e[4] || 0, was[4] || 0);
       if (moved) parts[file] = { ...(parts[file] || {}), base: [was[1], was[2], w, h], layout: [e[1], e[2], e[3], e[4] || 0] };
@@ -193,6 +212,7 @@ function merge(fresh, pe) {
     if (edit.split || edit.variant || edit.keyOf || (edit.add && !at.has(file))) continue; // added parts are placed below
     const e = at.get(file);
     if (!e) { warnings.push(`${file}: no such part in parts/ any more (draw.py changed?); its edit is kept but not shown`); continue; }
+    if (edit.box) { [e[1], e[2], e[3], e[4]] = edit.layout || [edit.box[0], edit.box[1], 1, 0]; continue; }
     if (edit.layout) {
       e[1] = +(e[1] + (edit.layout[0] - edit.base[0])).toFixed(1);
       e[2] = +(e[2] + (edit.layout[1] - edit.base[1])).toFixed(1);
@@ -721,4 +741,4 @@ function splitSvg(svg, indices) {
   return { piece, rest };
 }
 
-module.exports = { giveWay, PATH_RE, drawing, drawnHash, hashOf, drawRules, reparent, renameIn, pathTags, boxOfPaths, pivotOfPaths, splitSvg, read, write, record, merge, apply, runsOf, svgOf, fileOf, placeOf, moveOf, variantsOf, variantSwitches, variantName };
+module.exports = { reframe, setBox, giveWay, PATH_RE, drawing, drawnHash, hashOf, drawRules, reparent, renameIn, pathTags, boxOfPaths, pivotOfPaths, splitSvg, read, write, record, merge, apply, runsOf, svgOf, fileOf, placeOf, moveOf, variantsOf, variantSwitches, variantName };

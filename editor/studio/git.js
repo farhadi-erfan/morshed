@@ -79,7 +79,17 @@ addEventListener('DOMContentLoaded', () => { gitWatch(); setInterval(gitWatch, 4
 // Work sent to your agent that it hasn't picked up because it's between turns
 // (or not running): say so where you asked, how to wake it, and offer to stop
 // waiting or (with a key) send that one message as a paid request.
+// Woken once from here, it's woken again by what you send after: sending is asking it. Work that
+// was waiting before this page opened still waits for the button, and so does one it can't start for.
+const WOKE_FOR = new Set(), OPENED_AT = Date.now();
+async function wakeForNew(a) {
+  const W = a.wake || {}; if (!W.can || !W.last || W.last.state !== 'ended' || a.where === 'active' || a.where === 'oncall') return;
+  const t = (a.tasks || []).filter((x) => x.state === 'open' && x.created > OPENED_AT && !WOKE_FOR.has(x.id)); if (!t.length) return;
+  for (const x of t) WOKE_FOR.add(x.id); // once for each: if it ends without taking it, the button says so
+  try { const r = await fetch(U('/studio/agent/wake'), { method: 'POST', body: '{}' }); if (r.ok) agentWatch(); } catch (e) { /* the button stays */ }
+}
 function agentAsleep(a) {
+  wakeForNew(a);
   let n = $('agentAsleep');
   if (!n) { n = document.createElement('div'); n.id = 'agentAsleep'; n.className = 'hint'; n.setAttribute('role', 'status'); n.style.cssText = 'margin:6px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)'; const at = document.querySelector('#asst .pane:not([hidden])') || $('asst'); at.prepend(n); }
   const open = (a.tasks || []).filter((t) => t.state === 'open' && Date.now() - (t.created || 0) > 4000);
@@ -94,9 +104,9 @@ function agentAsleep(a) {
   const starting = w && w.state === 'running';
   const can = wk.can && !starting;
   n.innerHTML = starting ? `<b>${esc(w.label)} is starting</b> and will pick this up in a moment. <div class="row" style="margin-top:6px"><button class="b" type="button" data-k="stop">Stop waiting</button></div>`
-    : `<b>${a.where === 'idle' ? 'Your agent is between turns' : 'Your agent isn\'t running'}</b>, so it hasn't picked this up yet. ${w ? `${esc(w.label)} was started and ended without taking it${w.said ? `: “${esc(w.said.slice(-200))}”` : ''}. ` : ''}${can ? 'Wake it here, or send' : 'Send'} it any message in its own chat (for example “check the studio”): this waits for it, and nothing is sent anywhere else. <div class="row" style="margin-top:6px">${can ? `<button class="b primary" type="button" data-k="wake" title="Starts ${esc(wk.can.label)} on this computer, signed in as you, for the work that waits. It counts toward your own plan, and gets Morshed's tools only.">Wake ${esc(wk.can.label)}</button>` : ''}<button class="b" type="button" data-k="stop">Stop waiting</button>${keys ? `<button class="b" type="button" data-k="keys">Send it to ${esc(keys)} instead (paid)</button>` : ''}</div>${can ? `<div style="margin-top:4px">Waking starts ${esc(wk.can.label)} on this computer with your own account; it counts toward your plan.</div>` : ''}`;
+    : `<b>${a.where === 'idle' ? 'Your agent is between turns' : 'Your agent isn\'t running'}</b>, so it hasn't picked this up yet. ${w ? `${esc(w.label)} was started and ended without taking it${w.said ? `: “${esc(w.said.slice(-200))}”` : ''}. ` : ''}${can ? 'Wake it here, or send' : 'Send'} it any message in its own chat (for example “check the studio”): this waits for it, and nothing is sent anywhere else. <div class="row" style="margin-top:6px">${can ? `<button class="b primary" type="button" data-k="wake" title="Starts ${esc(wk.can.label)} on this computer, signed in as you, for the work that waits. It counts toward your own plan, and gets Morshed's tools only. What you send after that wakes it again by itself.">Wake ${esc(wk.can.label)}</button>` : ''}<button class="b" type="button" data-k="stop">Stop waiting</button>${keys ? `<button class="b" type="button" data-k="keys">Send it to ${esc(keys)} instead (paid)</button>` : ''}</div>${can ? `<div style="margin-top:4px">Waking starts ${esc(wk.can.label)} on this computer with your own account; it counts toward your plan.</div>` : ''}`;
   const wb = n.querySelector('[data-k=wake]');
-  if (wb) wb.onclick = async () => { wb.disabled = true; wb.textContent = 'Starting…'; try { const r = await fetch(U('/studio/agent/wake'), { method: 'POST', body: '{}' }); if (!r.ok) throw new Error(await r.text()); } catch (e) { toast(e.message); } n.dataset.where = ''; agentWatch(); };
+  if (wb) wb.onclick = async () => { for (const x of open) WOKE_FOR.add(x.id); wb.disabled = true; wb.textContent = 'Starting…'; try { const r = await fetch(U('/studio/agent/wake'), { method: 'POST', body: '{}' }); if (!r.ok) throw new Error(await r.text()); } catch (e) { toast(e.message); } n.dataset.where = ''; agentWatch(); };
   n.querySelector('[data-k=stop]').onclick = async () => { await fetch(U('/studio/agent/stop'), { method: 'POST', body: JSON.stringify({ id: t.id }) }); n.hidden = true; };
   const kb = n.querySelector('[data-k=keys]');
   if (kb) kb.onclick = async () => { KEYS_ONCE = true; await fetch(U('/studio/agent/stop'), { method: 'POST', body: JSON.stringify({ id: t.id }) }); n.hidden = true; };

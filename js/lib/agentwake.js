@@ -6,7 +6,7 @@
 //             agent's turn ends: it exits when the studio sends work, and a
 //             harness that resumes when a background command ends (Claude Code)
 //             takes its next turn, in the same session. Costs nothing meanwhile.
-//   started   the studio's "Wake my agent" (a click each time, never by itself):
+//   started   the studio's "Wake my agent" (a click, and after it what the person sends):
 //             runs the person's own agent (Claude Code or Codex) once, without
 //             a window, for the work that waits. It is signed in as the person
 //             and gets morshed's tools only. The project's API keys are taken

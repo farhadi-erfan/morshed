@@ -190,7 +190,9 @@ async function onChange(c) {
   }
   // The moodboard: pictures added, noted, moved or taken out.
   if (c.type === 'moodboard') {
-    if (c.by === 'mcp' && !(AGL && AGL.paused)) {
+    // A picture brought into a character lands on the board too: the studio stays with the character then.
+    const there = !(AGL && AGL.last && AGL.last.tool && AGL.last.tool !== 'morshed_moodboard');
+    if (c.by === 'mcp' && there && !(AGL && AGL.paused)) {
       AgentPointer.point({ tab: 'moodboard', picture: (c.ids || [])[(c.ids || []).length - 1], by: 'mcp' });
       if (tab !== 'moodboard' && !stayHere(null, null)) await show('moodboard');
     }
