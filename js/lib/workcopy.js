@@ -143,7 +143,7 @@ function sync(file, { by = 'morshed' } = {}) {
   p.tx(() => {
     const was = seen(p, work);
     // 1. What changed in the copy goes in.
-    const here = new Set(B.contentOf(work));
+    const here = new Set(B.contentOf(work).filter((rel) => !WIN || fs.statSync(path.join(work, rel)).nlink < 2)); // (two names: an output, linkOut below)
     const entries = new Map(p.list().map((e) => [e.path, e]));
     for (const rel of here) {
       const abs = path.join(work, ...rel.split('/'));
@@ -205,16 +205,26 @@ function sync(file, { by = 'morshed' } = {}) {
 // every other place the settings send output (an app's art, runtime and behavior
 // modules). A folder that also holds the project's content is never replaced by
 // a link; the one output file in it is linked instead.
+const WIN = process.platform === 'win32';
+// One file under two names (not a link to it).
+const sameFile = (a, b) => { if (!WIN) return false; try { const x = fs.lstatSync(a, { bigint: true }), y = fs.lstatSync(b, { bigint: true }); return x.isFile() && y.isFile() && x.ino === y.ino && x.dev === y.dev; } catch (e) { return false; } };
 function linkOut(file, work, content) {
   const top = path.dirname(path.resolve(file)), linked = [];
   const holds = (d) => content.some((c) => c.startsWith(d + '/'));
   const CP = require('./codeproject');
   const link = (real, inCopy, type) => {
     let st = null; try { st = fs.lstatSync(inCopy); } catch (e) { /* not there */ }
+    if (sameFile(real, inCopy)) return;
     if (st && st.isSymbolicLink()) { if (path.resolve(path.dirname(inCopy), fs.readlinkSync(inCopy)) === real) return; fs.unlinkSync(inCopy); }
     else if (st) fs.rmSync(inCopy, { recursive: true, force: true });
     fs.mkdirSync(path.dirname(inCopy), { recursive: true });
-    fs.symlinkSync(real, inCopy, type);
+    try { fs.symlinkSync(real, inCopy, type === 'dir' && WIN ? 'junction' : type); }
+    catch (e) {
+      // Windows keeps links to files for administrators: the same file under two names does as well.
+      if (!WIN || type === 'dir') throw e;
+      if (!fs.existsSync(real)) fs.writeFileSync(real, '');
+      fs.linkSync(real, inCopy);
+    }
   };
   // The app's own scripts the settings use come from the app (first: the settings load below).
   // One already in the project file stays as it is there.

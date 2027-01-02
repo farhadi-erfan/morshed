@@ -63,7 +63,7 @@ function ofFiles(cfg, root, files) {
     if (/^(morshed|rigkit)\.project\.json$/.test(rel)) { spots.push([1, { tab: 'project' }]); continue; }
     const sc = rel.match(/^scenarios\/([^/_][^/]*)\.json$/);
     if (sc) { spots.push([3, { tab: 'scenarios', scenario: sc[1] }]); continue; }
-    const c = cfg.characters.find((x) => f.startsWith(path.dirname(x.rig) + path.sep));
+    const c = cfg.characters.find((x) => { const r = path.relative(path.dirname(x.rig), f); return r && !r.startsWith('..') && !path.isAbsolute(r); });
     if (!c) continue;
     const in_ = path.relative(path.dirname(c.rig), f).split(path.sep).join('/');
     if (in_ === 'behavior.json') spots.push([5, { tab: 'behavior', character: c.name }]);

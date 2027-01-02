@@ -111,7 +111,7 @@ function drawCmd(argv, which) {
     if (!fs.existsSync(py)) { console.log(`${ch.name}: no draw.py next to its rig.json; skipped`); continue; }
     const flags = which === 'previews' ? ['--preview', '--turn'] : ['--parts'];
     console.log(`$ python3 ${rel(py)} ${flags.join(' ')}`);
-    const r = spawnSync('python3', [py, ...flags], { cwd: cfg.root, stdio: 'inherit' });
+    const r = spawnSync(require('../tools').python(), [py, ...flags], { cwd: cfg.root, stdio: 'inherit' });
     if (r.status !== 0) { bad++; continue; }
     if (which === 'previews') for (const p of OPS.previewsOf(ch)) console.log(`  ${rel(p.file)}`);
   }

@@ -19,12 +19,12 @@
 // which way it faces). Front-drawn: the limb on screen left is the actor's left.
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const V = path.join(here, '..', 'vendor', 'sticknodes');
-const prj = await import(path.join(V, 'project.mjs'));
-const ren = await import(path.join(V, 'renderer.mjs'));
+const prj = await import(pathToFileURL(path.join(V, 'project.mjs')));
+const ren = await import(pathToFileURL(path.join(V, 'renderer.mjs')));
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };

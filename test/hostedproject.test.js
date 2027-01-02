@@ -4,6 +4,7 @@
 // rescue branch, the base's changes are followed live, and SIGTERM saves first.
 //   node test/hostedproject.test.js
 'use strict';
+if (process.platform === 'win32') { console.log('hostedproject: skipped (a hosted studio runs on Linux; Windows has no SIGTERM to save on)'); process.exit(0); }
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

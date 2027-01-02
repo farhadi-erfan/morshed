@@ -62,7 +62,8 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   console.log = log;
   const B = `http://127.0.0.1:${s.address().port}`;
   const ai = async () => (await (await fetch(`${B}/studio/ai`)).json()).chat;
-  fs.rmSync(path.join(tmp, '.morshed'), { recursive: true, force: true });
+  if (process.platform !== 'win32') fs.rmSync(path.join(tmp, '.morshed'), { recursive: true, force: true });
+  else for (const k of ['agent.heartbeat', 'agent.presence', 'agent.oncall']) require('../js/lib/state').del(tmp, k); // (Windows: the folder's in use)
   assert.notStrictEqual((await ai()).kind, 'agent'); // no agent yet: the keys (as today)
   const c = client();
   await c.req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Test Agent', version: '1' } });

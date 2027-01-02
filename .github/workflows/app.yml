@@ -1,0 +1,87 @@
+# The desktop app on macOS, Windows and Linux: the tests on each system, then the
+# app built, installed the way a person would, and opened on a project. The
+# installers and a picture of the window are kept with the run.
+name: App
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]   # (Linux: ci.yml)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - if: runner.os == 'Windows'   # the long form: git and Node don't agree on RUNNER~1
+        shell: bash
+        run: |
+          echo 'TEMP=C:\Users\runneradmin\AppData\Local\Temp' >> "$GITHUB_ENV"
+          echo 'TMP=C:\Users\runneradmin\AppData\Local\Temp' >> "$GITHUB_ENV"
+      - shell: bash
+        run: |
+          pip install 'shapely>=2' pillow
+          for f in examples/*/draw.py; do python "$f" --parts; done
+          git checkout -- examples
+      - run: node test/all.js --jobs 4
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          - { os: ubuntu-latest, name: linux }
+          - { os: macos-latest, name: mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install "shapely>=2" pillow
+      - run: node bin/morshed.js app --install --package
+      - name: Install it and open a project (Windows)
+        if: matrix.name == 'windows'
+        shell: bash
+        run: |
+          ls desktop/dist
+          powershell -Command "Start-Process -Wait -FilePath (Get-ChildItem desktop/dist/*.exe | Select-Object -First 1).FullName -ArgumentList '/S'"
+          A="$(cygpath "$LOCALAPPDATA")/Programs"; ls "$A"; E="$(find "$A" -name Morshed.exe | head -1)"
+          node test/app-smoke.js "$(cygpath -w "$E")" "$(cygpath -w "$(dirname "$E")/resources")" app.png
+      - name: Open a project (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          ls desktop/dist; chmod +x desktop/dist/*.AppImage
+          (cd desktop/dist && ./*.AppImage --appimage-extract > /dev/null)
+          R=desktop/dist/squashfs-root; ls $R; E=$(find $R -maxdepth 1 -type f -perm -u+x ! -name AppRun ! -name '*.so*' ! -name 'chrome*' | head -1)
+          xvfb-run -a node test/app-smoke.js "$E" "$R/resources" app.png --no-sandbox
+      - name: Open a project (Mac)
+        if: matrix.name == 'mac'
+        run: |
+          A=$(find desktop/dist -maxdepth 2 -name Morshed.app | head -1)
+          node test/app-smoke.js "$A/Contents/MacOS/Morshed" "$A/Contents/Resources" app.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: morshed-${{ matrix.name }}
+          path: |
+            app.png
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+            desktop/dist/*.dmg
+          if-no-files-found: warn

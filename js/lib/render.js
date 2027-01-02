@@ -42,8 +42,7 @@ function setup({ log = console.log, download = false, rive = false } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   if (!fs.existsSync(path.join(dir, 'package.json'))) fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'morshed-render-cache', private: true }) + '\n');
   log(`installing ${pins.map(([k, v]) => `${k}@${v}`).join(', ')} into ${dir}`);
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  let r = spawnSync(npm, ['install', '--no-audit', '--no-fund', '--silent', ...pins.map(([k, v]) => `${k}@${v}`)], { cwd: dir, stdio: 'inherit' });
+  let r = require('./tools').npm(['install', '--no-audit', '--no-fund', '--silent', ...pins.map(([k, v]) => `${k}@${v}`)], { cwd: dir, stdio: 'inherit' });
   if (r.status !== 0) throw new Error('npm install failed');
   // An installed Chrome or Edge does; Chromium is downloaded only without one.
   const probe = (ch) => spawnSync(process.execPath, ['-e', `require(${JSON.stringify(path.join(dir, 'node_modules', 'playwright-core'))}).chromium.launch({channel:${JSON.stringify(ch)}}).then(b=>b.close()).then(()=>process.exit(0),()=>process.exit(1))`], { stdio: 'ignore', timeout: 60000 }).status === 0;

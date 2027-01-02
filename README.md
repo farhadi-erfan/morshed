@@ -1129,7 +1129,7 @@ npx morshed app --package   # makes the app itself, to put in Applications (a .d
 - **One app at a time:** opening a project while the app runs (from the command line, or a project file dragged onto its Dock icon) opens it in the running app.
 - **The packaged app** (`morshed app --package`) carries its own Morshed, opens `.barare` files double-clicked in Finder, and finds your tools (ffmpeg, Python, your agent) through your shell's PATH.
   - It isn't signed with an Apple developer account (that's paid). On the Mac that made it, it opens as usual; on another one, macOS asks first: System Settings › Privacy & Security › Open Anyway.
-  - Windows and Linux builds are set up but untested; make each on its own system.
+  - Windows (an installer) and Linux (an AppImage): make each on its own system. Every change is tested on Windows and macOS, and the app is built and opens a project on all three. They aren't signed: Windows says so the first time (More info, then Run anyway); on Linux, make the file executable first.
   - **Check for Updates** (or **Update the app**) downloads the newest Morshed from GitHub, checks that it starts, and opens the app again where you were. It's kept with your settings (`~/.config/morshed/app-morshed`), not inside the app, so macOS doesn't ask about folders again. The Morshed the app came with is the fallback. Only a change to the app's own shell needs a new package.
 
 ### Sharing animations: `.ezati`

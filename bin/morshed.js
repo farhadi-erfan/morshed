@@ -555,8 +555,7 @@ function init() {
     console.log(`${ignore ? 'added .env to' : 'wrote'} .gitignore`);
   }
   const presetAbs = path.join(KIT, 'js', 'presets', FILES[preset]);
-  const presetRel = path.relative(process.cwd(), presetAbs).split(path.sep).join('/');
-  const presetPath = presetRel.startsWith('../../..') ? presetAbs : presetRel.startsWith('.') ? presetRel : './' + presetRel;
+  const presetPath = require('../js/lib/newchar').refTo(process.cwd(), presetAbs);
   const entry = top ? `    { rig: 'characters/${name}/${name}.rig.json' },` : `    { rig: 'characters/${name}/${name}.rig.json', options: { look: ${require('../js/lib/newchar').LOOK} } },`;
   if (fs.existsSync(cfgFile)) {
     if (require('../js/lib/newchar').addToConfig(cfgFile, name, { topdown: top, extra: top ? null : { options: { look: require('../js/lib/newchar').LOOK } } })) console.log(`added ${name} to morshed.config.js`);
@@ -1032,16 +1031,16 @@ try {
     const bin = (() => { try { return require(path.join(D, 'node_modules', 'electron')); } catch (e) { return null; } })();
     if (!bin) {
       if (!flag('--install')) { console.error(`morshed: the desktop app needs Electron, about 100 MB, fetched once: run morshed app --install (or npm install in ${D})`); process.exit(1); }
-      const r = require('child_process').spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: D, stdio: 'inherit' });
+      const r = require('../js/lib/tools').npm(['install', '--no-audit', '--no-fund'], { cwd: D, stdio: 'inherit' });
       if (r.status !== 0) process.exit(r.status || 1);
     }
     if (flag('--package')) {
       // The app as something to put in Applications: it carries this morshed. Not signed by
       // Apple (that's paid), so another Mac asks before opening it the first time.
       const B = path.join(D, 'node_modules', '.bin', 'electron-builder');
-      if (!fs.existsSync(B)) { const r = require('child_process').spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: D, stdio: 'inherit' }); if (r.status !== 0) process.exit(r.status || 1); }
+      if (!fs.existsSync(B)) { const r = require('../js/lib/tools').npm(['install', '--no-audit', '--no-fund'], { cwd: D, stdio: 'inherit' }); if (r.status !== 0) process.exit(r.status || 1); }
       const v = require('../package.json').version;
-      const r = require('child_process').spawnSync(B, ['--publish', 'never', ...(flag('--dir') ? ['--dir'] : []), `-c.extraMetadata.version=${v}`], { cwd: D, stdio: 'inherit', env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false' } });
+      const r = require('child_process').spawnSync(process.execPath, [path.join(D, 'node_modules', 'electron-builder', 'cli.js'), '--publish', 'never', ...(flag('--dir') ? ['--dir'] : []), `-c.extraMetadata.version=${v}`], { cwd: D, stdio: 'inherit', env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false' } });
       if (r.status !== 0) process.exit(r.status || 1);
       const made = fs.readdirSync(path.join(D, 'dist')).filter((f) => /\.(dmg|exe|AppImage)$/.test(f) || /^(mac|win|linux)/.test(f));
       console.log(`made the app: ${made.map((f) => path.join(D, 'dist', f)).join('\n              ')}`);
