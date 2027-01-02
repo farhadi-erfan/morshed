@@ -45,7 +45,7 @@ function pointAt(l) {
   const a = l.args || [], word = (v) => (v && !String(v).startsWith('-') ? v : null), character = l.character || l.target || null;
   const t = { ...TOOL_TAB, morshed_scenario: 'scenarios', morshed_assets: 'assets', morshed_project: 'project', morshed_generate: 'generate', morshed_source: 'generate', morshed_reference: 'parts', morshed_new_character: 'parts', morshed_import: 'parts' }[l.tool];
   if (!t || t === 'generate') return null; // pictures say more in their own change
-  return { tab: l.tool === 'morshed_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}) };
+  return { tab: l.tool === 'morshed_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}), args: a };
 }
 async function agentLive(a) {
   const was = AGL;
@@ -62,7 +62,7 @@ async function agentLive(a) {
   if (first) { AGL_AT = l ? l.at : 0; return; } // what was there when the page opened isn't news
   if (!l || l.at === AGL_AT) return;
   AGL_AT = l.at;
-  if (a.paused) AgentPointer.hide(); else if (l.write && l.ok && !l.cli) AgentPointer.point(pointAt(l));
+  if (a.paused) AgentPointer.hide(); // (its moves are played from the change log: onChange)
   if (l.cli) return; // a command says itself where it worked (onChange)
   if (!l.write || !l.ok || a.paused || stayHere(l.character || l.target, pointAt(l))) return;
   const c = chars.find((x) => x.name === (l.character || l.target) || x.dir === l.character);

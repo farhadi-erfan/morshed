@@ -34,12 +34,13 @@ const crypto = require('crypto');
 const FRESH_MS = 30000;
 // What every agent working the studio's tasks is told (MCP instructions, the
 // task tool, each chat task): the person is in the studio, so that's where it talks.
-const HARNESS = 'Between tasks call morshed_agent_wait in a loop (it answers as soon as the studio sends work, or after a few quiet minutes) rather than ending your turn, until the person tells you to stop: the studio only reaches you while you take a turn. '
+const HARNESS = require('./unplanned').RULE
+  + 'Between tasks call morshed_agent_wait in a loop (it answers as soon as the studio sends work, or after a few quiet minutes) rather than ending your turn, until the person tells you to stop: the studio only reaches you while you take a turn. '
   + 'If your harness wakes you when a background command ends (Claude Code does), you may end your turn instead once `npx morshed agent watch` runs in the background in the project\'s folder: it ends when the studio sends work, and you then call morshed_agent_tasks. '
   + 'Working for the Morshed studio: the person is in the studio, not in your own chat, so say everything for them there: '
   + 'each task\'s answer (its reply), morshed_agent_progress while you work, and morshed_agent_say for anything after. In your own chat write a line at most. '
   + 'When you start on another area or character, move the studio there with morshed_agent_show (tab, character, state, view), so they watch the work where it happens. '
-  + 'Answer in the task\'s schema, so the studio previews it and the person can Apply or Discard. If you change files yourself instead (Morshed tools, or editing them), '
+  + 'Answer in the task\'s schema, so the studio previews it and the person can Apply or Discard. If you make the change yourself instead, with Morshed\'s tools, '
   + 'list each change in the answer\'s "changed" so the studio reloads and shows it, and run morshed_build so the art is up to date. '
   + 'Everything you say in the studio is for the person, not a developer: name what they see (a character, view, part, animation, tab, button), never file names, paths, JSON, commands or part ids. '
   + 'Keep checking morshed_agent_tasks every few seconds until the person tells you to stop.';

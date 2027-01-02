@@ -148,7 +148,7 @@ async function projectDialog(o = {}) {
 }
 // The Project tab: one section at a time, listed on the left. What you change is saved as
 // you change it; the views alone wait for Save, since every new character follows them.
-const PROJECT_PANES = [['overview', 'Overview'], ['views', 'Views'], ['rules', 'Rules'], ['assistant', 'Assistant and images'], ['controls', 'Game controls']];
+const PROJECT_PANES = [['overview', 'Overview'], ['views', 'Views'], ['rules', 'Rules'], ['unplanned', 'Missing tools'], ['assistant', 'Assistant and images'], ['controls', 'Game controls']];
 let PROJECT_AT = 'overview';
 async function projectTab() {
   const box = $('pjPage');
@@ -158,14 +158,14 @@ async function projectTab() {
   const nav = document.createElement('div'); nav.className = 'pjNav'; nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', 'Project');
   nav.innerHTML = PROJECT_PANES.map(([k, t]) => `<button type="button" role="tab" id="pjTab-${k}" data-pane="${k}">${t}</button>`).join('');
   const main = document.createElement('div'); main.className = 'pjMain'; main.setAttribute('role', 'tabpanel');
-  const head = document.createElement('h2'), rules = rulesSection(), vars = variablesSection(j);
+  const head = document.createElement('h2'), rules = rulesSection(), missing = unplannedSection(), vars = variablesSection(j);
   // Each piece of the form, in its section.
-  const IN = [[q('#pjNameRow'), 'overview'], [q('#pjAdv'), 'overview'], [q('#pjViews'), 'views'], [q('#pjAI'), 'assistant'], [q('#pjImg'), 'assistant'], [chEl, 'overview'], [rules, 'rules'], [vars, 'controls']];
+  const IN = [[q('#pjNameRow'), 'overview'], [q('#pjAdv'), 'overview'], [q('#pjViews'), 'views'], [q('#pjAI'), 'assistant'], [q('#pjImg'), 'assistant'], [chEl, 'overview'], [rules, 'rules'], [missing, 'unplanned'], [vars, 'controls']];
   q('#pjNameRow').after(chEl);
   const bar = document.createElement('div'); bar.className = 'row pjBar'; bar.hidden = true;
   bar.innerHTML = '<button class="b primary" type="button" data-v="save">Save views</button><button class="b" type="button" data-v="undo">Undo</button><span class="hint">New characters are drawn in these views. The ones you have stay as they are.</span>';
   q('#pjViews').append(bar);
-  main.append(head, el, rules, vars);
+  main.append(head, el, rules, missing, vars);
   const open = (k) => {
     PROJECT_AT = PROJECT_PANES.some(([p]) => p === k) ? k : 'overview';
     head.textContent = PROJECT_PANES.find(([p]) => p === PROJECT_AT)[1];
@@ -236,6 +236,40 @@ function rulesSection() {
   });
   sec.innerHTML = '<p class="hint">Loading\u2026</p>';
   fetch(U('/studio/rules')).then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error); rules = j.rules; draw(); }).catch((e) => { sec.innerHTML = `<p class="hint">The rules didn't load: ${escH(e.message)}</p>`; });
+  return sec;
+}
+// Missing tools: what no tool of Morshed's could do, said by the assistant or noticed when
+// something was changed by hand. You decide on each; the assistant hears it.
+let UNPLANNED_DRAW = null;
+function unplannedSection() {
+  const sec = document.createElement('section'); sec.id = 'pjUnplanned';
+  const SAID = { once: 'By hand, this once', add: 'To be added to Morshed', dropped: 'Dropped' };
+  const row = (e) => `<div class="rrow"><div class="rw"><b>${escH(e.need)}</b><span class="hint">${[e.character ? escH(charLabel(e.character)) : '', e.by === 'noticed' ? 'Noticed' : e.by === 'agent' ? 'From the assistant' : 'From a command', new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), e.times > 1 ? `${e.times} times` : ''].filter(Boolean).join(' \u00b7 ')}</span>
+    ${e.why ? `<span class="hint">${escH(e.why)}</span>` : ''}${e.did ? `<span class="hint">Done meanwhile: ${escH(e.did)}</span>` : ''}</div>
+    <div class="row">${e.state === 'open' ? `<button class="b sm" type="button" data-set="add" data-id="${e.id}" title="Opens a request on Morshed\u2019s page, filled in, for you to read and send">Ask for it</button>${e.by === 'noticed' ? `<button class="b sm" type="button" data-set="dropped" data-id="${e.id}">It\u2019s fine</button>` : `<button class="b sm" type="button" data-set="once" data-id="${e.id}" title="The assistant does it by hand, this once">By hand, once</button><button class="b sm" type="button" data-set="dropped" data-id="${e.id}">Drop</button>`}`
+      : `<span class="hint">${SAID[e.state]}</span><button class="b sm" type="button" data-set="open" data-id="${e.id}">Undo</button>`}</div></div>`;
+  let l = [];
+  const draw = () => {
+    const open = l.filter((e) => e.state === 'open'), done = l.filter((e) => e.state !== 'open');
+    sec.innerHTML = `<p class="hint">The assistant works only with Morshed\u2019s tools. When none does what\u2019s needed, it asks you and lists it here. Changes made by hand, outside the tools, are listed too.</p>
+      ${open.length ? `<div class="rlist">${open.map(row).join('')}</div>` : '<p>Nothing is waiting for you.</p>'}
+      ${done.length ? `<h3>Decided</h3><div class="rlist">${done.map(row).join('')}</div>` : ''}`;
+    const b = $('pjTab-unplanned'); if (b) b.textContent = `Missing tools${open.length ? ` (${open.length})` : ''}`;
+  };
+  const load = async (o) => { const j = await (await fetch(U('/studio/unplanned'), o)).json(); if (j.error) throw new Error(j.error); l = j.list; draw(); };
+  sec.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button[data-set]'); if (!b) return;
+    const e = l.find((x) => x.id === b.dataset.id);
+    if (b.dataset.set === 'add') window.open(e.url, '_blank', 'noopener');
+    try {
+      await load({ method: 'POST', body: JSON.stringify({ id: e.id, state: b.dataset.set }) });
+      // The assistant that asked carries on with your answer.
+      if (b.dataset.set === 'once' && AI && AI.chat && AI.chat.kind === 'agent') { await asstOpen('any'); $('xChatIn').value = `Yes, do this by hand, this once: ${e.need}`; $('xChatSend').click(); }
+    } catch (x) { toast(x.message); }
+  });
+  sec.innerHTML = '<p class="hint">Loading\u2026</p>';
+  UNPLANNED_DRAW = () => load().catch((x) => { sec.innerHTML = `<p class="hint">The list didn't load: ${escH(x.message)}</p>`; });
+  setTimeout(UNPLANNED_DRAW);
   return sec;
 }
 // Game controls: the inputs the project's setup (and its kind of character) defines, each

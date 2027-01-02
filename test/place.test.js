@@ -9,7 +9,9 @@ const { spawnSync } = require('child_process');
 const KIT = path.resolve(__dirname, '..');
 const P = require('../js/lib/place');
 
-const of = (line) => { const [cmd, ...a] = line.split(' '); return P.ofCommand(cmd, a); };
+const full = (line) => { const [cmd, ...a] = line.split(' '); return P.ofCommand(cmd, a); };
+const of = (line) => { const r = full(line); if (r) delete r.args; return r; }; // where
+assert.deepStrictEqual(full('parts pip move head --dx 4').args, ['move', 'head', '--dx', '4']); // and what, for playing it
 assert.deepStrictEqual(of('anim pip key walk armL 10 --rot 5'), { tab: 'animate', character: 'pip', view: null, state: 'walk', part: 'armL' });
 assert.deepStrictEqual(of('parts pip move head --dx 4'), { tab: 'parts', character: 'pip', view: null, part: 'head' });
 assert.strictEqual(of('rig pip pivot head 1 2').tab, 'rig');

@@ -492,3 +492,5 @@ main > .rz-left { margin: 0 -4px 0 -8px; }
 .pjBar { margin-top: 10px; } .pjBar[hidden], .pj .row[hidden] { display: none; }
 .pjOff { display: none !important; }
 @media (max-width: 760px) { #pjPage { grid-template-columns: 1fr; gap: 10px; align-content: start; } .pjNav { flex-direction: row; flex-wrap: wrap; } }
+
+.asst-pace { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-left: auto; white-space: nowrap; } .asst-pace select { font-size: 12px; }

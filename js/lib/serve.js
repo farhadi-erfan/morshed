@@ -312,6 +312,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       } catch (e) { return send(res, 400, e.message); }
     }
     // Stop waiting for a task (the agent went quiet).
+    if (p === '/studio/agent/pace' && req.method === 'POST') { require('./agentlive').pace(projectRoot, JSON.parse((await body(req)) || '{}')); return send(res, 200, '{}', 'application/json'); }
     if (p === '/studio/agent/stop' && req.method === 'POST') {
       try { const a = JSON.parse((await body(req)) || '{}'); AG.stop(projectRoot, String(a.id || '')); return send(res, 200, '{"stopped":true}', 'application/json'); } catch (e) { return send(res, 400, e.message); }
     }

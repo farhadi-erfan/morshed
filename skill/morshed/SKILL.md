@@ -20,6 +20,7 @@ Find Morshed first. It's either a dependency (`node_modules/morshed`) or a folde
 
 ## Ground rules
 
+- **Work through morshed's tools.** Its commands and MCP tools can be watched, undone and repeated; your own script or a hand edit can't. Draw a character from its `draw.py` only when that is the task (a new character, or the user asked for its drawing code to change). When no tool does what's needed, run `morshed unplanned add "<what was needed>" --why … --character …` (or `morshed_unplanned`), ask the user, and go on by hand only if they say yes.
 - **Original characters only.** A style or genre is fine. A recreation of an existing character is not: no copied names, looks or model sheets.
 - **Reference images stay out of git** unless the user owns them. Commit the `draw.py` scripts, the config, and whatever the build writes that the app needs.
 - **Done means `morshed check` passes.** It fails while any character's art (or, with the Rive export on, its `.riv`) is missing or older than its rig or config. Run it before you say the art work is finished.
