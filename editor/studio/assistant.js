@@ -523,12 +523,12 @@ async function runActions(actions, msg) {
         if (r.ok) { try { const g = ($('genFrame').contentWindow.S.generations || []).find((x) => x.id === r.id); if (g) (msg.images = msg.images || []).push(...g.files.map((f, i) => ({ dir: gc.dir, file: f, label: `${r.id}:${i + 1}`, character: gc.name }))); } catch (e) { /* no pictures */ } }
       } else if (a.do === 'import') {
         const who = a.character || (cur && cur.name);
-        busyText(`Downloading a reference for ${who}…`);
+        busyText('Downloading a reference…');
         const r = await fetch(U('/studio/import-ref'), { method: 'POST', body: JSON.stringify({ character: who, url: a.url, note: a.message, licence: a.licence }) });
         if (!r.ok) throw new Error(await r.text());
         const j = await r.json(), host = (() => { try { return new URL(j.ref.url).host; } catch (e) { return ''; } })();
-        note(`✓ kept ${j.ref.file.split('/').pop()} as a reference for ${who} (${(j.ref.bytes / 1024).toFixed(0)} KB${host ? ', from ' + host : ''}${j.ref.licence ? ', ' + j.ref.licence : ''})`);
-        const c = chars.find((x) => x.name === who); if (c) (msg.images = msg.images || []).push({ dir: c.dir, file: j.ref.file, label: j.ref.file.split('/').pop(), character: who });
+        note(`✓ kept ${j.ref.file.split('/').pop()} as a reference for the project (${(j.ref.bytes / 1024).toFixed(0)} KB${host ? ', from ' + host : ''}${j.ref.licence ? ', ' + j.ref.licence : ''})`);
+        const c = chars.find((x) => x.name === who); if (c) (msg.images = msg.images || []).push({ dir: c.dir, file: '../'.repeat(c.dir.split('/').length) + 'references/' + j.ref.file, label: j.ref.file.split('/').pop(), character: who });
         try { if (cur && cur.name === who) $('genFrame').contentWindow.postMessage({ morshed: 'refresh' }, location.origin); } catch (e) { /* not loaded */ }
       } else if (a.do === 'use') {
         const who = a.character || (cur && cur.name);

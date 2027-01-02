@@ -242,7 +242,7 @@ function importPackage(cfgFile, buf, { name: want } = {}) {
           shots = fs.readdirSync(into).filter((q) => /^preview-.*\.png$/.test(q)).map((q) => path.join(into, q));
         }
         if (r.status === 0 && shots.length) {
-          for (const shot of shots) require('./source').importMedia(dir, shot, `imported-${manifest.setup}-${path.basename(shot).replace(/^preview-/, '')}`, { asReference: true, note: `From ${old}.golzar: its ${manifest.setup} drawing (${manifest.views.join(', ')}), for another setup than this project's. The drawing itself is in ${rd(into)}: copy views or parts from it, or redraw from this.` });
+          for (const shot of shots) require('./source').importMedia(dir, shot, `imported-${manifest.setup}-${path.basename(shot).replace(/^preview-/, '')}`, { asReference: true, own: true, note: `From ${old}.golzar: its ${manifest.setup} drawing (${manifest.views.join(', ')}), for another setup than this project's. The drawing itself is in ${rd(into)}: copy views or parts from it, or redraw from this.` });
         } else notes.push(`Couldn't render its ${manifest.setup} views to look at: ${(r.stderr || '').slice(-200)}`);
         notes.push(`${name} came drawn for ${manifest.setup} (${manifest.views.join(', ')}); this project is ${here}. It's added with this project's views left to draw. Its ${manifest.setup} drawing is kept in ${rd(into)}, and a picture of it is in its references.`);
       } else notes.push(`${name} came with inspirations only (no drawing): they're in its references, and its views are left to draw.`);

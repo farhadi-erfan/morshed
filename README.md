@@ -81,12 +81,12 @@ node bin/morshed.js build && node bin/morshed.js check && node bin/morshed.js de
 
 ## References: style images, photos, several at once
 
-Every image you import into a character's Generate page is kept as a **reference**, with its link, licence and a note when known. Tick references in Generate's **References** list to send them with the next generation, in order, after the chosen image if **Start from** is ticked. Say in the prompt what each is for ("image 1 is the costume, image 2 the style"). OpenAI and Gemini get all of them.
+**References** belong to the project: pictures every character can be drawn or generated from, kept once in `references/` with their link, licence and a note when known. **Add…** in Generate's References list takes several at once. Images imported into one character are listed for the others too. Click references in Generate's **References** list to send them with the next generation, in order, after the chosen image if **Start from** is ticked. Say in the prompt what each is for ("image 1 is the costume, image 2 the style"). OpenAI and Gemini get all of them.
 
 An agent or the coordinator can import a style reference from a link without changing the chosen image:
 
 ```bash
-# MCP: morshed_source {character, step: "import", url, licence, notes}
+# MCP: morshed_source {step: "import", url or file, licence, notes}
 #      or args ["import", "<url or file>", "--licence", "CC BY 4.0", "--note", "…"]
 # MCP: morshed_generate {character, prompt, references: ["chosen", "poster.jpg", "g7:1"]}
 ```

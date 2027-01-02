@@ -76,18 +76,17 @@ function providerFor(dir, asked) {
   return p;
 }
 
-// A style reference from a link (or a file on this machine), kept in the
-// character's references with where it came from; the chosen image stays.
+// A reference from a link (or a file on this machine), kept for the whole
+// project with where it came from; no character's chosen image changes.
 async function importRef(ctx, { character, url, file, note, licence } = {}) {
-  const c = sourceDir(ctx, character);
-  const S = require('./source');
-  let r;
-  if (url) r = await S.importUrl(c.dir, url, { note, licence, asReference: true, maxMB: 30 });
-  else if (file) { const abs = require('path').resolve(ctx.root, file); if (!require('fs').existsSync(abs)) throw new Error(`no file ${file}`); r = { record: S.importMedia(c.dir, abs, require('path').basename(abs), { note, licence, asReference: true }), note: '' }; }
+  const R = require('./refs'), S = require('./source'), root = path.dirname(path.resolve(ctx.config));
+  const c = character ? sourceDir(ctx, character) : null;
+  let ref, said = '';
+  if (url) { const r = await S.importUrl(c ? c.dir : root, url, { note, licence, asReference: true, imageOnly: true, maxMB: 30 }); ref = r.record.added; said = r.note; }
+  else if (file) { const abs = path.resolve(ctx.root, file); if (!fs.existsSync(abs)) throw new Error(`no file ${file}`); ref = R.add(root, abs, path.basename(abs), { note, licence }); }
   else throw new Error('give a url or a file');
-  const ref = r.record.refs[r.record.refs.length - 1];
-  record(ctx.root, { type: 'imported', character: c.name, dir: c.rel, file: ref.file, by: ctx.by });
-  return { ref, note: r.note };
+  record(ctx.root, { type: 'imported', character: c ? c.name : undefined, dir: c ? c.rel : undefined, file: `${R.DIR}/${ref.file}`, by: ctx.by });
+  return { ref, note: said };
 }
 async function generate(ctx, { character, prompt, count = 1, provider, model, reference = null, turnaround, agent = null } = {}) {
   const c = sourceDir(ctx, character);

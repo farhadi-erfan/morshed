@@ -189,6 +189,7 @@ async function onChange(c) {
     return;
   }
   if (ownHere) return;
+  if (c.type === 'imported' && !c.character && cur) c = { ...c, character: cur.name, dir: cur.dir }; // a reference is the project's: shown where the person is
   if (['generated', 'chosen', 'marked', 'reference', 'imported'].includes(c.type)) {
     if (c.by === 'mcp' && !(AGL && AGL.paused)) AgentPointer.point({ tab: c.type === 'reference' ? 'parts' : 'generate', character: c.character, ...(c.type === 'generated' ? { run: 'last' } : c.type === 'marked' && c.id ? { run: c.id } : {}), by: 'mcp' });
     const showIt = c.type === 'generated' ? c.id : null; // a new run opens big in the gallery

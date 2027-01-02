@@ -35,7 +35,7 @@ const dir = path.join(tmp, 'examples/cat');
 
     // A style reference from a link: kept with its source and licence; the chosen image stays.
     const r = await ACT.importRef(ctx, { character: 'cat', url: `http://127.0.0.1:${site.address().port}/poster.png`, note: 'the show’s poster', licence: 'fair use' });
-    assert.ok(/poster\.png$/.test(r.ref.file) && r.ref.licence === 'fair use' && r.ref.bytes === PNG.length && /127\.0\.0\.1/.test(r.ref.url));
+    assert.ok(r.ref.file === 'poster.png' && fs.existsSync(path.join(tmp, 'references/poster.png')) && r.ref.licence === 'fair use' && r.ref.bytes === PNG.length && /127\.0\.0\.1/.test(r.ref.url));
     s = S.read(dir);
     assert.strictEqual(s.base.file, 'source/media/costume.png', 'importing a reference keeps the chosen image');
     assert.strictEqual(s.media.file, 'source/media/costume.png');
@@ -43,11 +43,11 @@ const dir = path.join(tmp, 'examples/cat');
     assert.ok(/"type":"imported"/.test(changes), 'the studio hears about it');
 
     // Several references, in order, by name; the run records them.
-    assert.deepStrictEqual(['chosen', 'poster.png', 'ref:old-photo.png'].map((x) => S.refFile(dir, s, x)), ['source/media/costume.png', 'source/media/poster.png', 'source/media/old-photo.png']);
+    assert.deepStrictEqual(['chosen', 'poster.png', 'ref:old-photo.png'].map((x) => S.refFile(dir, s, x)), ['source/media/costume.png', '../../references/poster.png', 'source/media/old-photo.png']);
     assert.throws(() => S.refFile(dir, s, 'nope.png'), /no reference/);
     assert.throws(() => S.refFile(dir, s, '../../../etc/passwd'), /no reference/);
     const g = await ACT.generate(ctx, { character: 'cat', prompt: 'the costume in the poster’s style', count: 1, provider: 'placeholder', reference: ['chosen', 'poster.png'] });
-    assert.deepStrictEqual(g.references, ['source/media/costume.png', 'source/media/poster.png']);
+    assert.deepStrictEqual(g.references, ['source/media/costume.png', '../../references/poster.png']);
     assert.strictEqual(g.reference, 'source/media/costume.png');
     const G = require(path.join(tmp, 'js/lib/generate'));
     assert.match(G.turnaround('a lion', 'biped'), /Flat colours/, 'the plain sheet asks for flat colours');
@@ -77,11 +77,29 @@ const dir = path.join(tmp, 'examples/cat');
       assert.ok(st.ok, await st.clone().text());
       assert.strictEqual((await st.json()).ref.licence, 'CC BY 4.0');
       const im = await call('morshed_source', { character: 'mouse', args: ['import', 'docs/topdown.png', '--note', 'a layout idea'] });
-      assert.ok(!im.isError && /kept source\/media\/topdown\.png/.test(im.content[0].text), im.content[0].text);
+      assert.ok(!im.isError && /kept topdown\.png as a reference for the project/.test(im.content[0].text), im.content[0].text);
       const gen = await call('morshed_generate', { character: 'mouse', prompt: 'mouse in that style', provider: 'placeholder', references: ['style.png', 'topdown.png'] });
       assert.ok(!gen.isError, gen.content[0].text);
       const last = S.read(path.join(tmp, 'examples/mouse')).generations.slice(-1)[0];
-      assert.deepStrictEqual(last.references, ['source/media/style.png', 'source/media/topdown.png']);
+      assert.deepStrictEqual(last.references, ['../../references/style.png', '../../references/topdown.png']);
+
+      // The project's: no character needed, every character lists them, and none's own record holds them.
+      const free = await call('morshed_source', { step: 'import', file: 'docs/topdown.png' });
+      assert.ok(!free.isError, free.content[0].text);
+      const names = (who) => S.read(path.join(tmp, 'examples', who)).refs.map((x) => path.basename(x.file));
+      assert.deepStrictEqual(names('cat').sort(), names('mouse').sort());
+      assert.ok(names('mouse').includes('costume.png') && names('mouse').filter((n) => n === 'topdown.png').length === 1, 'another character\u2019s import is listed; the same image is kept once');
+      assert.ok(!/references\//.test(JSON.stringify(JSON.parse(fs.readFileSync(path.join(tmp, 'examples/mouse/source/source.json'), 'utf8')).refs)));
+      // Added and taken out in the page; another image with a taken name doesn't replace it.
+      const post = (step, b) => fetch(`${U}/source/${encodeURIComponent('examples/mouse')}/${step}`, { method: 'POST', body: b });
+      const other = Buffer.concat([PNG, Buffer.from('x')]);
+      let pg = await post('ref-add?name=style.png', other); assert.ok(pg.ok, await pg.clone().text());
+      assert.ok((await pg.json()).refs.some((x) => x.shared && x.file === '../../references/style-2.png'));
+      assert.ok((await fetch(`${U}/references/style-2.png`)).ok, 'the page can show it');
+      pg = await post('ref-remove', JSON.stringify({ file: '../../references/style-2.png' })); assert.ok(pg.ok);
+      assert.ok(!fs.existsSync(path.join(tmp, 'references/style-2.png')) && fs.existsSync(path.join(tmp, 'references/style.png')));
+      assert.strictEqual((await post('ref-remove', JSON.stringify({ file: '../../morshed.config.js' }))).status, 400); assert.ok(fs.existsSync(ctx.config));
+      assert.strictEqual((await post('ref-add?name=a.html', 'x')).status, 400);
     } finally { srv.close(); }
     console.log('references: ok');
   } finally { site.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
