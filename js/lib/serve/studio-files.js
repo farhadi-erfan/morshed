@@ -19,7 +19,12 @@ async function shareRoute({ configFile, json, p, req, res }) {
   if (p === '/studio/import') return json(require('../actions').importChar(ctx, await raw(), { name: url.searchParams.get('name') || undefined }));
   const G = require('../golzar');
   const dirFor = (name) => { if (!name) return null; try { return require('../actions').charOf(ctx, name).dir; } catch (e) { return null; } };
-  if (req.method === 'POST') { const a = JSON.parse((await raw()).toString('utf8') || '{}'); G.saveChats(ctx.root, dirFor(a.character), { areas: a.areas, coordinator: a.coordinator }); return json({ ok: true }); }
+  if (req.method === 'POST') {
+    const a = JSON.parse((await raw()).toString('utf8') || '{}'), said = () => JSON.stringify(G.conversation(ctx.root, 200).messages), was = a.coordinator ? said() : null;
+    G.saveChats(ctx.root, dirFor(a.character), { areas: a.areas, coordinator: a.coordinator });
+    if (was !== null && said() !== was) require('../actions').record(ctx.root, { type: 'chat', by: 'studio' }); // the other windows show it too
+    return json({ ok: true });
+  }
   return json(G.loadChats(ctx.root, dirFor(url.searchParams.get('character'))));
 }
 

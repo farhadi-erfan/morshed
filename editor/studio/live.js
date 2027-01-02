@@ -128,10 +128,12 @@ async function onChange(c) {
   const here = cur && cur.dir === c.dir;
   // The agent wrote in the coordinator chat (morshed_agent_say).
   if (c.type === 'say') {
-    if (!XCHAT.some((m) => m.id === c.id)) { XCHAT.push({ role: 'ai', text: c.text, character: c.character, choices: c.choices || [], images: c.images || [], id: c.id, said: true }); xHeader(); }
-    if (typeof AREA !== 'undefined' && (AREA !== 'any' || $('asst').hidden)) toast(`Your agent: ${c.text.slice(0, 120)}`);
+    await xSync();
+    if (typeof AREA !== 'undefined' && (AREA !== 'any' || $('asst').hidden) && !c.ask && c.role !== 'you') toast(`Your agent: ${c.text.slice(0, 120)}`);
     return;
   }
+  // Something was said in another window.
+  if (c.type === 'chat') { await xSync(); return; }
   // An edit of the agent's: played where it happens, one after the other.
   if (c.type === 'did') { if (!(AGL && AGL.paused)) { const at = pointAt(c); if (at) await AgentPointer.play({ ...at, at: c.at }); } return; }
   // Something no tool could do, or changed by hand: it waits for you in the Project tab.

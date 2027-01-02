@@ -280,22 +280,41 @@ function saveChats(root, charDir, { areas, coordinator } = {}) {
     const keep = {}; for (const [k, v] of Object.entries(areas)) if (Array.isArray(v) && v.length) keep[k] = tidy(v);
     if (Object.keys(keep).length || fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ areas: keep }, null, 2)); }
   }
-  if (Array.isArray(coordinator)) {
-    // An agent's messages (morshed_agent_say) the page hasn't shown yet stay.
-    const ids = new Set(coordinator.map((m) => m && m.id).filter(Boolean));
-    require('./state').change(root, 'coordinator', (had) => tidy([...coordinator, ...(Array.isArray(had) ? had : []).filter((m) => m.said && m.id && !ids.has(m.id))]), []);
-  }
+  if (Array.isArray(coordinator)) return talk(root, (had) => merged(had, coordinator));
 }
-// A message from the agent into the coordinator chat (morshed_agent_say).
-function say(root, { text, character, choices, images } = {}) {
+// The conversation is one, whichever window or chat a message was written in: what a window
+// sends is joined to what's here (it may not have seen everything yet), in the order it was said.
+// A question (ask) is open until it's answered, wherever that happens.
+const talk = (root, fn) => require('./state').change(root, 'coordinator', (l) => tidy(fn(Array.isArray(l) ? l : [])), []);
+function merged(had, sent) {
+  const by = new Map(had.filter((m) => m && m.id).map((m) => [m.id, m]));
+  // The same message twice: the one that knows more (its steps grow; a question gets its answer).
+  const pick = (m) => { const o = by.get(m.id); if (!o) return m; by.delete(m.id); const w = JSON.stringify(m).length >= JSON.stringify(o).length ? m : o; const answered = m.answered || o.answered; return answered ? { ...w, answered } : w; };
+  const all = sent.filter(Boolean).map((m) => (m.id ? pick(m) : m)).concat([...by.values()]);
+  let last = 0;
+  return all.map((m, i) => ({ m, i, at: (last = m.at || last) })).sort((x, y) => x.at - y.at || x.i - y.i).map((x) => x.m);
+}
+const waiting = (list) => [...(list || [])].reverse().find((m) => m && m.ask && !m.answered) || null;
+// What was said, newest last, and the question still open.
+function conversation(root, n = 20) { const l = loadChats(root, null).coordinator; return { messages: l.slice(-n), open: waiting(l) }; }
+const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// A message into the conversation from an agent (morshed_agent_say): its own, or (from 'you')
+// what the person said in the agent's own chat, which answers the open question there.
+function say(root, { text, character, choices, images, ask, from } = {}) {
   if (typeof text !== 'string' || !text.trim()) throw new Error('say needs a message');
-  const m = { role: 'ai', text: text.slice(0, 4000), character: character || null, choices: (Array.isArray(choices) ? choices : []).slice(0, 4).map(String), images: (Array.isArray(images) ? images : []).slice(0, 12), id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), said: true, at: Date.now() };
-  require('./state').change(root, 'coordinator', (list) => [...(Array.isArray(list) ? list : []), m], []);
-  return m;
+  const you = from === 'you', ch = (Array.isArray(choices) && !you ? choices : []).slice(0, 4).map(String);
+  const m = { role: you ? 'you' : 'ai', text: text.slice(0, 4000), character: character || null, choices: ch, images: (Array.isArray(images) ? images : []).slice(0, 12), id: newId(), said: true, at: Date.now(), ...(you ? { note: 'said in your agent\u2019s chat' } : {}), ...(!you && (ask || ch.length) ? { ask: true } : {}) };
+  let closed = null;
+  talk(root, (list) => {
+    // A new question takes the place of one nobody answered.
+    const q = you || m.ask ? waiting(list) : null; if (q && you) closed = q;
+    return [...(q ? list.map((x) => (x === q ? { ...x, answered: you ? m.text.slice(0, 200) : '\u2013' } : x)) : list), m];
+  });
+  return closed ? { ...m, closed: closed.id } : m;
 }
 function loadChats(root, charDir) {
   const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } };
   return { areas: charDir ? read(path.join(charDir, 'source', 'chats.json'), { areas: {} }).areas || {} : {}, coordinator: (() => { try { return require('./state').get(root, 'coordinator', []) || []; } catch (e) { return []; } })() };
 }
 
-module.exports = { exportChar, importPackage, readPackage, pack, entries, zip, unzip, setupOf, saveChats, loadChats, say };
+module.exports = { exportChar, importPackage, readPackage, pack, entries, zip, unzip, setupOf, saveChats, loadChats, conversation, say };
