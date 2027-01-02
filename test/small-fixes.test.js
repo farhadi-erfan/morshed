@@ -80,8 +80,9 @@ assert.ok(JSON.parse(fs.readFileSync(pf, 'utf8')).parts.foreL.shapes);
   const all = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(path.join(d, e.name)) : [e.name]));
   assert.ok(!all(path.join(now, '.morshed')).some((f) => /\.mine/.test(f)), 'and nothing clashed');
 
-  // ---- moved while the studio has it open
+  // ---- moved while the studio has it open (Windows doesn't let a folder in use be moved)
   const port = 20000 + (process.pid % 20000);
+  if (process.platform !== 'win32') {
   const p = spawn(process.execPath, ['--no-warnings', BIN, 'editor', '--port', String(port)], { cwd: now, env: { ...env, MORSHED_NO_OPEN: '1' }, stdio: 'ignore' });
   let over = false; p.on('exit', () => { over = true; });
   try {
@@ -100,6 +101,7 @@ assert.ok(JSON.parse(fs.readFileSync(pf, 'utf8')).parts.foreL.shapes);
     const edits = (t) => t.split('\n').filter((l) => !/: \.gitignore$/.test(l)).join('\n'); // the studio's own list, written as it opens
     assert.strictEqual(edits(rk(last, 'history')), edits(log));
   } finally { if (!over) p.kill(); }
+  }
 
   // ---- Generate: new pictures first, until one is chosen
   const R = require('../js/lib/render'), pw = R.find('playwright-core', ROOT);
