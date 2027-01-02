@@ -85,7 +85,7 @@ async function importRef(ctx, { character, url, file, note, licence } = {}) {
   if (url) { const r = await S.importUrl(c ? c.dir : root, url, { note, licence, asReference: true, imageOnly: true, maxMB: 30 }); ref = r.record.added; said = r.note; }
   else if (file) { const abs = path.resolve(ctx.root, file); if (!fs.existsSync(abs)) throw new Error(`no file ${file}`); ref = R.add(root, abs, path.basename(abs), { note, licence }); }
   else throw new Error('give a url or a file');
-  record(ctx.root, { type: 'imported', character: c ? c.name : undefined, dir: c ? c.rel : undefined, file: `${R.DIR}/${ref.file}`, by: ctx.by });
+  record(ctx.root, { type: 'moodboard', act: 'add', ids: [`${R.DIR}/${ref.file}`], by: ctx.by });
   return { ref, note: said };
 }
 // Pictures an agent made with its own image model, into the character's gallery.

@@ -40,7 +40,7 @@ async function coordinateRoute({ cfg, configFile, json, motionDir, p, req }) {
     const file = id.startsWith('upload:') && /^[\w.-]+$/.test(id.slice(7)) && fs.existsSync(path.join(motionDir, id.slice(7))) ? path.join(motionDir, id.slice(7)) : /^[\w-]+$/.test(id) ? id : null;
     if (file) motion = { clip: file, label: String(a.motion.label || id).slice(0, 80), state: a.motion.state ? String(a.motion.state).slice(0, 60) : null };
   }
-  return json(await OPS.coordinate(cfg, { message: a.message, character: a.character, tab: a.tab, state: a.state, history: Array.isArray(a.history) ? a.history : [], expect: a.expect, motion }));
+  return json(await OPS.coordinate(cfg, { message: a.message, character: a.character, tab: a.tab, state: a.state, history: Array.isArray(a.history) ? a.history : [], expect: a.expect, motion, pictures: (Array.isArray(a.pictures) ? a.pictures : []).slice(0, 12).map(String) }));
 }
 
 async function editCommandRoute({ cfg, configFile, json, motionDir, req }) {

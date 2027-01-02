@@ -186,6 +186,12 @@ const url = (f) => U(`/${dir}/${f}`.replace(/\/+/g, '/')) + `?t=${Date.now()}`;
 function say(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
 
 // Pictures for the whole project: added one after another, so each keeps its place.
+// The moodboard's picks, ticked here for the next generation. False until they're listed.
+window.pickRefs = (ids) => {
+  const l = ids.map((id) => ((S && S.refs) || []).find((r) => new URL(`/${dir}/${r.file}`, 'http://x').pathname === new URL(`/${id}`, 'http://x').pathname)).filter(Boolean);
+  if (l.length < ids.length) return false;
+  REFSEL = l.map((r) => r.file); render(); return true;
+};
 async function addRefs(files) {
   for (const f of files) if (!await call('ref-add', f, f.name)) return;
 }

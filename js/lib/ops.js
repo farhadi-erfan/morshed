@@ -567,7 +567,21 @@ function coordinatorSchema() {
     additionalProperties: false,
   };
 }
-async function coordinate(cfg, { message, character, tab, state, history = [], expect, motion = null } = {}) {
+// On the moodboard: what it is, what's on it, and the pictures the person picked.
+// A paid chat can look at one picture: the first picked, when it isn't huge.
+function pictureOf(cfg, pictures) {
+  if (!pictures.length) return null;
+  try { const r = require('./moodboard').find(boardFile(cfg), pictures[0]), mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(r.abs).toLowerCase()]; return mime && r.bytes < 4e6 ? { mime, data: require('fs').readFileSync(r.abs).toString('base64') } : null; } catch (e) { return null; }
+}
+const boardFile = (cfg) => require('./oldname').config(cfg.root || '.');
+function moodBrief(cfg, pictures, agent) {
+  const M = require('./moodboard'), l = M.list(boardFile(cfg)), picked = M.brief(boardFile(cfg), pictures);
+  return [`The user is at the moodboard: the pictures this project takes its look from, shared by every character. ${l.length ? `On it (${l.length}): ${l.slice(0, 40).map((r) => `${path.basename(r.id)}${r.note ? ` (${r.note.slice(0, 80)})` : ''}`).join('; ')}${l.length > 40 ? '; \u2026' : ''}.` : 'It is empty.'}`,
+    picked ? `They picked these, and ask about them:\n${picked}${agent ? '\nOpen each and look at it before you answer.' : ''}` : '',
+    agent ? 'Asked to find pictures, search the web and add what fits straight to the board with morshed_moodboard add (the picture\u2019s own link, --note what it\u2019s for, --licence as its source states it), as many as they asked for, or about six; no need to ask first here. Say in the reply what you added and where it\u2019s from. Asked to bring pictures from a folder they name, look through it and add the files. Use its other actions to note, order and take out pictures, and to have a character drawn from one.'
+      : 'Asked to find pictures, return an import action for each (url of the picture itself, licence, message = what it\u2019s for): they are added to the board; no need to ask first here.'].filter(Boolean).join('\n');
+}
+async function coordinate(cfg, { message, character, tab, state, history = [], expect, motion = null, pictures = [] } = {}) {
   const set = chatFor(cfg, expect);
   const text = String(message || '').trim().slice(0, 4000);
   if (!text) throw new Error('say what to do');
@@ -601,6 +615,7 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
     agent ? require('./unplanned').RULE : '',
     past ? `The conversation so far:\n${past}` : '',
     motion && agent ? importBrief(motion, character) : '',
+    tab === 'moodboard' || pictures.length ? moodBrief(cfg, pictures, agent) : '',
     `The user asks: ${text}`,
     'Ask instead of acting when the request is unclear. Keep to what was asked.',
   ].filter(Boolean).join('\n\n');
@@ -611,7 +626,7 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
     const effort = require('./assistant').effortNow();
     const id = AG.submit(set.root, 'chat', { prompt: effort ? `Effort: ${effort} (the user's setting for the coordinator).\n\n${prompt}` : prompt, schema, name: 'morshed_coordinator', character: character || null, tab: tab || null, ...(effort ? { effort } : {}) }, `coordinator: ${text.slice(0, 60)}`);
     j = ((await AG.wait(set.root, id, { timeoutMs: 30 * 60000 })) || {}).json || {};
-  } else j = await require('./assistant').ask(set, prompt, schema, 'morshed_coordinator', null, { search: set.provider === 'openai' });
+  } else j = await require('./assistant').ask(set, prompt, schema, 'morshed_coordinator', pictureOf(cfg, pictures), { search: set.provider === 'openai' });
   const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   const actions = [].concat(j.actions || []).filter((a) => a && COORD_ACTIONS.includes(a.do)).slice(0, 12).map((a) => ({
     do: a.do, name: str(a.name), kind: a.kind === 'topdown' ? 'topdown' : null, character: str(a.character), prompt: str(a.prompt),

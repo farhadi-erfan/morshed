@@ -501,6 +501,7 @@ function xHeader(save = true) {
 }
 // An image from the chat, big, in Generate's viewer (with ‹ › through its gallery).
 async function lookAt(im) {
+  if (im.board) { if (tab !== 'moodboard') await show('moodboard'); const r = MB.items.find((x) => x.id === im.board); return r ? moodLook(r) : toast('That picture isn\u2019t on the moodboard any more.'); }
   const c = im.character ? await pickByName(im.character, 'generate') : (await show('generate'), cur);
   if (!c) return;
   await frameReady($('genFrame'), c.dir);
@@ -535,12 +536,13 @@ $('xChatSend').onclick = async () => {
   const c = AI && AI.chat;
   if (c && c.kind === 'provider' && $('xChatAsk').checked && !(await UI.confirm(`Send this to ${c.label}?`, `It's one paid request on your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account.`, { ok: 'Send' }))) return;
   const history = XCHAT.filter((m) => m.role !== 'err').map((m) => ({ role: m.role === 'you' ? 'user' : 'assistant', text: m.text })).slice(-8);
-  xAdd({ role: 'you', text, character: cur ? cur.name : null }); $('xChatIn').value = '';
+  const about = tab === 'moodboard' ? moodSel() : [];
+  xAdd({ role: 'you', text, character: cur ? cur.name : null, ...(about.length ? { images: about.map((r) => ({ dir: '', file: r.id, label: r.note || r.name, board: r.id })) } : {}) }); $('xChatIn').value = '';
   busyStart('any', c && c.kind === 'agent' ? 'Your agent is thinking…' : `Asking ${c ? c.label : ''}…`); xHeader();
   try {
     // The motion the user asked the agent to import goes with the first message after.
     const motion = XMOTION; XMOTION = null;
-    const a = await askServer(U('/studio/coordinate'), { message: text, character: cur ? cur.name : null, tab, state: (typeof A !== 'undefined' && A.state) || null, history, ...(motion ? { motion } : {}) });
+    const a = await askServer(U('/studio/coordinate'), { message: text, character: cur ? cur.name : null, tab, state: (typeof A !== 'undefined' && A.state) || null, history, ...(motion ? { motion } : {}), ...(about.length ? { pictures: about.map((r) => r.id) } : {}) });
     const msg = { role: 'ai', text: a.reply || '(done)', changed: a.changed || [], steps: BUSY ? BUSY.steps.filter((x) => !/^you: /.test(x)) : [], choices: a.choices || [], ...((a.choices || []).length ? { ask: true } : {}), character: cur ? cur.name : null };
     xAdd(msg); xHeader();
     if (a.changed && a.changed.length) { D = null; $('partsFrame').contentWindow.location.reload(); $('genFrame').contentWindow.location.reload(); if (typeof BV !== 'undefined') BV.char = null; await loadChars(); }
@@ -582,8 +584,8 @@ async function runActions(actions, msg) {
         const r = await fetch(U('/studio/import-ref'), { method: 'POST', body: JSON.stringify({ character: who, url: a.url, note: a.message, licence: a.licence }) });
         if (!r.ok) throw new Error(await r.text());
         const j = await r.json(), host = (() => { try { return new URL(j.ref.url).host; } catch (e) { return ''; } })();
-        note(`✓ kept ${j.ref.file.split('/').pop()} as a reference for the project (${(j.ref.bytes / 1024).toFixed(0)} KB${host ? ', from ' + host : ''}${j.ref.licence ? ', ' + j.ref.licence : ''})`);
-        const c = chars.find((x) => x.name === who); if (c) (msg.images = msg.images || []).push({ dir: c.dir, file: '../'.repeat(c.dir.split('/').length) + 'references/' + j.ref.file, label: j.ref.file.split('/').pop(), character: who });
+        note(`✓ kept ${j.ref.file.split('/').pop()} on the moodboard (${(j.ref.bytes / 1024).toFixed(0)} KB${host ? ', from ' + host : ''}${j.ref.licence ? ', ' + j.ref.licence : ''})`);
+        const c = chars.find((x) => x.name === who); if (c) (msg.images = msg.images || []).push({ dir: '', file: 'references/' + j.ref.file, label: j.ref.note || j.ref.file, board: 'references/' + j.ref.file });
         try { if (cur && cur.name === who) $('genFrame').contentWindow.postMessage({ morshed: 'refresh' }, location.origin); } catch (e) { /* not loaded */ }
       } else if (a.do === 'use') {
         const who = a.character || (cur && cur.name);

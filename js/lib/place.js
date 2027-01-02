@@ -7,7 +7,7 @@
 'use strict';
 const path = require('path');
 
-const TAB = { parts: 'parts', draw: 'parts', anim: 'animate', rig: 'rig', behavior: 'behavior', scenario: 'scenarios', scenarios: 'scenarios', assets: 'assets', asset: 'assets' };
+const TAB = { parts: 'parts', draw: 'parts', anim: 'animate', rig: 'rig', behavior: 'behavior', scenario: 'scenarios', scenarios: 'scenarios', assets: 'assets', asset: 'assets', moodboard: 'moodboard' };
 const RECENT = 4000; // a place noted this recently covers the files that change with it
 
 // Where in the studio a thing with a name lives (label, rekey).
@@ -44,6 +44,7 @@ function ofCommand(cmd, args) {
   const s = (v) => (typeof v === 'string' ? v : null);
   if (cmd === 'scenario' || cmd === 'scenarios') return pos[0] !== 'library' && pos[0] !== 'rm' && pos[1] && isWrite('morshed_scenario', { args: pos }) ? { tab: 'scenarios', scenario: pos[1] } : null;
   if (cmd === 'assets' || cmd === 'asset') return pos[0] === 'prop' && pos[1] ? { tab: 'parts', character: pos[1] } : ['tag', 'set', 'label', 'kind'].includes(pos[0]) ? { tab: 'assets' } : null;
+  if (cmd === 'moodboard') return pos[0] && pos[0] !== 'list' ? { tab: 'moodboard' } : null;
   if (cmd === 'draw') return pos[0] ? { tab: 'parts', character: pos[0] } : null;
   const rest = pos.slice(1);
   if (!pos[0] || !isWrite(`morshed_${cmd}`, { args: [...rest, ...(opt.apply ? ['--apply'] : [])] })) return null;

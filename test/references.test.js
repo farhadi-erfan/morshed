@@ -40,7 +40,7 @@ const dir = path.join(tmp, 'examples/cat');
     assert.strictEqual(s.base.file, 'source/media/costume.png', 'importing a reference keeps the chosen image');
     assert.strictEqual(s.media.file, 'source/media/costume.png');
     const changes = JSON.stringify(require(path.join(__dirname, '..', 'js/lib/state')).logSince(tmp, 0).changes);
-    assert.ok(/"type":"imported"/.test(changes), 'the studio hears about it');
+    assert.ok(/"type":"moodboard"/.test(changes), 'the studio hears about it');
 
     // Several references, in order, by name; the run records them.
     assert.deepStrictEqual(['chosen', 'poster.png', 'ref:old-photo.png'].map((x) => S.refFile(dir, s, x)), ['source/media/costume.png', '../../references/poster.png', 'source/media/old-photo.png']);

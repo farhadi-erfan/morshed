@@ -32,6 +32,12 @@ if (!pw) { console.log('agent pointer: skipped (run `morshed render --setup` to 
       try { await page.waitForFunction((x) => { const e = document.getElementById('agentPointer'); return e && e.classList.contains('on') && e.querySelector('.say').textContent.includes(x); }, text, { timeout: 9000 }); }
       catch (e) { assert.fail(`${what}: ${await page.evaluate(() => { const x = document.getElementById('agentPointer'); return `${x && x.className} "${x && x.innerText}" ${JSON.stringify(AgentPointer.place)} at ${tab}`; })}`); }
       await page.waitForTimeout(1300);
+      // It goes from spot to spot as it plays an edit: read it when it has come to rest on this one.
+      if (near) await page.waitForFunction((sel) => {
+        const e = document.getElementById('agentPointer'), m = new DOMMatrix(getComputedStyle(e).transform), to = new DOMMatrix(e.style.transform), t = document.querySelector(sel); if (!t) return false;
+        const r = t.getBoundingClientRect();
+        return Math.hypot(m.e - to.e, m.f - to.f) < 1 && m.e >= r.left - 2 && m.e <= r.right + 2 && m.f >= r.top - 2 && m.f <= r.bottom + 2;
+      }, near, { timeout: 6000, polling: 30 }).catch(() => {}); // not there in time: said below, with where it is
       const p = await page.evaluate(() => { const m = new DOMMatrix(getComputedStyle(document.getElementById('agentPointer')).transform); return { x: m.e, y: m.f }; });
       if (shots) await page.screenshot({ path: path.join(shots, `${what.replace(/\W+/g, '-')}.png`) });
       if (near) { const ok = await page.evaluate(([q, sel]) => { const r = document.querySelector(sel).getBoundingClientRect(); return q.x >= r.left - 2 && q.x <= r.right + 2 && q.y >= r.top - 2 && q.y <= r.bottom + 2; }, [p, near]); assert.ok(ok, `${what}: at ${JSON.stringify(p)}, not on ${near}`); }

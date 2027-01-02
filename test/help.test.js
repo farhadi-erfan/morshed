@@ -13,7 +13,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-help-'));
 const cmds = [
   [], ['help'], ['--help'], ['build'], ['check'], ['gait'], ['capture', 'video.mp4'], ['mocap', 'list'],
   ['project'], ['project', 'check'], ['rules'], ['export'], ['import'], ['versions', 'x'],
-  ['scenario', 'list'], ['scenario', 'new'], ['scenarios', 'list'], ['assets', 'list'], ['asset', 'add'],
+  ['scenario', 'list'], ['scenario', 'new'], ['scenarios', 'list'], ['assets', 'list'], ['moodboard', 'list'], ['asset', 'add'],
   ['history', 'list'], ['git', 'setup'], ['files', 'open', 'x'], ['migrate'], ['barare', 'x', 'info'],
   ['label', 'state'], ['labels'], ['rekey', 'state'], ['init'], ['skill'], ['source', 'status'],
   ['render', 'x'], ['verify', 'x'], ['agent', 'watch'], ['parts', 'x', 'list'], ['anim', 'x', 'states'],

@@ -10,7 +10,7 @@ const {
 } = require('./studio-project');
 const {
   shareRoute, behaviorFileRoute, limbsFileRoute, animationsFileRoute, motionUploadRoute,
-  mocapListRoute, mocapSearchRoute, previewsRoute, assetsRoute, pictureRoute, assetPictureRoute,
+  mocapListRoute, mocapSearchRoute, previewsRoute, moodboardRoute, assetsRoute, pictureRoute, assetPictureRoute,
 } = require('./studio-files');
 const { JOBS, PASS } = require('./common');
 const { scenarioRoutes } = require('./studio-scenarios');
@@ -48,6 +48,7 @@ async function studio(req, res, p, configFile, root) {
   if (p.startsWith('/studio/scenario')) { const r = await scenarioRoutes({ cfg, configFile, json, p, rel, req, res }); if (r !== PASS) return r; }
   if (p === '/studio/run') return runRoute({ cfg, configFile, json, req });
   if (p.startsWith('/studio/previews/')) return previewsRoute({ cfg, json, p, rel });
+  if (p === '/studio/moodboard') return moodboardRoute({ cfg, configFile, json, req, root: path.dirname(configFile) });
   if (p === '/studio/assets') return assetsRoute({ cfg, configFile, json, rel, req });
   if (p === '/studio/picture') return pictureRoute({ configFile, json, req });
   if (p === '/studio/asset-picture') return assetPictureRoute({ cfg, req, res });

@@ -29,7 +29,7 @@
   <button class="b" id="hVersions" title="This character's versions: saved before every agent edit, import and restore. Compare two side by side, restore one, or save one now.">Versions</button>
   <input type="file" id="hImportFile" accept=".golzar,.zip,.ezati,.ayish,.modiri,.hatami" hidden>
   <nav>
-    <button data-tab="project" title="The project's settings and variables">Project</button><button data-tab="assets" title="Everything the project can put on a stage: characters, props, backdrops, pictures and sounds">Assets</button><button data-tab="generate">Generate</button><button data-tab="parts">Parts</button><button data-tab="rig">Rig</button><button data-tab="animate">Animate</button><button data-tab="behavior">Behavior</button><button data-tab="scenarios" title="Scenarios: the project's characters together on a timeline, exported as a page or a video">Scenarios</button>
+    <button data-tab="project" title="The project's settings and variables">Project</button><button data-tab="moodboard" title="The pictures this project takes its look from, for every character">Moodboard</button><button data-tab="assets" title="Everything the project can put on a stage: characters, props, backdrops, pictures and sounds">Assets</button><button data-tab="generate">Generate</button><button data-tab="parts">Parts</button><button data-tab="rig">Rig</button><button data-tab="animate">Animate</button><button data-tab="behavior">Behavior</button><button data-tab="scenarios" title="Scenarios: the project's characters together on a timeline, exported as a page or a video">Scenarios</button>
   </nav>
   <a id="gitWho" class="chip" hidden target="_blank" rel="noopener" title="The studio's working copy: saves go to this draft branch"></a>
   <span id="status" role="status"></span>
@@ -40,6 +40,7 @@
 </header>
 <main>
   <section class="tab" id="tab-project"><div id="pjPage"></div></section>
+  <section class="tab" id="tab-moodboard"><div id="mbPage"></div></section>
   <section class="tab" id="tab-assets"><div id="asPage"></div></section>
   <section class="tab" id="tab-generate"><iframe id="genFrame" title="Generate: images, video frames and AI"></iframe></section>
 
@@ -191,6 +192,7 @@
     <div class="pane" data-pane="any">
       <p class="hint" id="xChatWho"></p>
       <div id="xChatLog" class="chatlog"></div>
+      <div id="xAbout" class="xabout" hidden></div>
       <textarea id="xChatIn" rows="3" placeholder="Ask for anything in this project"></textarea>
       <div class="row"><label class="tick paidask" title="Only when a paid chat provider answers"><input type="checkbox" id="xChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="xChatSend">Send</button></div>
     </div>
@@ -231,5 +233,6 @@
 <script src="/morshed/editor/behavior-tab.js"></script>
 <script src="/morshed/editor/agent-pointer.js"></script>
 <script src="/morshed/editor/assets-tab.js"></script>
+<script src="/morshed/editor/moodboard-tab.js"></script>
 </body>
 </html>

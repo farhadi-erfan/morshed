@@ -92,4 +92,12 @@ function remove(root, name) {
   return file;
 }
 
-module.exports = { DIR, IMAGE, rootOf, shared, list, add, remove };
+const edit = (root, file, o) => save(root, shared(root).map((r) => { if (r.file !== file) return r; const n = { ...r, ...o }; for (const k of Object.keys(n)) if (n[k] === '') delete n[k]; return n; }));
+function arrange(root, files, before = null) {
+  const all = shared(root), moved = files.map((f) => all.find((r) => r.file === f)).filter(Boolean), left = all.filter((r) => !files.includes(r.file));
+  const i = before ? left.findIndex((r) => r.file === before) : -1;
+  left.splice(i < 0 ? left.length : i, 0, ...moved);
+  save(root, left);
+}
+
+module.exports = { DIR, IMAGE, rootOf, readJson, shared, ownOf, list, add, remove, edit, arrange };

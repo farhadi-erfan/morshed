@@ -513,3 +513,17 @@ main > .rz-left { margin: 0 -4px 0 -8px; }
 .chatopen .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } .chatopen .w { color: var(--muted); font-size: 11.5px; }
 #asst .wbar .asst-pace { font-size: 0; } #asst .wbar .asst-pace select { font-size: 12px; max-width: 78px; } #asst .wbar #asstEffort { white-space: nowrap; }
 #asst .wbar .wtitle { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* the moodboard */
+#mbPage { padding: 16px 20px; overflow: auto; height: 100%; box-sizing: border-box; } #tab-moodboard.mbover { outline: 2px dashed var(--accent); outline-offset: -8px; }
+#mbLink { min-width: 240px; } .mbgrid { columns: 220px; column-gap: 14px; } .mbgrid .empty { column-span: all; max-width: 60ch; }
+.mbcard { break-inside: avoid; margin: 0 0 14px; position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.mbcard.on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); } .mbcard.drag { opacity: .45; } .mbcard.before { box-shadow: 0 -3px 0 0 var(--accent); }
+.mbpick { all: unset; display: block; width: 100%; cursor: pointer; } .mbpick:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; } .mbpick img { display: block; width: 100%; min-height: 60px; max-height: 420px; object-fit: contain; background: var(--thumb, var(--field)); }
+.mbn { position: absolute; top: 8px; left: 8px; min-width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--blue-ink); color: var(--panel); }
+.mbzoom { position: absolute; top: 8px; right: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); padding: 1px 6px; cursor: zoom-in; opacity: 0; } .mbcard:hover .mbzoom, .mbzoom:focus-visible { opacity: 1; }
+.mbcard figcaption { display: grid; gap: 2px; padding: 6px 8px; font-size: 12.5px; } .mbcard figcaption:empty { display: none; } .mbcard figcaption input { border: 1px solid transparent; background: none; color: var(--ink); font: inherit; padding: 3px 4px; border-radius: 5px; width: 100%; box-sizing: border-box; } .mbcard figcaption input:hover, .mbcard figcaption input:focus { border-color: var(--line); background: var(--field); }
+.mbcard small { color: var(--muted); padding: 0 4px; overflow-wrap: anywhere; } .mbcard small a { color: inherit; }
+.mbsel { position: sticky; top: -16px; z-index: 3; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); } .mbsel[hidden] { display: none; } .mbsel .grow { flex: 1; } .mbuse { display: inline-flex; gap: 6px; }
+.xabout { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 6px 0 2px; } .xabout[hidden] { display: none; } .xabout img { width: 34px; height: 34px; object-fit: contain; background: var(--field); border-radius: 6px; border: 1px solid var(--line); }
+#mbLook { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); max-width: 92vw; max-height: 92vh; padding: 12px; } #mbLook::backdrop { background: var(--scrim); } #mbLook img { display: block; max-width: 86vw; max-height: 78vh; margin: 0 auto 10px; } #mbLook .row { display: flex; gap: 8px; align-items: center; } #mbLook .row span { flex: 1; text-align: center; }

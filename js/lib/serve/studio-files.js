@@ -121,6 +121,25 @@ function previewsRoute({ cfg, json, p, rel }) {
 }
 
 // The project's assets (assets.js): GET the list; POST {set, ...} {prop, name, from} {rm}, or raw bytes (?add=<file> | ?prop=<name>&file=).
+// The moodboard (moodboard.js): the list, and each change, answered with the list after it.
+async function moodboardRoute({ configFile, json, req, root }) {
+  const M = require('../moodboard'), q = new URL(req.url, 'http://x').searchParams;
+  const all = () => json({ items: M.list(configFile).map(({ abs, ...r }) => r) });
+  if (req.method !== 'POST') return all();
+  const raw = await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
+  const told = (act, ids, more) => { require('../actions').record(root, { type: 'moodboard', act, ids, ...more, by: 'studio' }); return all(); };
+  if (q.get('add')) {
+    const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'morshed-mood-')), f = path.join(d, 'picture');
+    try { fs.writeFileSync(f, raw); return told('add', [(await M.add(configFile, f, { name: path.basename(q.get('add')) })).id]); } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  }
+  const a = JSON.parse(raw.toString('utf8') || '{}');
+  if (a.act === 'add') { if (!/^https?:/i.test(a.link || '')) throw new Error('that isn\'t a link to a picture'); return told('add', [(await M.add(configFile, a.link)).id]); }
+  if (a.act === 'note') return told('note', [M.note(configFile, a.id, a.text).id]);
+  if (a.act === 'remove') return told('remove', [M.remove(configFile, a.id).id]);
+  if (a.act === 'order') { M.arrange(configFile, (a.ids || []).map(String), a.before || null); return told('order', a.ids); }
+  if (a.act === 'use') { const u = M.use(configFile, a.id, a.character); require('../actions').record(root, { type: 'imported', character: u.character, dir: u.dir, by: 'studio' }); return all(); }
+  throw new Error('act is add, note, order, use or remove');
+}
 async function assetsRoute({ cfg, configFile, json, rel, req }) {
   const A = require('../assets'), L = require('../medialib'), q = new URL(req.url, 'http://x').searchParams;
   if (req.method !== 'POST') {
@@ -159,5 +178,5 @@ function assetPictureRoute({ cfg, req, res }) {
 
 module.exports = {
   shareRoute, behaviorFileRoute, limbsFileRoute, animationsFileRoute, motionUploadRoute,
-  mocapListRoute, mocapSearchRoute, previewsRoute, assetsRoute, pictureRoute, assetPictureRoute,
+  mocapListRoute, mocapSearchRoute, previewsRoute, moodboardRoute, assetsRoute, pictureRoute, assetPictureRoute,
 };

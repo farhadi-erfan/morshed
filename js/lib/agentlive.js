@@ -15,7 +15,7 @@ const LAST = 'agent.last', CONTROL = 'agent.control';
 
 // Calls that only read (they never wait for a pause).
 const READ_TOOLS = new Set(['morshed_export', 'morshed_characters', 'morshed_status', 'morshed_render_frame', 'morshed_verify', 'morshed_gait', 'morshed_mocap', 'morshed_build', 'morshed_agent_tasks', 'morshed_agent_chat', 'morshed_agent_wait', 'morshed_agent_claim', 'morshed_agent_progress', 'morshed_agent_complete', 'morshed_agent_fail', 'morshed_agent_show', 'morshed_agent_say']);
-const READ_ARGS = { morshed_versions: ['', 'list', 'compare'], morshed_anim: ['states', 'show', 'timing', 'export'], morshed_parts: ['list', 'labels', 'paths', 'paints', 'slots', 'keys', 'variants', 'edited'], morshed_rig: ['show'], morshed_behavior: ['show', 'graph', 'validate', 'run'], morshed_scenario: ['', 'list', 'show', 'check', 'frame', 'export'] };
+const READ_ARGS = { morshed_moodboard: ['', 'list'], morshed_versions: ['', 'list', 'compare'], morshed_anim: ['states', 'show', 'timing', 'export'], morshed_parts: ['list', 'labels', 'paths', 'paints', 'slots', 'keys', 'variants', 'edited'], morshed_rig: ['show'], morshed_behavior: ['show', 'graph', 'validate', 'run'], morshed_scenario: ['', 'list', 'show', 'check', 'frame', 'export'] };
 function isWrite(tool, args) {
   if (READ_TOOLS.has(tool) || tool === 'morshed_unplanned') return false;
   if (tool === 'morshed_project') return ['set', 'remove', 'start'].includes(args && args.action);

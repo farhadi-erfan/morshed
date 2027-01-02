@@ -79,6 +79,20 @@ node bin/morshed.js build && node bin/morshed.js check && node bin/morshed.js de
 ```
 
 
+## The moodboard
+
+The **Moodboard** tab holds every reference of the project: the pictures it takes its look from, shared by every character. Drop, paste or pick pictures, or paste a link; write what each is for; drag them into order.
+
+Pick some, and **Ask the assistant** about them: it is told which, and looks at them. Ask it to find pictures, and it searches the web and adds what it finds with where each is from. **Draw from it** makes a picture the image a character is drawn from; **Use in Generate** sends the picked ones with that character's next pictures.
+
+```bash
+morshed moodboard add poster.jpg https://example.org/costume.jpg --note "the coat"
+morshed moodboard order costume.jpg --before poster.jpg
+morshed moodboard use costume.jpg pip
+```
+
+Agents use `morshed_moodboard` with the same words.
+
 ## References: style images, photos, several at once
 
 **References** belong to the project: pictures every character can be drawn or generated from, kept once in `references/` with their link, licence and a note when known. **Add…** in Generate's References list takes several at once. Images imported into one character are listed for the others too. Click references in Generate's **References** list to send them with the next generation, in order, after the chosen image if **Start from** is ticked. Say in the prompt what each is for ("image 1 is the costume, image 2 the style"). OpenAI and Gemini get all of them.
