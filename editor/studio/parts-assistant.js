@@ -38,7 +38,7 @@ function pLog() {
 // The proposal drawn as the parts editor places parts, over the reference.
 async function pDraw(prop, view = prop.view, drafting = null) {
   const shot = (prop.previews || {})[view] || prop.preview, vs = Object.keys(prop.previews || {});
-  $('pPrevViews').hidden = vs.length < 2; $('pPrevViews').innerHTML = '';
+  $('pPrevViews').style.display = vs.length < 2 ? 'none' : ''; $('pPrevViews').innerHTML = '';
   for (const v of vs) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (v === view ? ' on' : ''); b.textContent = viewLabel(v); b.setAttribute('aria-pressed', v === view); b.onclick = () => pDraw(prop, v); $('pPrevViews').append(b); }
   for (const b of [$('pPrevYes'), $('pPrevNo')]) b.hidden = !!drafting; // it isn't finished
   const m = () => (PCHATS[cur.name] || []).find((x) => x.live && x.prop === prop);
