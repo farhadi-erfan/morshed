@@ -237,9 +237,11 @@ code { background: var(--field); border: 1px solid var(--line); border-radius: 4
 /* The assistant: one drawer on the right, for every tab; the page makes room for it. */
 #asst { width: 380px; flex: none; display: flex; flex-direction: column; gap: 6px; margin: 10px 10px 10px 0; min-height: 0; }
 #asst[hidden] { display: none; }
-/* A narrower window: over the side panel, so the stage keeps its room. */
-@media (max-width: 1380px) { #asst { position: absolute; right: 0; top: 0; bottom: 0; z-index: 30; box-shadow: 0 8px 30px var(--shadow-soft); } }
-#asst .wbar { gap: 6px; }
+/* In a narrower window everything beside the stage gets narrower; nothing is covered. */
+@media (max-width: 1380px) { #asst { width: clamp(270px, 27vw, 380px); max-width: 36%; }
+  main:has(> #asst:not([hidden])) :is(#jLeft, #aStates, #bLeft) { max-width: 17vw; min-width: 0; }
+  main:has(> #asst:not([hidden])) :is(#jSide, #aSide, #bSide) { max-width: 22vw; min-width: 0; } }
+#asst .wbar, #asst .pane > .row { gap: 6px; flex-wrap: wrap; }
 #asstEffort { margin-left: auto; font-size: 11.5px; padding: 2px 8px; min-height: 26px; }
 #asst:not(.paid) .paidask { display: none; }
 #asst .pane > .hint { margin: 0; font-size: 12px; }
@@ -521,3 +523,7 @@ main > .rz-left { margin: 0 -4px 0 -8px; }
 .mbsel { position: sticky; top: -16px; z-index: 3; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); } .mbsel[hidden] { display: none; } .mbsel .grow { flex: 1; } .mbuse { display: inline-flex; gap: 6px; }
 .xabout { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 6px 0 2px; } .xabout[hidden] { display: none; } .xabout img { width: 34px; height: 34px; object-fit: contain; background: var(--field); border-radius: 6px; border: 1px solid var(--line); }
 #mbLook { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); max-width: 92vw; max-height: 92vh; padding: 12px; } #mbLook::backdrop { background: var(--scrim); } #mbLook img { display: block; max-width: 86vw; max-height: 78vh; margin: 0 auto 10px; } #mbLook .row { display: flex; gap: 8px; align-items: center; } #mbLook .row span { flex: 1; text-align: center; }
+/* The assistant made narrow: its choices go on two lines rather than off its edge. */
+#asst .asst-opts { flex-wrap: wrap; }
+#asst .asst-pace { min-width: 0; }
+#asst .asst-pace select { min-width: 0; max-width: 100%; }

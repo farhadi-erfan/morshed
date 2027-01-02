@@ -234,6 +234,10 @@ async function openChromium({ root, size = 240, clear = false, virtual = true, b
 }
 
 const ARGS = ['--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb', '--disable-gpu', '--disable-skia-runtime-opts'];
+// On a Mac, Chrome copies its own app each time it starts, and macOS then says Morshed was
+// kept from changing other apps. That's off here. (Only the last such list counts, so
+// Playwright's own is in it too.)
+if (process.platform === 'darwin') ARGS.push('--disable-features=' + ['AvoidUnnecessaryBeforeUnloadCheckSync', 'DestroyProfileOnBrowserClose', 'HttpsUpgrades', 'HttpsFirstBalancedModeAutoEnable', 'LensOverlay', 'MediaRouter', 'PaintHolding', 'ThirdPartyStoragePartitioning', 'AvoidCorsURLLoaderRestartOnRedirect', 'TcpPortRandomizationWin', 'OptimizationHints', 'NetworkTimeServiceQuerying', 'AimEnabled', 'PreconnectToSearch', 'msForceBrowserSignIn', 'msEdgeUpdateLaunchServicesPreferredVersion', 'SkipListAccountsWithoutGaiaCookies', 'MacAppCodeSignClone'].join(','));
 // The browser: an installed Chrome, then Edge, then Playwright's own Chromium
 // (downloaded only by `morshed render --setup` when neither is installed).
 // pref (or MORSHED_RENDER_BROWSER): chrome | msedge | chromium.
