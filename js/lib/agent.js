@@ -84,7 +84,9 @@ function whereIs(root) {
   const o = require('./agentwake').onCall(root || ENABLED || '.'); if (o) return { state: 'oncall', client: (presence(root) || o).client }; // between turns, and woken by the work itself
   const p = presence(root); if (p) return { state: 'idle', client: p.client };
   const h = ST.get(root || ENABLED || '.', 'agent.heartbeat');
-  return { state: 'away', client: h ? h.client : null };
+  // Nobody's here: it's the agent the project is set to that will be started, not whoever was here last.
+  const set = require('./project').aiOf(root || ENABLED || '.').harness;
+  return { state: 'away', client: { codex: 'Codex', claude: 'Claude Code' }[set] || (h ? h.client : null) };
 }
 // The studio can send it work: connected, or in a "my agent" project at all (it waits).
 function reachable(root) {

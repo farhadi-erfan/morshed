@@ -31,6 +31,7 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
     const asked = require('../js/lib/ops').coordinate({ ...cfg, root: tmp }, { message: 'what do these share?', tab: 'moodboard', pictures: [th.id, 'gone.png'], character: 'pip' });
     asked.catch(() => {}); await new Promise((ok) => setTimeout(ok, 200));
     const t = A.list(tmp).find((x) => x.kind === 'chat'); assert.ok(t, 'it went to the agent');
+    { const ST = require('../js/lib/state'); ST.set(tmp, 'agent.heartbeat', { at: 1, client: 'claude-code' }); assert.strictEqual(A.whereIs(tmp).client === 'claude-code', false, 'away: named for the agent that is set, not the last one here'); A.beat(tmp, 'codex'); }
     assert.ok(t.input.prompt.includes(th.abs) && /for the hats/.test(t.input.prompt) && /morshed_moodboard add/.test(t.input.prompt)); A.stop(tmp, t.id); }
   const pw = R.find('playwright-core', KIT);
   if (!pw) { console.log('moodboard: the page part skipped (run `morshed render --setup` to test it)'); site.close(); fs.rmSync(tmp, { recursive: true, force: true }); return; }
