@@ -93,7 +93,7 @@ async function run(step, extra = {}, after) {
   const r = await fetch(U('/studio/run'), { method: 'POST', body: JSON.stringify({ step, ...extra }) });
   if (!r.ok) return say(await r.text(), true);
   const { job, label } = await r.json();
-  working('job' + job, step === 'build' ? `Updating ${extra.character ? charLabel(extra.character) : 'every character'} in every tab…` : `${label}…`);
+  working('job' + job, step === 'build' ? `Updating ${extra.character ? charLabel(extra.character) : 'every character'}…` : `${label}…`);
   try {
   $('bJobs').textContent = `${label}…`;
   $('log').textContent = `${label}…\n`; $('log').classList.remove('idle');

@@ -91,7 +91,7 @@ function onBuilt({ built, failed }) {
 }
 async function onLive(msg) {
     if (msg.agent) return agentLive(msg.agent);
-    if (msg.building) return working('build', `Updating ${msg.building.map(charLabel).join(', ')} in every tab…`);
+    if (msg.building) return working('build', `Updating ${msg.building.map(charLabel).join(', ')}…`);
     if (msg.built) { working('build'); return onBuilt(msg); }
     if (msg.change) return onChange(msg.change);
     const frame = $('partsFrame').contentWindow;

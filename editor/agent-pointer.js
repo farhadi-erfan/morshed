@@ -44,7 +44,14 @@ const AgentPointer = (() => {
     return p;
   }
   const by = (doc, attr, v) => (v ? doc.querySelector(`[${attr}="${CSS.escape(v)}"]`) : null);
-  const onStage = (hold, part) => (part ? spot(document.querySelector(`#${hold} .p-${CSS.escape(part)}`)) : null);
+  // A part on the stage: its own drawing, without the parts that hang from it (an arm's hand and string).
+  function onStage(hold, part) {
+    const e = part && document.querySelector(`#${hold} .p-${CSS.escape(part)}`); if (!e) return null;
+    const own = [...e.querySelectorAll('path, rect, circle, ellipse, image, use')].filter((x) => x.closest('[class*="p-"]') === e).map((x) => x.getBoundingClientRect()).filter((r) => r.width || r.height);
+    if (!own.length) return spot(e);
+    const x = (Math.min(...own.map((r) => r.left)) + Math.max(...own.map((r) => r.right))) / 2, y = (Math.min(...own.map((r) => r.top)) + Math.max(...own.map((r) => r.bottom))) / 2;
+    return x > 0 && y > 0 && x < innerWidth && y < innerHeight ? { x, y } : spot(e);
+  }
   const inTab = {
     parts() {
       const f = $('partsFrame'), w = f.contentWindow;
