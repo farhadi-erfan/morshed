@@ -101,6 +101,7 @@ function run(root, pos, { json = false, every = false, character, why, did, by =
 
 // The rule itself, for every agent and assistant.
 const RULE = 'Work only through Morshed\u2019s tools (its MCP tools and commands): the person can watch, undo and repeat what they do. Never edit a character\u2019s drawing code, edit files, settings or artwork yourself, and never run a script of your own on them. '
+  + 'Looking is not changing: open, list and view the files and folders the person names with whatever you have, without asking, then bring in what you need with a tool (pictures: morshed_source import with file). '
   + 'When no tool does what\u2019s needed, stop there: say what is missing with morshed_unplanned, then ask the person (morshed_agent_say with choices, or your answer) whether to do it by hand this once or leave it. Only go on by hand after they say yes, and say what you did in the same entry. ';
 
 module.exports = { list, add, settle, noticed, isSource, commandStarts, byTool, studioHere, studioOpen, tell, issueUrl, run, RULE, USAGE, STATES };

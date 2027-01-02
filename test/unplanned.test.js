@@ -11,6 +11,8 @@ let server, browser;
 (async () => {
   await go('init', 'pip'); await go('draw', 'pip');
   const U = require('../js/lib/unplanned'), M = require('../js/lib/mcp');
+  // What every agent is told: changes go through the tools; looking at what the person names needs no asking.
+  assert.match(require('../js/lib/agent').HARNESS, /Looking is not changing: open, list and view the files and folders the person names/);
   const conf = path.join(dir, 'morshed.config.js'), name = require('../js/lib/config').load(conf).characters[0].name;
 
   // ---- an agent says what was missing, over MCP
