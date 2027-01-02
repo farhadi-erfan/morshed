@@ -58,14 +58,14 @@ const AgentPointer = (() => {
       const p = place.part && w.partPoint && w.partPoint(place.part);
       return p ? out(p, [f]) : spot(w.document.getElementById('cv'), [f]);
     },
-    rig: () => onStage('jHold', place.part) || spot($('jHold')),
+    rig: () => spot(place.part && document.querySelector(`#jHold .pv[data-part="${CSS.escape(place.part)}"]`)) || onStage('jHold', place.part) || spot($('jHold')),
     animate: () => onStage('aHold', place.part) || by(document, 'data-layer', place.part) && spot(by(document, 'data-layer', place.part).firstElementChild) || spot(by($('states'), 'data-state', place.state)) || spot($('aStage')),
     generate() {
       const f = $('genFrame'), d = f.contentDocument, cards = [...d.querySelectorAll('.gcard')];
       const card = place.run === 'last' ? cards[0] : place.run ? cards.find((c) => c.dataset.id === place.run) : null;
       return spot(card && (card.querySelector('.gimgs img') || card), [f]) || spot(d.getElementById('base'), [f]) || spot(d.getElementById('gallery'), [f]) || spot(d.body, [f]);
     },
-    behavior: () => spot($('bGraph')),
+    behavior: () => spot(window.behaviorFocus && window.behaviorFocus()) || spot($('bGraph')),
     scenarios() {
       const f = $('scFrame'), w = f.contentWindow, m = w.document.getElementById('mon');
       let who = null; try { who = w.eval('SEL && (SEL.actor || SEL.id)'); } catch (e) { /* loading */ }
@@ -131,7 +131,8 @@ const AgentPointer = (() => {
   async function keep() {
     if (keeping || !on() || !cur || cur.noConfig || !cur.built || (was.art && was.art.who === cur.dir)) return;
     keeping = true;
-    try { const c = cur, r = await fetch(U(`/studio/${encodeURIComponent(c.name)}`)), d = r.ok ? await r.json() : null; if (d && d.art && !(was.art && was.art.who === c.dir)) { was.art = { who: c.dir, art: d.art }; LABELS.who = c.name; LABELS.of = d.labels || {}; } } catch (e) { /* next time */ }
+    if (!was.beh) try { const r = await fetch(U('/studio/behavior')), d = r.ok ? await r.json() : null; if (d && !was.beh) was.beh = Object.fromEntries(d.files.filter((f) => f.doc).map((f) => [f.id, JSON.stringify(f.doc)])); } catch (e) { /* next time */ }
+    try { const c = cur, r = await fetch(U(`/studio/${encodeURIComponent(c.name)}`)), d = r.ok ? await r.json() : null; if (d && d.art && !(was.art && was.art.who === c.dir)) { was.art = { who: c.dir, art: d.art, pivots: d.pivots }; LABELS.who = c.name; LABELS.of = d.labels || {}; } } catch (e) { /* next time */ }
     keeping = false;
   }
   setInterval(() => { if (typeof AGL !== 'undefined') { tell(); keep(); } }, 5000);
@@ -148,7 +149,28 @@ const AgentPointer = (() => {
   function remember() {
     try { const w = $('partsFrame').contentWindow, p = !w.MORSHED_WAS && w.partsPose && w.partsPose(); if (p) was.parts = p; } catch (e) { /* not loaded */ }
     if (D && D.labels && cur) { LABELS.who = cur.name; LABELS.of = D.labels; }
-    if (D && D.art && cur && !D.preview) was.art = { who: cur.dir, art: D.art };
+    if (D && D.art && cur && !D.preview) was.art = { who: cur.dir, art: D.art, pivots: D.pivots };
+    const B = window.BV && BV.data && BV.data.files; if (B) was.beh = Object.fromEntries(B.filter((f) => f.doc).map((f) => [f.id, JSON.stringify(f.doc)]));
+  }
+  // Rig, Behavior and Scenarios: the change as something that can stand anywhere between how it was (0) and how it is (1).
+  // {set(k), end(), spots: where a person would press first, aim}, or null while there is nothing to move.
+  function mover() {
+    if (place.tab === 'rig') {
+      if (!J || J.dirty || !D || !was.art || was.art.who !== cur.dir || !was.art.pivots) return null;
+      const old = was.art.pivots, now = D.pivots, far = (n) => old[n] && now[n] && Math.hypot(old[n][0] - now[n][0], old[n][1] - now[n][1]) > 0.01;
+      const names = place.part ? [place.part].filter(far) : Object.keys(now).filter(far); if (!names.length) return null;
+      const has = (v) => (D.tree[v] || []).some((n) => n.name === names[0]);
+      if (!has(J.view)) { const v = D.views.find(has); if (v) rigView(v); }
+      const put = (k) => { for (const n of names) { J.pivots[n] = k >= 1 ? now[n].slice() : old[n].map((v, i) => v + (now[n][i] - v) * k); origin(n, J.pivots[n]); } drawHandles(); };
+      return { set: put, end: () => { put(1); list(); selPanel(); }, spots: [] };
+    }
+    if (place.tab === 'behavior') return window.behaviorMover && was.beh ? window.behaviorMover(was.beh) : null;
+    if (place.tab === 'scenarios') {
+      const f = $('scFrame'), w = f.contentWindow, m = w.scenarioMover && w.scenarioMover(); if (!m) return null;
+      const row = () => spot(m.row(), [f]);
+      return { ...m, spots: [row], aim: m.stage ? null : row };
+    }
+    return null;
   }
   function before() {
     const first = Date.now() - changedAt > 3000;
@@ -255,7 +277,7 @@ const AgentPointer = (() => {
   }
   async function act(p) {
     place = p; until = Date.now() + STAY; aim = null;
-    const t0 = Date.now(), from = p.seen;
+    const t0 = Date.now(), from = p.seen; let M = null;
     // The change has to be in: its tab loads it again first.
     while (Date.now() - t0 < 2500) {
       let ready = !['parts', 'rig', 'animate'].includes(p.tab) || changedAt >= from - 1500 || Date.now() - t0 > 1400;
@@ -263,10 +285,15 @@ const AgentPointer = (() => {
       // The studio goes there itself, a moment later; then the tab draws what it shows.
       if (ready && elsewhere() && Date.now() - t0 < 1400) ready = false;
       if (ready && p.tab === tab && (tab === 'animate' || tab === 'rig')) ready = !!D && !!(tab === 'rig' ? $('jHold') : $('aHold')).querySelector('svg') && (tab === 'rig' || !!$('tlGrid').querySelector('[data-layer]'));
+      if (ready && p.tab === tab && ['rig', 'behavior', 'scenarios'].includes(tab)) { try { M = mover(); } catch (e) { console.warn('playing an edit:', e); } ready = !!M || Date.now() - t0 > 1400; }
       if (ready) break; await wait(60);
     }
+    try { await playIt(p, M); } finally { if (M) { el.classList.remove('drag'); try { M.end(); } catch (e) { /* loaded again meanwhile */ } } }
+  }
+  async function playIt(p, M) {
     if (place !== p || elsewhere() || hands()) return uncover();
-    for (const s of stops()) {
+    if (M) M.set(0);
+    for (const s of [...stops(), ...(M ? M.spots : [])]) {
       if (place !== p || hands() || !speed()) break;
       let there = null; try { there = s(); } catch (e) { /* not on this page */ }
       if (!there) continue;
@@ -276,7 +303,13 @@ const AgentPointer = (() => {
     aim = null; move();
     if (hands() || !speed()) return uncover();
     await wait(420 * speed());
-    const ms = change(Math.max(160, 700 * speed()));
+    const ms = M ? 0 : change(Math.max(160, 700 * speed()));
+    if (M) {
+      aim = M.aim || null; el.classList.add('drag');
+      const t0 = Date.now(), len = Math.max(160, 800 * speed());
+      for (let k = 0; k < 1 && place === p && !hands() && !document.hidden;) { k = Math.min(1, (Date.now() - t0) / len); M.set(k * k * (3 - 2 * k)); move(); await Promise.race([new Promise((ok) => requestAnimationFrame(ok)), wait(100)]); }
+      el.classList.remove('drag'); press();
+    } else
     if (ms) { el.classList.add('drag'); const end = Date.now() + ms; while (Date.now() < end && place === p && !hands()) { move(); await new Promise((ok) => requestAnimationFrame(ok)); } el.classList.remove('drag'); } else press();
     mark();
     await wait(260 * speed());

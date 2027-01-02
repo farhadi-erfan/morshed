@@ -118,6 +118,7 @@ async function onLive(msg) {
       if (frame && frame.location.href !== 'about:blank' && !dirty && !editing) frame.location.reload();
       else if (dirty || editing) notes.push('the parts layout has unsaved changes here, so it wasn\'t reloaded: saving keeps your layout over the new change; reload Parts to take the new one instead');
     }
+    if (behaviorFile && files.includes(behaviorFile) && !mine) AgentPointer.before();
     if (behaviorFile && files.includes(behaviorFile) && window.behaviorReload) { if (!window.behaviorReload()) notes.push('the behavior has unsaved changes here, so it wasn\'t reloaded: saving keeps yours over the new one'); }
     // A change that met your unsaved work: always say so, even while the agent works.
     if (notes.length && AGL && AGL.working) toast(`Your agent changed ${cur ? cur.name : 'this character'} while you have unsaved work: ${notes.join('; ')}`);

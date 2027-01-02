@@ -514,9 +514,36 @@ function stackLike(rig, pe, artOf, unnamed, warn) {
     return seq;
   };
   const sorted = (q) => q.every((x, i) => !i || rank.get(q[i - 1].file) <= rank.get(x.file));
-  for (const [view, root] of Object.entries(rig.views)) {
+  for (const view of Object.keys(rig.views)) {
+    if (sorted(drawn(rig.views[view]))) continue;
+    // As it is; else with each part's later layers as parts of their own (they hang
+    // from it, so they still move with it), so that something can go between them.
+    const a = solve(rig.views[view], view), b = a.done ? null : peeled(rig.views[view]), c = b && solve(b, view);
+    const done = a.done || (c && c.done);
+    if (done) { rig.views[view] = done; continue; }
+    warn(`edits/parts.json: ${a.names.join(', ')}: put between layers of another part, which moving art can't follow; drawn in ${a.names.length > 1 ? 'their' : 'its'} own place${Object.keys(rig.views).length > 1 ? ` (${view})` : ''}. morshed parts <char> order <part> --after <other part> puts it in front of the whole part`);
+  }
+  function peeled(root) {
+    const taken = new Set(), again = new Map(); let any = false;
+    const see = (n) => { if (n.kind === 'part') { taken.add(n.name); n.children.forEach(see); } }; see(root);
+    const copy = (n) => { if (n.kind !== 'part') { const c = { ...n }; again.set(n, c); return c; } return { ...n, children: n.children.map(copy) }; };
+    const out = copy(root); for (const [x, c] of again) if (artOf.has(x)) artOf.set(c, artOf.get(x));
+    const walk = (n) => {
+      const kids = []; let cur = null;
+      for (const c of n.children) {
+        const f = c.kind === 'part' || c.maskName ? null : artOf.get(c);
+        if (!f || f === n.name || n.variant || !rank.has(f) || (taken.has(f) && !(cur && cur.name === f))) { cur = null; kids.push(c); if (c.kind === 'part') walk(c); continue; }
+        if (!cur || cur.name !== f) { cur = { kind: 'part', name: f, pivot: n.pivot, children: [] }; taken.add(f); kids.push(cur); any = true; }
+        cur.children.push(c);
+      }
+      n.children = kids;
+    };
+    walk(out);
+    return any ? out : null;
+  }
+  function solve(root, view) {
     const seq = drawn(root);
-    if (sorted(seq)) continue;
+    if (sorted(seq)) return { done: root, names: [] };
     // The longest run already in order stays (of two, the one with more hanging
     // from it: a foot is lifted, not the torso); the rest are lifted.
     const size = (n) => 1 + n.children.reduce((k, c) => k + (c.kind === 'part' ? size(c) : 0), 0);
@@ -547,11 +574,12 @@ function stackLike(rig, pe, artOf, unnamed, warn) {
       return sorted(drawn(attempt)) ? attempt : null;
     };
     const done = lift(false) || lift(true) || (hung.length && (lift(false, [...hung, ...out]) || lift(true, [...hung, ...out]) || lift(true, [...hung, ...out].sort((a, b) => rank.get(a.file) - rank.get(b.file)))));
-    if (done) rig.views[view] = done;
-    else {
-      const names = [...new Set(out.map((x) => x.node.name))];
-      warn(`edits/parts.json: ${names.join(', ')}: put between layers of another part, which moving art can't follow; drawn in ${names.length > 1 ? 'their' : 'its'} own place${Object.keys(rig.views).length > 1 ? ` (${view})` : ''}. morshed parts <char> order <part> --after <p> puts it over that whole part`);
-    }
+    if (done) return { done, names: [] };
+    // Between another limb's layers: what should be in front of it is lifted past it, one by one,
+    // each still following its limb. As few as it takes.
+    const names = [...new Set(out.map((x) => x.node.name))], first = Math.min(...out.map((x) => want.indexOf(x)));
+    for (let k = first; k >= 0; k--) { const got = lift(true, want.slice(k)); if (got) return { done: got, names }; }
+    return { done: null, names };
   }
 }
 

@@ -239,6 +239,7 @@ commands prints JSON, for scripts and agents. --config <file> for another config
                                  the layout (all of a part's runs; name a run,
                                  e.g. head-2, for one)
       order <part> --front | --back | --before <p> (behind it) | --after <p>
+                     | --between <back>,<front> (two layers of another part)
                                  restack among siblings; with <p> outside the
                                  part's group, a draw rule (it's drawn there and
                                  still moves with its group, like Rive's Draw

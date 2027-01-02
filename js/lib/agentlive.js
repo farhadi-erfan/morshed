@@ -118,12 +118,12 @@ async function gateWait(root, config, tool, args, ms = 45000) {
 // closed, hidden or set to Instant doesn't hold anything up.
 const PLAY_MS = 7000;
 // Only edits with a movement to show are waited for; in a long run of them the waits get short,
-// and the studio catches up.
-const PLAYED = /_(parts|rig|anim|animate)$/, MANY = 8;
+// then stop, and the studio catches up.
+const PLAYED = /_(parts|rig|anim|animate|behavior|scenario)$/, MANY = 8;
 function patience(root) {
   let n = 0;
   try { ST.change(root, 'agent.run', (r) => { const now = Date.now(), l = (r || []).filter((t) => now - t < 60000); n = l.length; return [...l, now].slice(-20); }, []); } catch (e) { /* the usual wait */ }
-  return Date.now() + (n > MANY ? 900 : PLAY_MS);
+  return Date.now() + (n > MANY * 1.5 ? 0 : n > MANY ? 900 : PLAY_MS);
 }
 function toPlay(root) {
   try {

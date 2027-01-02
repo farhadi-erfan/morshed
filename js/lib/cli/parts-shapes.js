@@ -22,7 +22,8 @@ function layoutParts({ cfg, ch, charDir, opt, pos, say, sub }) {
     // A part outside the group (--before/--after only): a draw rule (partedits.js, like Rive's
     // Draw Order rules), so it's drawn there and still moves with its own group. Any other
     // restack drops an earlier rule.
-    const target = opt.before || opt.after || opt.behind || opt['in-front-of'];
+    const target = opt.before || opt.after || opt.behind || opt['in-front-of'], pair = opt.between && opt.between !== true ? String(opt.between).split(',').map((x) => x.trim()).filter(Boolean) : null;
+    if (opt.between && (!pair || pair.length !== 2)) throw new Error('order <part> --between <back>,<front>: two layers of another part, the one behind first');
     const pe0 = PE.read(charDir);
     // A part moved under another part (parent) keeps its old slot by a draw rule the
     // build makes; restacking it puts it inside its new parent ("inside"), unless the
@@ -52,7 +53,14 @@ function layoutParts({ cfg, ch, charDir, opt, pos, say, sub }) {
     const moving = layout.filter((e) => af.includes(fileName(e)));
     const rest = layout.filter((e) => !af.includes(fileName(e)));
     let at;
-    if (target) {
+    if (pair) { // the order alone: the layers in front are lifted past it, still moving with their limb (partedits.js stackLike)
+      const [lo, hi] = pair.map((n) => findPart(cfg, ch, n, { plain: true }));
+      for (const t of [lo, hi]) { if (t.view !== p.view) throw new Error(`${t.node.name} is in the ${t.view} view and ${p.node.name} in the ${p.view} view`); if (subtree(p.node).some((f) => t.node.files.includes(f))) throw new Error(`${p.node.name} can't go between its own layers`); }
+      const at1 = (n, last) => { const i = rest.map((e, k) => (n.files.includes(fileName(e)) ? k : -1)).filter((k) => k >= 0); return last ? i[i.length - 1] : i[0]; };
+      const a = at1(lo.node, true), b = at1(hi.node, false);
+      if (a === undefined || b === undefined || a >= b) throw new Error(`${lo.node.name} isn't behind ${hi.node.name}`);
+      at = b;
+    } else if (target) {
       const against = holder ? holder.files : subtree(sibs.find((n) => n.name === target));
       const idx = rest.map((e, i) => (against.includes(fileName(e)) ? i : -1)).filter((i) => i >= 0);
       at = opt.after || opt['in-front-of'] ? idx[idx.length - 1] + 1 : idx[0];
@@ -61,9 +69,11 @@ function layoutParts({ cfg, ch, charDir, opt, pos, say, sub }) {
       const ruled = Object.entries(PE.read(charDir).drawRules || {}).filter(([, r]) => r && !r.inside).map(([n]) => n);
       const all = sibs.filter((n) => !ruled.includes(n.name) && !ruled.includes(n.orig)).flatMap(subtree).filter((f) => !af.includes(f));
       const idx = rest.map((e, i) => (all.includes(fileName(e)) ? i : -1)).filter((i) => i >= 0);
-      if (!idx.length) return say(`${p.node.name} has no siblings to restack against`);
+      // Alone in its group: against the part it hangs from.
+      if (!idx.length && p.parent) idx.push(...rest.map((e, i) => (p.parent.files.includes(fileName(e)) ? i : -1)).filter((i) => i >= 0));
+      if (!idx.length) throw new Error(`${p.node.name} is the only thing drawn in its group: say what to go behind or in front of (--before <part>, --after <part>)`);
       at = opt.front ? idx[idx.length - 1] + 1 : idx[0];
-    } else throw new Error('order needs --front, --back, --before <part> (behind it) or --after <part> (in front of it)');
+    } else throw new Error('order needs --front, --back, --before <part> (behind it), --after <part> (in front of it) or --between <back>,<front>');
     rest.splice(at, 0, ...moving);
     layout = rest;
   }

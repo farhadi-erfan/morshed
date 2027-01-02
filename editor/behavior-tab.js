@@ -261,7 +261,7 @@ function bRender() {
   for (const m of pr.errors) { const x = m.match(/^node (\S+)/); if (x) badNodes.add(x[1]); }
   const changed = new Set(BV.prop ? Object.keys(d.nodes).filter((k) => JSON.stringify({ ...d.nodes[k], pos: 0 }) !== JSON.stringify({ ...(BV.doc.nodes[k] || {}), pos: 0 })) : []);
   const anyPos = (d.layout || {})['*'] || [60, -40];
-  const posOf = (n) => (n === '*' ? anyPos : (d.nodes[n] && d.nodes[n].pos) || [0, 0]);
+  const going = BV.at, posOf = (n) => (going && going.pos[n] ? going.pos[n] : n === '*' ? anyPos : (d.nodes[n] && d.nodes[n].pos) || [0, 0]);
   const center = (n) => { const p = posOf(n); return n === '*' ? [p[0] + 40, p[1] + 16] : [p[0] + NW / 2, p[1] + NH / 2]; };
   const half = (n) => (n === '*' ? [40, 16] : [NW / 2, NH / 2]);
   // Where the segment from a's centre towards b leaves a's box.
@@ -293,6 +293,7 @@ function bRender() {
       lx = (s[0] + 2 * mx + t[0]) / 4; ly = (s[1] + 2 * my + t[1]) / 4;
     }
     eg.innerHTML = `<path class="hit" d="${dPath}"/><path class="l" d="${dPath}" marker-end="url(#${BV.sel && BV.sel.edge === i ? 'bArrS' : 'bArr'})"/>`;
+    if (going && going.edges.has(i)) { const l = eg.lastChild; l.setAttribute('pathLength', 1); l.style.strokeDasharray = `${going.k} 2`; if (going.k < 0.98) l.removeAttribute('marker-end'); }
     labels.push({ i, x: lx, y: ly, text: trig(e), cls: eg.getAttribute('class') });
     eg.onpointerdown = (ev) => { ev.stopPropagation(); if (BV.prop) return; BV.sel = { edge: i }; BV.connecting = false; bRender(); };
     g.append(eg);
@@ -303,6 +304,7 @@ function bRender() {
     const k = (pairCount[e.from + '|<back>'] = (pairCount[e.from + '|<back>'] || 0) + 1) - 1;
     const p = posOf(e.from), x = p[0] + NW / 2 + k * 64, y0 = p[1] + NH, y1 = y0 + 26;
     const eg = document.createElementNS(NS, 'g');
+    eg.dataset.edge = i; if (going && going.edges.has(i)) eg.style.opacity = going.k;
     eg.setAttribute('class', `be back${BV.sel && BV.sel.edge === i ? ' sel' : ''}${BV.fired === i ? ' fired' : ''}`);
     const dPath = `M${x} ${y0} L${x} ${y1}`;
     eg.innerHTML = `<path class="hit" d="${dPath}"/><path class="l" d="${dPath}" marker-end="url(#${BV.sel && BV.sel.edge === i ? 'bArrS' : 'bArr'})"/>` +
@@ -320,9 +322,9 @@ function bRender() {
     g.append(ag);
   }
   for (const [name, n] of Object.entries(d.nodes || {})) {
-    const p = n.pos || [0, 0];
-    const ng = document.createElementNS(NS, 'g');
-    ng.setAttribute('class', `bn${name === (d.start || Object.keys(d.nodes)[0]) ? ' start' : ''}${BV.sel && BV.sel.node === name ? ' sel' : ''}${BV.live === name ? ' live' : ''}${badNodes.has(name) ? ' bad' : ''}${changed.has(name) ? ' changed' : ''}`);
+    const p = posOf(name);
+    const ng = document.createElementNS(NS, 'g'); ng.dataset.node = name; if (going && going.nodes.has(name)) ng.style.opacity = going.k;
+    ng.setAttribute('class', `bn${name === (d.start || Object.keys(d.nodes)[0]) ? ' start' : ''}${BV.sel && BV.sel.node === name ? ' sel' : ''}${BV.live === name ? ' live' : ''}${badNodes.has(name) ? ' bad' : ''}${changed.has(name) || (going && going.focus.node === name) ? ' changed' : ''}`);
     const steps = n.steps || [];
     const sub = `${n.priority ? `level ${n.priority} · ` : ''}${steps.length ? steps.slice(0, 2).map(stepText).join(', ') + (steps.length > 2 ? ` +${steps.length - 2}` : '') : 'waits'}`;
     ng.innerHTML = `<rect x="${p[0]}" y="${p[1]}" width="${NW}" height="${NH}" rx="9"/>${n.group ? `<rect x="${p[0]}" y="${p[1]}" width="6" height="${NH}" rx="3" style="fill:${hue(n.group)};stroke:none"/>` : ''}<text class="t" x="${p[0] + 12}" y="${p[1] + 19}">${esc(nodeLabel(n, name))}</text><text class="s" x="${p[0] + 12}" y="${p[1] + 37}">${esc(sub.length > 26 ? sub.slice(0, 25) + '…' : sub)}</text><title>${esc((n.label ? `${n.label} (key ${name})\n` : '') + (steps.map(stepText).join('\n') || 'no steps'))}</title>`;
@@ -330,6 +332,7 @@ function bRender() {
     ng.ondblclick = (ev) => { ev.stopPropagation(); const i = $('bIns').querySelector('input'); if (i) i.focus(); };
     g.append(ng);
   }
+  if (going && going.k > 0) return; // a change on its way: only the graph moves
   // Banner, inspector, problems, preview controls.
   const ban = $('bBanner');
   ban.hidden = !BV.prop && !BV.connecting;
@@ -368,7 +371,7 @@ function edgeLabels(g, labels, d, posOf) {
   const layer = document.createElementNS(NS, 'g'); layer.setAttribute('class', 'blabs');
   for (const l of labels) {
     const lg = document.createElementNS(NS, 'g');
-    lg.setAttribute('class', l.cls + ' blab');
+    lg.setAttribute('class', l.cls + ' blab'); lg.dataset.edge = l.i; if (BV.at && BV.at.edges.has(l.i)) lg.style.opacity = BV.at.k;
     lg.innerHTML = `${Math.abs(l.y - l.y0) > 2 ? `<path class="lead" d="M${l.x} ${l.y0} L${l.x} ${l.y + (l.y > l.y0 ? -H / 2 : H / 2)}"/>` : ''}<rect x="${l.x - l.w / 2}" y="${l.y - H / 2}" width="${l.w}" height="${H}" rx="${H / 2}"/><text x="${l.x}" y="${l.y + 4}" text-anchor="middle">${esc(l.text)}</text>`;
     lg.onpointerdown = (ev) => { ev.stopPropagation(); if (BV.prop) return; BV.sel = { edge: l.i }; BV.connecting = false; bRender(); };
     layer.append(lg);
@@ -839,5 +842,29 @@ window.behaviorReload = () => {
   bLoad().then(async () => { if (!BV.data) return; BV.char = cur && cur.name; await bOpen(id); BV.sel = sel; requestAnimationFrame(() => { BV.view = view; bRender(); }); });
   return true;
 };
+// The assistant's change to the open behavior, to be shown happening (agent-pointer.js): moved nodes slide,
+// new ones appear, new connections are drawn, and the one it's about is selected. old: {id: the saved behavior, as text}.
+window.behaviorMover = (old) => {
+  if (!BV.doc || !BV.data || BV.prop || BV.empty || bDirty()) return null;
+  const d = BV.doc, was = old[BV.id] ? JSON.parse(old[BV.id]) : { nodes: {}, edges: [] }; layout(was, false);
+  const bare = (n) => JSON.stringify({ ...n, pos: 0 }), names = Object.keys(d.nodes || {}), left = (was.edges || []).map((e) => JSON.stringify(e));
+  const nodes = new Set(names.filter((n) => !(was.nodes || {})[n])), edges = new Set();
+  (d.edges || []).forEach((e, i) => { const k = left.indexOf(JSON.stringify(e)); if (k >= 0) left.splice(k, 1); else edges.add(i); });
+  const moved = names.filter((n) => !nodes.has(n) && was.nodes[n].pos && d.nodes[n].pos && Math.hypot(was.nodes[n].pos[0] - d.nodes[n].pos[0], was.nodes[n].pos[1] - d.nodes[n].pos[1]) > 0.5);
+  const other = names.find((n) => !nodes.has(n) && bare(was.nodes[n]) !== bare(d.nodes[n]));
+  const focus = nodes.size ? { node: [...nodes].pop() } : other ? { node: other } : edges.size ? { edge: [...edges].pop() } : moved.length ? { node: moved[0] } : null;
+  if (!focus) return null;
+  BV.at = { pos: {}, nodes, edges, focus, k: 0 }; BV.sel = focus;
+  const set = (k) => {
+    if (BV.doc !== d) return;
+    BV.at.k = k; for (const n of moved) { const a = was.nodes[n].pos, b = d.nodes[n].pos; BV.at.pos[n] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
+    bRender();
+  };
+  set(0);
+  const e = window.behaviorFocus(), r = e && e.getBoundingClientRect(), g = $('bGraph').getBoundingClientRect();
+  if (r && (r.left < g.left || r.right > g.right || r.top < g.top || r.bottom > g.bottom)) fit();
+  return { set, end: () => { BV.at = null; if (BV.doc) bRender(); }, spots: [] };
+};
+window.behaviorFocus = () => { const f = BV.at ? BV.at.focus : BV.sel; return f && $('bGraph').querySelector(f.node ? `[data-node="${CSS.escape(f.node)}"]` : `[data-edge="${f.edge}"]`); };
 window.BV = BV; // for debugging
 })();
