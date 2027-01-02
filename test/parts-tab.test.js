@@ -60,11 +60,11 @@ if (!pw) { console.log('parts tab: skipped (run `morshed render --setup` to test
     await saved();
     assert(before(await names(), a, b), `kept after a save: ${(await names()).join()}`);
 
-    // Past another limb: it lands in front of all of it, which a save can keep.
+    // On a layer of another limb: right there, between that limb's layers, which a save can keep.
     await drag('Left forearm', 'Nose', true);
-    assert(/in front of Head/.test(await f.evaluate(() => document.getElementById('status').textContent)), await f.evaluate(() => document.getElementById('status').textContent));
-    l = await names(); assert(before(l, 'Left forearm', 'Head'), l.join());
-    await saved(); l = await names(); assert(before(l, 'Left forearm', 'Head'), `kept after a save: ${l.join()}`);
+    assert(/in front of Nose/.test(await f.evaluate(() => document.getElementById('status').textContent)), await f.evaluate(() => document.getElementById('status').textContent));
+    l = await names(); assert(before(l, 'Left forearm', 'Nose'), l.join());
+    await saved(); l = await names(); assert(before(l, 'Left forearm', 'Nose'), `kept after a save: ${l.join()}`);
 
     // ---- an expression: one row, its looks move with it, a detached one doesn't
     const spots = () => f.evaluate(() => Object.fromEntries(layout.filter((e) => e[5] === 'mouth' && (!e[6] || e[6] === curView())).map((e) => [e[0].split('|')[0], e[1]])));

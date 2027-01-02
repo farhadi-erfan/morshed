@@ -33,10 +33,17 @@ try {
   assert.strictEqual(s.seq, 'leg shin shin line torso head arm foot');
   assert.deepStrictEqual(s.notes, []);
   assert.strictEqual(find(s.r.views.side, 'leg-for-foot').follows, 'leg');
-  // Between another limb's layers: not possible, so it goes as near as it can, and says so.
+  // Between another limb's layers: the ones in front are lifted past it, still moving with their limb.
   s = stack('leg shin torso foot head arm');
-  assert.strictEqual(s.seq, 'leg shin shin line foot torso head arm');
-  assert.ok(s.notes.length === 1 && /foot: put between layers of another part/.test(s.notes[0]), s.notes.join());
+  assert.strictEqual(s.seq, 'leg shin shin line torso foot head arm');
+  assert.deepStrictEqual(s.notes, []);
+  assert.ok(['head', 'arm'].every((n) => { const f = find(s.r.views.side, `torso-for-${n}`) || find(find(s.r.views.side, 'torso'), n); return f; }), 'head and arm follow the torso');
+  // Between the two halves one part is drawn in (its art before and after a child).
+  const halves = () => { const r = rig(); find(r.views.side, 'torso').children.push(art('belt')); return r; };
+  const said = [], h = PE.apply(halves(), dir, (m) => said.push(m), { parts: {}, order: 'leg shin torso head arm foot torso-2'.split(' ') });
+  assert.strictEqual(drawn(h), 'leg shin shin line torso head arm foot belt');
+  assert.deepStrictEqual(said, []);
+  assert.ok(PE.runsOf(h).has('torso') && PE.runsOf(h).has('torso-2'), 'each half keeps its name, for its own edits');
   // In front of the whole limb it hangs from, still moving with all of it.
   const armed = () => { const r = rig(); find(r.views.side, 'arm').children.unshift(part('fore', part('string', art('string')), art('fore'))); return r; };
   const notes = [], w = PE.apply(armed(), dir, (m) => notes.push(m), { parts: {}, order: 'leg foot shin torso head fore arm string'.split(' ') });

@@ -66,6 +66,27 @@ window.mount = async (spec, arts, assets, t) => {
   if (playing) sc.play();
   return sc.duration;
 };
+// Everyone stands between how they were (k 0) and how they are (1), at this moment. -> does anything on the stage move?
+window.between = (was, k) => {
+  if (!sc) return false;
+  const t = sc.time, at = morshed.scenario.sample, DEF = { x: sc.W / 2, y: sc.H / 2, scale: 1, rot: 0, opacity: 1, blur: 0, bright: 1, glow: 0, zoom: 1, shake: 0 }; let any = false;
+  const mix = (o, n) => {
+    const out = { ...n, keys: { ...n.keys } };
+    for (const p of [...Object.keys(DEF), 'size', 'width', 'height']) {
+      const v = (x) => { const a = at((x.keys || {})[p], t, x[p]); return a == null ? DEF[p] : a; }, b = v(n), a = o ? v(o) : p === 'opacity' ? 0 : b;
+      if (typeof a !== 'number' || typeof b !== 'number' || Math.abs(a - b) < 1e-4) continue;
+      any = true; out[p] = a + (b - a) * k; delete out.keys[p];
+    }
+    return out;
+  };
+  const held = [];
+  const lend = (X, o, n) => { const own = X.spec, s = mix(o, n); s.width = X.img || !X.box.dataset.actor ? s.width : own.width; held.push(() => { X.spec = own; }); X.spec = s; };
+  for (const [list, olds] of [[sc.actors, was.actors], [sc.overlays, was.overlays]]) for (const X of list) { const id = X.spec.id; if (id && (sc.spec.actors.includes(X.spec) || (sc.spec.overlays || []).includes(X.spec))) lend(X, (olds || []).find((o) => o.id === id), X.spec); }
+  const cam = sc.spec.camera; sc.spec.camera = mix(was.camera || {}, cam || {});
+  try { sc.place(t); } finally { for (const back of held) back(); if (cam) sc.spec.camera = cam; else delete sc.spec.camera; }
+  if (k >= 1) sc.place(t);
+  return any;
+};
 window.seek = (t) => (sc ? sc.seek(t) : 0);
 window.play = () => sc && sc.play();
 window.pause = () => sc && sc.pause();

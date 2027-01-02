@@ -522,6 +522,9 @@ function snapshot(kind = '', svg = null) {
   past.push({ layout: JSON.stringify(layout), svg, tree: LY.tree, gen: treeStamp }); if (past.length > 200) past.shift();
   future = [];
 }
+// A change to the expressions that is saved as it's made: undone by the opposite change.
+let EXPR_UNDO = false;
+function exprStep(undo, redo, what) { past.push({ expr: { undo, redo, what } }); if (past.length > 200) past.shift(); future = []; lastKind = ''; }
 async function undo(redo = false) {
   const from = redo ? future : past, to = redo ? past : future;
   if (!from.length) return status(redo ? 'Nothing to redo' : 'Nothing to undo');
@@ -531,6 +534,14 @@ async function undo(redo = false) {
     try { await doRename(a, b); } catch (e) { return status((redo ? 'Redo' : 'Undo') + ' failed: ' + e.message); }
     from.pop(); to.push(step);
     return status(`${redo ? 'Redid' : 'Undid'} the rename: ${a} → ${b}`);
+  }
+  if (step.expr) { // linking, detaching or wearing a look
+    const args = redo ? step.expr.redo : step.expr.undo;
+    from.pop(); EXPR_UNDO = true;
+    try { if (!(await exprCmd(args))) { from.push(step); return; } } finally { EXPR_UNDO = false; }
+    to.push(step); lastKind = '';
+    LY.open.add(args[1]); selectLook(args[1], args[2]);
+    return status(`${redo ? 'Redid' : 'Undid'}: ${step.expr.what}`);
   }
   if (step.svg) {
     try { await vrestore(step.svg, redo); } catch (e) { return status((redo ? 'Redo' : 'Undo') + ' failed: ' + e.message); }
@@ -556,7 +567,7 @@ function unseenLook() {
 }
 let STUCK = []; // parts the last Save couldn't stack where they were put
 function savedSay(text) {
-  status(text + (STUCK.length ? ` ${STUCK.map(lab).join(', ')} can\u2019t be drawn between another part\u2019s layers, so ${STUCK.length > 1 ? 'they stay' : 'it stays'} as near as possible. Split that part to put ${STUCK.length > 1 ? 'them' : 'it'} between.` : ''));
+  status(text + (STUCK.length ? ` ${STUCK.map(lab).join(', ')} can\u2019t be drawn between another part\u2019s layers, so ${STUCK.length > 1 ? 'they stay' : 'it stays'} as near as possible.` : ''));
   if (!UNSEEN) return;
   const { group, option } = UNSEEN, what = groupWord(group).toLowerCase(), b = document.createElement('button');
   $('status').append(` It has another ${what} now, so only animations that pick \u201c${lookWord(group, option)}\u201d show this. `);
@@ -740,8 +751,9 @@ async function exprCmd(args, plain = false) { // plain: another parts command, n
   const r = await fetch(U('/studio/edit-cmd'), { method: 'POST', body: JSON.stringify({ tool: 'parts', character: LY.tree.character, args: plain ? args : ['expressions', ...args], json: args[0] === 'new' }) });
   const text = await r.text(); let j = null; try { j = JSON.parse(text); } catch (e) { /* an error, in words */ }
   if (!r.ok) { status((j && j.error) || text || 'That didn\u2019t work.'); return null; }
-  const was = { ...shown }, mine = sel >= 0 ? layout[sel][0] : null;
+  const was = { ...shown }, mine = sel >= 0 ? layout[sel][0] : null, kept = ['link', 'detach', 'set-default'].includes(args[0]) && [past, future]; // the layers are the same: the steps before stay
   await open(ch);
+  if (kept) [past, future] = kept;
   if (was.view) { shown.view = was.view; shown.copy = was.copy; picked.add('view'); }
   buildGroups();
   if (mine) { const i = layout.findIndex((e) => e[0] === mine); if (i >= 0 && visible(layout[i])) { pick(i, false); draw(); renderLayers(); } }
@@ -756,7 +768,9 @@ function selectLook(g, o, all = false) {
   draw(); renderLayers();
 }
 async function wear(g, o) {
+  const had = (looksAt(g)[0] || { expr: {} }).expr.def;
   if (!(await exprCmd(['set-default', g, o]))) return;
+  if (had && had !== o) exprStep(['set-default', g, had], ['set-default', g, o], `${lookWord(g, o)} as the usual ${groupWord(g).toLowerCase()}`);
   selectLook(g, o);
   status(`${groupWord(g)}: ${lookWord(g, o)}, in every tab.`);
 }
@@ -782,11 +796,11 @@ function parentOf(target) {
 // from, and moves with, its own.
 const looksAt = (g) => { let out = []; const walk = (n) => { const l = n.children.filter((c) => c.expr && c.expr.group === g); if (l.length && !out.length) out = l; n.children.forEach(walk); }; if (LY.tree && LY.tree.views[curView()]) walk(LY.tree.views[curView()]); return out; };
 const nodesOf = (x) => (x.source ? looksAt(x.source) : [x]);
-function restack(a, b, above) {
+function restack(a, b, above, between = false) {
   const word = (x) => x.label || x.name, holds = (x, y) => x === y || x.children.some((c) => holds(c, y));
   const as = nodesOf(a); let bs = nodesOf(b);
-  // Another limb's layers move with that limb, so nothing of ours fits between them: it goes past the whole limb.
-  if (LY.tree && LY.tree.views[curView()] && as.length && bs.length && !holds(bs[0], as[0])) {
+  // Dropped on another limb it goes past the whole limb; on one of that limb's own layers, between them (the layers in front still move with it).
+  if (!between && LY.tree && LY.tree.views[curView()] && as.length && bs.length && !holds(bs[0], as[0])) {
     let n = LY.tree.views[curView()], up = null;
     while (n && holds(n, as[0]) && holds(n, bs[0])) { up = n; n = n.children.find((c) => holds(c, as[0]) && holds(c, bs[0])); }
     const limb = up && up.children.find((c) => holds(c, bs[0]));
@@ -892,6 +906,7 @@ function carry(e, was) {
 async function setLink(x, on) {
   const g = x.group, o = x.option;
   if (!(await exprCmd([on ? 'link' : 'detach', g, o]))) return;
+  exprStep([on ? 'detach' : 'link', g, o], [on ? 'link' : 'detach', g, o], `${on ? 'linking' : 'detaching'} ${Cap(lookWord(g, o))}`);
   LY.open.add(g); selectLook(g, o);
   status(on ? `${Cap(lookWord(g, o))} moves with the ${groupWord(g).toLowerCase()} again.` : `${Cap(lookWord(g, o))} keeps its own place now when the ${groupWord(g).toLowerCase()} moves.`);
 }
@@ -910,7 +925,7 @@ function dragRow(r, n) {
   r.ondrop = (ev) => {
     ev.preventDefault(); const above = r.classList.contains('drop-above'), a = LY.dragging; LY.dragging = null;
     r.classList.remove('drop-above', 'drop-below');
-    if (a && a !== n) restack(a.expr ? { source: a.expr.group, label: groupWord(a.expr.group) } : a, n.expr ? { source: n.expr.group, label: groupWord(n.expr.group) } : n, above);
+    if (a && a !== n) restack(a.expr ? { source: a.expr.group, label: groupWord(a.expr.group) } : a, n.expr ? { source: n.expr.group, label: groupWord(n.expr.group) } : n, above, true);
   };
 }
 function revealSel() {
@@ -998,12 +1013,19 @@ let SE = null; // the open shape editor
 // drawing, and the far side's. Drawn ones are kept under it, for shape editing.
 let tinted = {};
 const fartherOf = (c, far) => (far.colors || {})[c] || '#' + [1, 3, 5].map((k, i) => Math.round(parseInt(c.slice(k, k + 2), 16) * (1 - far.shade) + [26, 8, 6][i] * far.shade).toString(16).padStart(2, '0')).join('');
-function tintKey(f) { const t = LY.tree; if (!t || !t.far) return ''; const isFar = t.far.files.includes(f); return isFar || Object.keys(t.colours).length ? JSON.stringify([t.colours, isFar && t.far.shade, isFar && t.far.colors]) : ''; }
+function tintKey(f) { const t = LY.tree; if (!t || !t.far) return ''; const isFar = t.far.files.includes(f); const own = (t.paints || {})[f]; return isFar || own || Object.keys(t.colours).length ? JSON.stringify([t.colours, isFar && t.far.shade, isFar && t.far.colors, own]) : ''; }
 async function shownImage(f) {
   const url = `${base()}/${f}.svg?t=${Date.now()}`, key = tintKey(f); tinted[f] = key;
   if (!key) return load(url);
   const { colours, far } = LY.tree, isFar = far.files.includes(f);
-  const txt = (await (await fetch(url)).text()).replace(/#[0-9a-f]{6}\b/gi, (c) => { const n = colours[c.toLowerCase()] || c.toLowerCase(); return isFar && /^#/.test(n) ? fartherOf(n, far) : n; });
+  const own = (LY.tree.paints || {})[f] || {}, deeper = (n) => (isFar && /^#/.test(n) ? fartherOf(n, far) : n); let k = 0;
+  const recolour = (s) => s.replace(/#[0-9a-f]{6}\b/gi, (c) => deeper(colours[c.toLowerCase()] || c.toLowerCase()));
+  // One shape's own colour (set in Animate) goes before a colour swapped everywhere.
+  const txt = (await (await fetch(url)).text()).replace(/<path\b[^>]*>/g, (tag) => {
+    const e = own[k++]; let out = recolour(tag); if (!e) return out;
+    for (const [a, v] of [['fill', e.fill && deeper(e.fill)], ['stroke', e.stroke && deeper(e.stroke)], ['stroke-width', e.width]]) if (v != null) out = out.replace(new RegExp(`\\s${a}="[^"]*"`), '').replace('<path', `<path ${a}="${v}"`);
+    return out;
+  });
   const u = URL.createObjectURL(new Blob([txt], { type: 'image/svg+xml' }));
   try { return await load(u); } finally { URL.revokeObjectURL(u); }
 }

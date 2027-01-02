@@ -212,7 +212,7 @@ async function op(o, { keepSel = true } = {}) {
   if (PROP) return say('Apply or Discard the assistant\u2019s proposal first.');
   const before = S;
   try {
-    OWN = Date.now();
+    OWN = Date.now(); BEFORE = null;
     const j = await api('/studio/scenario', { name: NAME, op: o });
     HIST.push(before); FUT = [];
     S = j.scenario; WARN = j.warnings;
@@ -994,6 +994,7 @@ async function outside(all, mine) {
       else {
         const j = await api('/studio/scenario?name=' + encodeURIComponent(NAME)), was = S;
         if (j.scenario.name !== NAME) continue;
+        if (was && (!BEFORE || BEFORE.name !== NAME || Date.now() - BEFORE.at > 15000)) BEFORE = { name: NAME, s: was, at: Date.now() };
         S = j.scenario; WARN = j.warnings;
         const at = was && !(MON && MON.playing && MON.playing()) && Date.now() - TOUCHED > 8000 ? changedAt(was, S) : null;
         if (at) { SEL = at.sel; if (at.t != null) T = Math.min(at.t, S.duration); }
@@ -1018,8 +1019,37 @@ function changedAt(a, b) {
     times.push(...newIn(o && o.clips, x.clips).map((c) => c.t));
     found = { sel: kind === 'actor' ? { kind, actor: x.id } : { kind, id: x.id }, t: times.length ? Math.max(...times) : x.span ? x.span[0] : null };
   }
-  return found;
+  if (found) return found;
+  const [x] = pieces(b).filter((y) => !pieces(a).some((z) => z.row === y.row && z.c === y.c));
+  return x && x.sel ? { sel: x.sel, t: x.t } : null;
 }
+// Everything with a place in time: {row, t, c: what it is, el: its piece of the timeline}.
+function pieces(s) {
+  const out = [], q = CSS.escape, add = (row, t, c, el, sel) => out.push({ row, t, c: JSON.stringify(c), el, sel });
+  for (const a of s.actors || []) for (const c of a.clips || []) add(`clip ${a.id}`, c.t, c, (t) => `[data-clip="${t}"][data-actor="${q(a.id)}"]`);
+  for (const [id, lists] of [...(s.actors || []).map((a) => [a.id, { ...a.keys, ...a.inputs }]), ...(s.overlays || []).map((o) => [o.id, o.keys || {}]), ['camera', (s.camera || {}).keys || {}]])
+    for (const [p, l] of Object.entries(lists)) if (Array.isArray(l)) for (const k of l) add(`key ${id} ${p}`, k[0], k, (t) => `[data-key="${t}"][data-target="${q(id)}"]`, id === 'camera' ? { kind: 'key', target: id, t: k[0] } : null);
+  for (const c of s.captions || []) add('caption', c.t, c, (t) => `[data-caption="${t}"]`, { kind: 'caption', t: c.t });
+  for (const m of s.markers || []) add('marker', m.t, m, (t) => `[data-marker="${t}"]`, { kind: 'marker', t: m.t });
+  return out;
+}
+// The assistant's last change, to be shown happening (agent-pointer.js): pieces of the timeline slide or appear,
+// and the stage goes from how it was to how it is.
+let BEFORE = null;
+window.scenarioMover = () => {
+  const b = BEFORE; if (!b || !S || b.name !== NAME || OUT || !MON || !MON.between || MON.playing()) return null;
+  const was = b.s, cur = S, old = pieces(was), now = pieces(S), came = now.filter((x) => !old.some((y) => y.row === x.row && y.c === x.c)), gone = old.filter((x) => !now.some((y) => y.row === x.row && y.c === x.c));
+  const go = came.map((x) => { const i = gone.findIndex((y) => y.row === x.row), from = i >= 0 ? gone.splice(i, 1)[0].t : null; return { x, from }; });
+  const stage = MON.between(was, 0);
+  if (!go.length && !stage) { MON.between(was, 1); BEFORE = null; return null; }
+  const find = (x) => $('tlIn').querySelector(x.el(x.t));
+  const set = (k) => {
+    if (S !== cur) return;
+    if (stage) MON.between(was, k);
+    for (const { x, from } of go) { const e = find(x); if (!e) continue; e.style.left = `${(from == null ? x.t : from + (x.t - from) * k) * PX}px`; e.style.opacity = from == null && k < 1 ? k : ''; }
+  };
+  return { set, end: () => { if (S === cur) set(1); BEFORE = S === cur ? null : { name: NAME, s: cur, at: Date.now() }; }, stage, row: () => (go.length && find(go[go.length - 1].x)) || $('tlIn').querySelector('.selrow .lab') };
+};
 // The selected row, scrolled into view, with the playhead.
 function reveal() {
   const tl = $('tl'), row = tl.querySelector('.selrow'), x = 130 + T * PX;

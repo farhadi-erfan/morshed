@@ -161,6 +161,19 @@ function list(rig) {
   return out;
 }
 
+// Whether a path is still drawn as it was when it was painted.
+const stands = (e, p) => !e.was || (same(e.was.fill, p.fill) && same(e.was.stroke, p.stroke) && sameWidth(e.was.width, p.stroke ? p.width : 0));
+// The path edits that show, for the Parts stage: {run: {i: {fill, stroke, width (stage px)}}}.
+function shown(rig, paint) {
+  const out = {}, drawn = Object.keys(paint.paths || {}).length ? list(rig) : {}, runs = drawn && require('./partedits').runsOf(rig);
+  for (const [file, byI] of Object.entries(paint.paths || {})) for (const [i, e] of Object.entries(byI)) {
+    const p = (drawn[file] || [])[+i]; if (!p || !stands(e, p)) continue;
+    const k = ((rig.views_meta || {})[runs.get(file).view] || {}).scale || 1, { fill, stroke, width } = e;
+    (out[file] = out[file] || {})[i] = { ...(fill ? { fill } : {}), ...(stroke ? { stroke } : {}), ...(width !== undefined ? { width: +(width / k).toFixed(3) } : stroke && stroke !== 'none' && !p.stroke ? { width: +(1 / k).toFixed(3) } : {}) };
+  }
+  return out;
+}
+
 // The rig with the paint edits applied (a copy). warn(message) for skipped ones.
 function apply(rig, paint, warn = () => {}, rules = null) {
   if (none(paint)) return rig;
@@ -176,7 +189,7 @@ function apply(rig, paint, warn = () => {}, rules = null) {
       const s = shapes[+i];
       if (!s) { warn(`edits/paint.json: ${file} has no path ${i} now (it has ${shapes.length}); skipped`); continue; }
       const p = s.paint || {};
-      if (e.was && !(same(e.was.fill, p.fill) && same(e.was.stroke, p.stroke) && sameWidth(e.was.width, p.stroke ? p.width : 0))) {
+      if (!stands(e, p)) {
         warn(`edits/paint.json: ${file} path ${i} was drawn differently when it was painted (draw.py changed?); skipped. morshed parts <char> paint ${file} ${i} --clear drops it`);
         continue;
       }
@@ -214,4 +227,4 @@ function apply(rig, paint, warn = () => {}, rules = null) {
   return out;
 }
 
-module.exports = { shadesView, SHADE, farther, farOf, farLooks, slotsOf, slotCss, color, validate, apply, list, none };
+module.exports = { shown, shadesView, SHADE, farther, farOf, farLooks, slotsOf, slotCss, color, validate, apply, list, none };

@@ -360,7 +360,7 @@ function layers(cfg, ch, { plain = false } = {}) {
   const pt = require('./edits').read(ch, 'paint'), farParts = new Set((pt.far || {}).parts || []), farFiles = new Set();
   const far = (n, on) => { const is = on || farParts.has(n.name) || farParts.has(n.follows); if (is) n.files.forEach((f) => farFiles.add(f)); n.children.forEach((c) => far(c, is)); };
   Object.entries(views).forEach(([v, r]) => { if (r && require('./paint').shadesView(pt.far, v, ch.rules)) far(r, false); }); // by the view's rule
-  return { character: ch.name, views, clones, kinds, renamed: map, colours: pt.palette || {}, far: { shade: require('./paint').SHADE, ...(pt.far || {}), parts: [...farParts], files: [...farFiles] } };
+  return { character: ch.name, views, clones, kinds, renamed: map, colours: pt.palette || {}, paints: require('./paint').shown(withParts, pt), far: { shade: require('./paint').SHADE, ...(pt.far || {}), parts: [...farParts], files: [...farFiles] } };
 }
 
 // A new option of an expression group (another mouth), started from one it has:
