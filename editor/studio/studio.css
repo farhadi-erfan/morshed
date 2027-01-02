@@ -241,25 +241,34 @@ code { background: var(--field); border: 1px solid var(--line); border-radius: 4
 @media (max-width: 1380px) { #asst { width: clamp(270px, 27vw, 380px); max-width: 36%; }
   main:has(> #asst:not([hidden])) :is(#jLeft, #aStates, #bLeft) { max-width: 17vw; min-width: 0; }
   main:has(> #asst:not([hidden])) :is(#jSide, #aSide, #bSide) { max-width: 22vw; min-width: 0; } }
-#asst .wbar, #asst .pane > .row { gap: 6px; flex-wrap: wrap; }
+#asst .wbar { gap: 6px; flex-wrap: wrap; }
 #asstEffort { margin-left: auto; font-size: 11.5px; padding: 2px 8px; min-height: 26px; }
 #asst:not(.paid) .paidask { display: none; }
 #asst .pane > .hint { margin: 0; font-size: 12px; }
-#asst .pane > textarea { min-height: 64px; resize: vertical; border-radius: 10px; padding: 9px 11px; }
+/* Your message: one box with Send in it, as tall as what you write. */
+#asst .composer { display: flex; flex-direction: column; gap: 4px; flex: none; max-height: 55%; border: 1px solid var(--line); border-radius: 14px; background: var(--field); padding: 4px 6px 6px; }
+#asst .composer:focus-within { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+#asst .composer textarea { field-sizing: content; min-height: 52px; max-height: 42vh; flex: 0 1 auto; overflow-y: auto; resize: none; border: 0; outline: 0; box-shadow: none; background: none; padding: 7px 8px 2px; line-height: 1.45; }
+#asst .composer .row { gap: 6px; flex-wrap: wrap; padding-left: 6px; }
 #asst .empty { margin: auto 12px; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.msg .did { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--rowline); color: var(--muted); font-size: 12px; white-space: normal; display: grid; gap: 3px; }
+/* What it did, before the answer it led to: quiet lines, not a message. */
+.chatlog .did { flex: none; color: var(--muted); font-size: 12px; line-height: 1.45; padding: 0 2px; }
+.chatlog .did ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.chatlog .did li { position: relative; padding-left: 16px; overflow-wrap: anywhere; }
+.chatlog .did li::before { content: '\2022'; position: absolute; left: 3px; } .chatlog .did li.ok::before { content: '\2713'; left: 0; } .chatlog .did li.bad::before { content: '\2717'; left: 0; }
+.chatlog .did li.bad { color: var(--err-ink); } .chatlog .did li.say { color: var(--ink); }
+.chatlog .did summary { cursor: pointer; width: fit-content; } .chatlog .did[open] summary { margin-bottom: 6px; }
 .mimgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .mimgs.one { grid-template-columns: 1fr; }
 .mimg { padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field); cursor: zoom-in; height: 130px; overflow: hidden; }
 .mimgs.one .mimg { height: 190px; }
 .mimg img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .mpick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-#asstBusy { display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; border: 1px solid var(--tag-line); border-radius: 8px; background: var(--tag-bg); font-size: 12px; }
+#asstBusy { display: flex; flex-direction: column; gap: 3px; flex: none; padding: 2px; font-size: 12.5px; color: var(--muted); }
 #asstBusy[hidden] { display: none; }
 #asstBusy .top { display: flex; align-items: center; gap: 6px; }
 #asstBusy .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); animation: asstPulse 1s ease-in-out infinite; }
 @keyframes asstPulse { 50% { opacity: .25; } }
-#asstBusy ol { margin: 0; padding-left: 18px; color: var(--muted); max-height: 120px; overflow: auto; }
 #asst .pane { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
 #asst .pane[hidden] { display: none; }
 .asst-btn { display: inline-flex; gap: 6px; align-items: center; }
@@ -330,8 +339,9 @@ main { position: relative; }
 @keyframes hspin { to { transform: rotate(360deg); } }
 #chatLog, .chatlog { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; min-height: 120px; }
 .msg { border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; flex: none; }
-.msg.you { background: var(--you); align-self: flex-end; max-width: 90%; }
-.msg.ai { background: var(--field); border: 1px solid var(--line); }
+.msg.you { background: var(--you); align-self: flex-end; max-width: 85%; border-radius: 16px 16px 4px 16px; }
+.msg.ai { padding: 2px; }
+.msg .mnote { font-size: 11px; color: var(--muted); margin-top: 3px; }
 .msg.err { background: var(--err-bg); color: var(--err-ink); }
 .msg .prop { margin-top: 6px; font: 11.5px ui-monospace, monospace; color: var(--muted); }
 #chatIn { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; resize: vertical; }
@@ -494,7 +504,7 @@ main > .rz-left { margin: 0 -4px 0 -8px; }
 #askCard { position: fixed; right: 20px; bottom: 20px; width: min(360px, calc(100vw - 40px)); padding: 14px 16px; border: 1px solid var(--blue); border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: 0 10px 30px var(--shadow); z-index: 45; }
 #askCard .ahead { display: flex; align-items: center; justify-content: space-between; } #askCard p { margin: 6px 0 0; line-height: 1.45; overflow-wrap: anywhere; }
 #askCard .plain { border: 0; background: none; padding: 2px 6px; }
-.msg.asks { box-shadow: inset 3px 0 0 var(--blue); } .mnote.answered { font-size: 12px; opacity: .75; margin-top: 6px; }
+.msg.asks { border-left: 3px solid var(--blue); border-radius: 0; padding-left: 10px; } .mnote.answered { font-size: 12px; opacity: .75; margin-top: 6px; }
 
 /* the assistant's chats */
 #chatList { overflow: auto; display: grid; gap: 4px; align-content: start; flex: 1; min-height: 0; padding: 6px 0; }

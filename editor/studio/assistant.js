@@ -54,7 +54,7 @@ async function asstOpen({ focus = true, text = '' } = {}) {
   $('asst').hidden = false; $('asstBtn').setAttribute('aria-expanded', 'true');
   paidChat(); chatsShow(false); busyRender(); effortShow(); xHeader();
   const box = $('xChatIn');
-  if (text && !box.value.includes(text.trim())) { box.value = text + box.value; box.setSelectionRange(box.value.length, box.value.length); }
+  if (text && !box.value.includes(text.trim())) { box.value = text + box.value; box.setSelectionRange(box.value.length, box.value.length); growBox(); }
   if (focus) box.focus();
   askCard();
 }
@@ -71,20 +71,17 @@ function sendKey(e, send) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposi
 const paidChat = () => $('asst').classList.toggle('paid', !!(AI && AI.chat && AI.chat.kind === 'provider'));
 $('asstBtn').onclick = () => ($('asst').hidden ? asstOpen() : asstClose());
 $('asstClose').onclick = asstClose;
-// ---- what's working: one panel in the drawer, with the steps as they happen ----
-let BUSY = null; // { text, steps: [] }
-function busyStart(text) { BUSY = { text, steps: [], since: Date.now() }; busyRender(); assistantWho(); }
-function busyStep(text) { if (!BUSY) return; if (BUSY.steps[BUSY.steps.length - 1] !== text) BUSY.steps.push(text); busyRender(); }
+// ---- what's working: the end of the conversation, with the steps above it as they happen ----
+let BUSY = null; // { text, steps: [], ats: [] } (ats: when each step happened)
+function busyStart(text) { BUSY = { text, steps: [], ats: [], since: Date.now() }; busyRender(); assistantWho(); }
+function busyStep(text) { if (!BUSY) return; if (BUSY.steps[BUSY.steps.length - 1] !== text) { BUSY.steps.push(text); BUSY.ats.push(Date.now()); } xDraw(); }
 function busyText(text) { if (!BUSY) return; BUSY.text = text; busyRender(); }
-function busyEnd() { BUSY = null; busyRender(); assistantWho(); }
+function busyEnd() { BUSY = null; xDraw(); assistantWho(); }
 function busyRender() {
-  const b = $('asstBusy'); if (!b) return;
-  b.hidden = !BUSY;
+  const b = $('asstBusy'), log = $('xChatLog'); if (!b || !log) return;
+  const low = atEnd(log); b.hidden = !BUSY;
   if (!BUSY) return;
-  // As the reply to your message: right under the chat it belongs to.
-  const log = $('xChatLog');
-  if (log && b.previousElementSibling !== log) { log.after(b); }
-  if (log) log.scrollTop = 1e6;
+  if (log.lastElementChild !== b) log.append(b);
   // An agent that's gone quiet: say how long, and let you stop waiting.
   const t = BUSY.task, quiet = t && t.lastAt ? Math.floor((Date.now() - Math.max(t.lastAt, BUSY.lastWrite || 0)) / 60000) : 0;
   let q = b.querySelector('.quiet');
@@ -95,8 +92,7 @@ function busyRender() {
     q.querySelector('button').onclick = async () => { await fetch(U('/studio/agent/stop'), { method: 'POST', body: JSON.stringify({ id: t.id }) }); };
   }
   $('asstBusyText').textContent = BUSY.text;
-  $('asstBusySteps').innerHTML = BUSY.steps.map((x) => `<li>${esc(x)}</li>`).join('');
-  $('asstBusySteps').scrollTop = 1e6;
+  if (low) log.scrollTop = log.scrollHeight;
 }
 
 // ---- the coordinator: one chat for the whole project ----
@@ -334,12 +330,51 @@ function xHeader(save = true) {
   const agent = c && c.kind === 'agent';
   $('xChatWho').innerHTML = !c ? 'Nothing answers here yet. Connect your agent in the Project tab.' : agent ? `${esc(cap1(c.label.replace(/\s*\(.*\)$/, '')))} answers here. Only images cost money.` : c.ready ? `<b>${esc(c.label)}</b> answers here. Each message is a paid request.` : `It needs ${esc(keyWords(c.needs))} first (Project tab).`;
   $('xChatSend').disabled = !c || (c.kind === 'provider' && !c.ready); // open while it works: new messages reach the running task
-  const log = $('xChatLog'); log.innerHTML = XCHAT.length ? '' : '<p class="empty">Ask for a new character, a change to a part, a movement or a scene. You\u2019ll see it happen in its tab.</p>';
+  xDraw(save);
+}
+// The conversation in the order it happened: what was done comes before the answer it led to,
+// and a message you sent meanwhile is where you sent it. -> [{m} | {did: [], id}]
+function xOrder() {
+  const out = [], work = (list, ats, from, id) => { // steps, each before the first message said after it
+    list.forEach((t, k) => {
+      const at = ats && ats[k]; let i = out.length;
+      if (at) for (let n = from; n < out.length; n++) if (out[n].m && (out[n].m.at || 0) > at) { i = n; break; }
+      const prev = out[i - 1];
+      if (prev && prev.did && i > from) prev.did.push(t); else out.splice(i, 0, { did: [t], id: `${id}/${k}` });
+    });
+  };
+  let from = 0; // where this turn's work starts
   for (const m of XCHAT) {
-    const d = document.createElement('div'); d.className = 'msg ' + m.role; d.textContent = m.text;
-    if (m.note) { const n = document.createElement('div'); n.className = 'mnote'; n.style.cssText = 'font-size:11px;opacity:.7;margin-top:2px'; n.textContent = m.note; d.append(n); }
-    const lines = [...(m.changed || []), ...(m.steps || [])];
-    if (lines.length) { const p = document.createElement('div'); p.className = 'did'; p.innerHTML = lines.map((x) => `<div>${esc(x)}</div>`).join(''); d.append(p); }
+    const did = [...(m.steps || []).filter((x) => x !== 'Undone'), ...(m.changed || [])];
+    work(did, m.stepAt, from, m.id);
+    out.push({ m });
+    if (m.role !== 'you' && !m.said) from = out.length;
+  }
+  if (BUSY) work(BUSY.steps, BUSY.ats, from, 'now');
+  return out;
+}
+const atEnd = (log) => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+const OPENED = new Set(); // the long lists of steps you've opened
+function didEl({ did, id }, live) {
+  const line = (x) => { const k = /^([\u2713\u2717\u2013]) ?/.exec(x); return `<li class="${k ? (k[1] === '\u2713' ? 'ok' : k[1] === '\u2717' ? 'bad' : '') : 'say'}">${esc(k ? cap1(x.slice(k[0].length)) : x)}</li>`; };
+  const ul = `<ul>${did.map(line).join('')}</ul>`, d = document.createElement(!live && did.length > 5 ? 'details' : 'div'); d.className = 'did';
+  if (d.tagName === 'DETAILS') { d.innerHTML = `<summary>${did.length} steps</summary>${ul}`; d.open = OPENED.has(id); d.ontoggle = () => OPENED[d.open ? 'add' : 'delete'](id); } else d.innerHTML = ul;
+  return d;
+}
+let DRAWN = '';
+function xDraw(mine = false) {
+  const log = $('xChatLog'), items = xOrder();
+  const now = JSON.stringify([items, [...UNDO.keys()], !!BUSY]);
+  if (now === DRAWN) return busyRender(); // nothing new: what you've selected or scrolled to stays
+  const low = atEnd(log) || !DRAWN || (mine && XCHAT.length && XCHAT[XCHAT.length - 1].role === 'you'), was = log.scrollTop, busy = $('asstBusy');
+  DRAWN = now; busy.remove();
+  log.innerHTML = XCHAT.length || BUSY ? '' : '<p class="empty">Ask for a new character, a change to a part, a movement or a scene. You\u2019ll see it happen in its tab.</p>';
+  items.forEach((it, i) => {
+    if (it.did) return log.append(didEl(it, BUSY && !items.slice(i).some((x) => x.m && x.m.role !== 'you' && !x.m.said)));
+    const m = it.m, d = document.createElement('div'); d.className = 'msg ' + m.role; d.textContent = m.text;
+    if (m.live === 'held') { const n = document.createElement('div'); n.className = 'mnote'; n.textContent = 'Waits for this answer'; d.append(n); }
+    if (m.note) { const n = document.createElement('div'); n.className = 'mnote'; n.textContent = m.note; d.append(n); }
+    if ((m.steps || []).includes('Undone')) { const n = document.createElement('div'); n.className = 'mnote'; n.textContent = 'Undone'; d.append(n); }
     if (UNDO.has(m.id)) { const r = document.createElement('div'); r.className = 'mpick'; r.innerHTML = '<button class="b" type="button">Undo this</button>'; r.firstChild.onclick = async () => { const f = UNDO.get(m.id); UNDO.delete(m.id); try { await f(); m.steps = [...(m.steps || []), 'Undone']; } catch (e) { say(String(e.message || e), true); } xHeader(); }; d.append(r); }
     // The images it made or points at: click to look closely (Generate's viewer).
     if ((m.images || []).length) {
@@ -362,8 +397,9 @@ function xHeader(save = true) {
       if (row.firstChild) d.append(row);
     } else if (m.ask && m.answered && m.answered !== '\u2013') { const n = document.createElement('div'); n.className = 'mnote answered'; n.textContent = `Answered: ${m.answered}`; d.append(n); }
     log.append(d);
-  }
-  log.scrollTop = log.scrollHeight;
+  });
+  log.append(busy); busyRender();
+  log.scrollTop = low ? log.scrollHeight : was;
 }
 // An image from the chat, big, in Generate's viewer (with ‹ › through its gallery).
 async function lookAt(im) {
@@ -374,17 +410,20 @@ async function lookAt(im) {
   const w = $('genFrame').contentWindow; const L = w.galleryList(); const i = L.findIndex((x) => x.pick === im.label || x.file === im.file);
   w.look(i >= 0 ? L : [{ file: im.file, label: im.label }], Math.max(0, i));
 }
+// The box is as tall as what you've written, up to half the panel; then it scrolls.
+function growBox() { const t = $('xChatIn'); if (CSS.supports('field-sizing', 'content')) return; t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; }
+$('xChatIn').addEventListener('input', growBox);
 $('xChatIn').onkeydown = (e) => sendKey(e, 'xChatSend');
 // Messages while the coordinator works: to the running task when an agent has
 // it (it gets them with its next step), else held and sent when the answer is in.
 let TELL = { task: null, held: [] };
 async function tellWhileBusy(text) {
   const m = { role: 'you', text, character: cur ? cur.name : null };
-  xAdd(m); $('xChatIn').value = '';
+  xAdd(m); $('xChatIn').value = ''; growBox(); xHeader();
   let r = { delivered: null };
   try { r = await (await fetch(U('/studio/agent/tell'), { method: 'POST', body: JSON.stringify({ text }) })).json(); } catch (e) { /* held below */ }
-  if (r.delivered) { TELL.task = r.delivered; m.note = 'sent to your agent while it works'; busyStep(`you: ${text}`); }
-  else { TELL.held.push(text); m.note = 'held: sent when this answer is in'; }
+  if (r.delivered) TELL.task = r.delivered;
+  else { TELL.held.push(text); m.live = 'held'; } // (this page's own: not kept with the chat)
   xHeader();
 }
 // After an answer: what the agent didn't read, and what was held, go next.
@@ -392,9 +431,9 @@ async function tellLeftover() {
   const left = [...TELL.held];
   if (TELL.task) { try { const a = await (await fetch(U('/studio/agent'))).json(); const t = a.tasks.find((x) => x.id === TELL.task); if (t && t.unread) left.unshift(...t.unread); } catch (e) { /* none */ } }
   TELL = { task: null, held: [] };
+  for (const m of XCHAT) if (m.live === 'held') { delete m.live; m.at = Date.now(); XCHAT.push(...XCHAT.splice(XCHAT.indexOf(m), 1)); } // its turn now
   if (!left.length) return;
-  $('xChatIn').value = left.length > 1 ? left.map((x) => `- ${x}`).join('\n') : left[0];
-  setTimeout(() => $('xChatSend').click(), 50);
+  return xSend(left.length > 1 ? left.map((x) => `- ${x}`).join('\n') : left[0], { own: true }); // it's in the chat already
 }
 $('xChatSend').onclick = () => { const text = $('xChatIn').value.trim(); return text ? xSend(text) : undefined; };
 // own: your agent's own next step, not something you said.
@@ -405,13 +444,14 @@ async function xSend(text, { own = false } = {}) {
   const history = XCHAT.filter((m) => m.role !== 'err').map((m) => ({ role: m.role === 'you' ? 'user' : 'assistant', text: m.text })).slice(-8);
   const about = tab === 'moodboard' ? moodSel() : [];
   if (!own) xAdd({ role: 'you', text, character: cur ? cur.name : null, ...(about.length ? { images: about.map((r) => ({ dir: '', file: r.id, label: r.note || r.name, board: r.id })) } : {}) });
-  if (!own) $('xChatIn').value = '';
+  if (!own) { $('xChatIn').value = ''; growBox(); }
   busyStart(c && c.kind === 'agent' ? 'Your agent is thinking…' : `Asking ${c ? c.label : ''}…`); xHeader();
   try {
     // The motion the user asked the agent to import goes with the first message after.
     const motion = XMOTION; XMOTION = null;
     const a = await askServer(U('/studio/coordinate'), { message: text, character: cur ? cur.name : null, tab, state: (typeof A !== 'undefined' && A.state) || null, history, ...(motion ? { motion } : {}), ...(about.length ? { pictures: about.map((r) => r.id) } : {}) });
-    const msg = { role: 'ai', text: a.reply || '(done)', changed: a.changed || [], steps: BUSY ? BUSY.steps.filter((x) => !/^you: /.test(x)) : [], choices: a.choices || [], ...((a.choices || []).length ? { ask: true } : {}), character: cur ? cur.name : null };
+    const msg = { role: 'ai', text: a.reply || '(done)', changed: a.changed || [], steps: BUSY ? BUSY.steps : [], stepAt: BUSY ? BUSY.ats : [], choices: a.choices || [], ...((a.choices || []).length ? { ask: true } : {}), character: cur ? cur.name : null };
+    if (BUSY) { BUSY.steps = []; BUSY.ats = []; } // they're the answer's now
     xAdd(msg); xHeader();
     if (a.changed && a.changed.length) { D = null; $('partsFrame').contentWindow.location.reload(); $('genFrame').contentWindow.location.reload(); if (typeof BV !== 'undefined') BV.char = null; await loadChars(); }
     await runActions(a.actions || [], msg);
@@ -426,7 +466,7 @@ async function xSend(text, { own = false } = {}) {
 const UNDO = new Map(); // message -> how to take back what its steps changed
 const GO_ON = []; // your agent's own next step, once you've answered what it needed
 async function runActions(actions, msg) {
-  const note = (t) => { msg.steps.push(t); busyStep(t); xHeader(); };
+  const note = (t) => { for (const x of [...(BUSY ? BUSY.steps.splice(0) : []), t]) { msg.steps.push(x); (msg.stepAt = msg.stepAt || []).push(Date.now()); } if (BUSY) BUSY.ats = []; xHeader(); };
   const views = {}; // what you said about a view the project lacks: for the steps after it too
   for (const a of actions) {
     try {
