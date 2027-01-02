@@ -59,13 +59,13 @@ function describe(p) {
 // (expect); if that was the agent and it went away, the server refuses (409)
 // rather than make a paid call, and the user is asked before it's re-sent as one.
 // Effort per area, kept in this browser: drawing and animating want care,
-// planning and ideas less. The ⚡ button in the drawer changes the open area's.
+// planning and ideas less. The Effort button in the drawer changes the open area's.
 const EFFORT_DEFAULT = { any: 'medium', generate: 'medium', parts: 'high', animate: 'high', behavior: 'medium' };
 function effortOf(area) { try { return localStorage.getItem('rk-effort-' + area) || EFFORT_DEFAULT[area] || 'medium'; } catch (e) { return EFFORT_DEFAULT[area] || 'medium'; } }
 function effortShow() {
   const b = $('asstEffort'); if (!b) return;
   const e = effortOf(AREA);
-  b.textContent = `⚡ ${e}`;
+  b.textContent = `Effort: ${e}`;
   b.title = `How hard the assistant works in ${AREA_NAME[AREA] || 'this area'}: ${e}. Click to change (low, medium, high). High takes longer (and with an API key costs more), and draws better.`;
 }
 let KEYS_ONCE = false; // the person chose the keys for the message that's waiting

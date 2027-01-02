@@ -146,7 +146,7 @@ async function onChange(c) {
   // Something no tool could do, or changed by hand: it waits for you in the Project tab.
   if (c.type === 'unplanned') {
     if (UNPLANNED_DRAW && tab === 'project') UNPLANNED_DRAW();
-    if (c.state === 'open') toast(`${c.by === 'noticed' ? 'Changed by hand, outside the tools' : 'The assistant needs something Morshed can\u2019t do yet'}: ${c.need}${c.character ? ` (${charLabel(c.character)})` : ''}. It\u2019s in Project, under Missing tools.`);
+    if (c.state === 'open') toast(`${c.by === 'noticed' ? 'Changed by hand, outside the tools' : 'The assistant needs something Morshed can\u2019t do yet'}: ${c.need}${c.character ? ` (${charLabel(c.character)})` : ''}. It\u2019s in Project, under Can\u2019t do yet.`);
     return;
   }
   // The agent moves the studio to what it works on (morshed_agent_show).

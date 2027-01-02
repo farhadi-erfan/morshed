@@ -148,7 +148,7 @@ async function projectDialog(o = {}) {
 }
 // The Project tab: one section at a time, listed on the left. What you change is saved as
 // you change it; the views alone wait for Save, since every new character follows them.
-const PROJECT_PANES = [['overview', 'Overview'], ['views', 'Views'], ['rules', 'Rules'], ['unplanned', 'Missing tools'], ['assistant', 'Assistant and images'], ['controls', 'Game controls']];
+const PROJECT_PANES = [['overview', 'Overview'], ['views', 'Views'], ['rules', 'Rules'], ['unplanned', 'Can\u2019t do yet'], ['assistant', 'Assistant and images'], ['controls', 'Variables']];
 let PROJECT_AT = 'overview';
 async function projectTab() {
   const box = $('pjPage');
@@ -239,7 +239,7 @@ function rulesSection() {
   fetch(U('/studio/rules')).then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error); rules = j.rules; draw(); }).catch((e) => { sec.innerHTML = `<p class="hint">The rules didn't load: ${escH(e.message)}</p>`; });
   return sec;
 }
-// Missing tools: what no tool of Morshed's could do, said by the assistant or noticed when
+// Can't do yet: what no tool of Morshed's could do, said by the assistant or noticed when
 // something was changed by hand. You decide on each; the assistant hears it.
 let UNPLANNED_DRAW = null;
 function unplannedSection() {
@@ -252,10 +252,10 @@ function unplannedSection() {
   let l = [];
   const draw = () => {
     const open = l.filter((e) => e.state === 'open'), done = l.filter((e) => e.state !== 'open');
-    sec.innerHTML = `<p class="hint">The assistant works only with Morshed\u2019s tools. When none does what\u2019s needed, it asks you and lists it here. Changes made by hand, outside the tools, are listed too.</p>
+    sec.innerHTML = `<p class="hint">Things the assistant needed for your project that Morshed can\u2019t do yet. For each, ask for it to be added to Morshed, or let the assistant do it by hand this once. Changes made outside Morshed are listed too. What you asked the assistant to do is in its chats, not here.</p>
       ${open.length ? `<div class="rlist">${open.map(row).join('')}</div>` : '<p>Nothing is waiting for you.</p>'}
       ${done.length ? `<h3>Decided</h3><div class="rlist">${done.map(row).join('')}</div>` : ''}`;
-    const b = $('pjTab-unplanned'); if (b) b.textContent = `Missing tools${open.length ? ` (${open.length})` : ''}`;
+    const b = $('pjTab-unplanned'); if (b) b.textContent = `Can\u2019t do yet${open.length ? ` (${open.length})` : ''}`;
   };
   const load = async (o) => { const j = await (await fetch(U('/studio/unplanned'), o)).json(); if (j.error) throw new Error(j.error); l = j.list; draw(); };
   sec.addEventListener('click', async (ev) => {
@@ -273,7 +273,7 @@ function unplannedSection() {
   setTimeout(UNPLANNED_DRAW);
   return sec;
 }
-// Game controls: the inputs the project's setup (and its kind of character) defines, each
+// Variables: the inputs the project's setup (and its kind of character) defines, each
 // used in this project or not (kept as "inputs": {name: null}). Their names are what the
 // game's code sets, so they show too, small.
 const CONTROL_WORDS = { lookX: 'Look left and right', lookY: 'Look up and down', dir: 'Face left or right', talking: 'Talking', holding: 'Holding something', view: 'Which way it faces' };
@@ -284,7 +284,7 @@ function variablesSection(j) {
   const KIND = { slider: 'A slider', switch: 'On or off', toggle: 'On or off', view: 'Picks the view' };
   const moves = (v) => { const l = [...new Set(v.parts.filter((n) => typeof D !== 'undefined' && D && D.labels && D.labels[n]).map((n) => labelOf(n).toLowerCase()))]; return l.length ? `, moves the ${l.slice(0, 4).join(', ')}` : ''; };
   const draw = () => {
-    sec.innerHTML = `<p class="hint">What your game can change on a character while it plays. Turn off the ones this project doesn't need.</p>` +
+    sec.innerHTML = `<p class="hint">What can change on a character while it plays: where it looks, which way it faces, whether it talks. Its behavior, a scenario or your own code sets them. Turn off the ones this project doesn't need.</p>` +
       (j.variables.length ? `<div class="rlist">${j.variables.map((v) => { const on = !(v.name in dropped); return `<div class="rrow"><div class="rw"><b>${escH(words(v))}</b><span class="hint">${KIND[v.kind] || 'A setting'}${escH(moves(v))}. In code: ${escH(v.name)}</span></div><label class="rsw"><input type="checkbox" data-var="${escH(v.name)}"${on ? ' checked' : ''} aria-label="${escH(words(v))}"><span>${on ? 'On' : 'Off'}</span></label></div>`; }).join('')}</div>` : '<p class="hint">This project has none.</p>');
   };
   sec.addEventListener('change', async (e) => {
