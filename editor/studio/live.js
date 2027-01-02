@@ -66,9 +66,9 @@ function movedAway(text) {
 }
 function startAgain() {
   const typed = (d) => [...d.querySelectorAll('input, textarea')].some((x) => (x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked : x.type !== 'color' && x.type !== 'range' && x.type !== 'file' && x.value !== x.defaultValue));
-  const go = () => { if (unsavedHere() || [...document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]')].some(typed)) return false; location.reload(); return true; };
+  const go = () => { if (unsavedHere(true) || [...document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]')].some(typed)) return false; location.reload(); return true; };
   if (go()) return;
-  toast('The studio was updated. This page reloads once your changes are saved.');
+  const why = unsavedHere(true); toast(`The studio was updated. This page reloads once your changes are saved${why ? `: ${why}` : ''}.`);
   const t = setInterval(() => { if (go()) clearInterval(t); }, 2000);
 }
 // Back from the background: the status, the pictures, and the open tab's character again (unless it has unsaved joints).

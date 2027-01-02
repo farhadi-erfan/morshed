@@ -68,7 +68,8 @@ if (!pw) { console.log('parts more: skipped (run `morshed render --setup` to tes
     await parts().evaluate(() => { const all = [], w = (n) => { all.push(n); n.children.forEach(w); }; w(LY.tree.views[curView()]); const at = (n) => all.find((x) => x.name === n); restack(at('armL'), at('shinR'), false, true); });
     await parts().click('#save');
     await until(async () => { const r = await rows(); return r.legR[0] < r.armL[0] && r.armL[0] < r.shinR[0]; }, 'between the leg and the shin');
-    await settled();
+    // (The other arm is in the other leg: both stay where they were put.) The status says so once every tab has it.
+    await until(() => parts().evaluate(() => /^Saved, in every tab/.test($('status').textContent)), 'saved in every tab');
     assert(!/can\u2019t be drawn/.test(await parts().evaluate(() => $('status').textContent)));
     console.log('parts more: ok');
   } finally { await browser.close(); ed.kill(); await new Promise((ok) => setTimeout(ok, 300)); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
