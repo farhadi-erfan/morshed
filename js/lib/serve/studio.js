@@ -62,7 +62,7 @@ async function studio(req, res, p, configFile, root) {
   if (p === '/studio/project' || p === '/studio/project/remove' || p === '/studio/project/start' || p === '/studio/rules' || p === '/studio/unplanned' || p === '/studio/keys') return projectRoute({ configFile, json, load, p, readBody, req });
   if (p === '/studio/ai') return aiRoute({ cfg, configFile, json, rel, root });
   if (p === '/studio/behavior' || p === '/studio/behavior/save' || p === '/studio/behavior/assist') return behaviorRoute({ cfg, json, p, readBody, rel, req });
-  const m = p.match(/^\/studio\/([\w-]+)(?:\/(edits\/(?:pivots|poses|inputs|labels|paint)|assist|preview|parts-assist|parts-draft|partset|apply-anim|variant|shapekey|ours))?$/);
+  const m = p.match(/^\/studio\/([\w-]+)(?:\/(edits\/(?:pivots|poses|inputs|labels|paint)|assist|preview|parts-assist|partset|apply-anim|variant|shapekey|ours))?$/);
   const ch = m && cfg.characters.find((c) => c.name === m[1]);
   if (!ch) throw new Error('no such character');
   if (m[2] && m[2].startsWith('edits/')) {
@@ -79,7 +79,6 @@ async function studio(req, res, p, configFile, root) {
   const PA = require('../partassist');
   const charDir = path.dirname(ch.rig);
   if (m[2] === 'partset') return partSetRoute({ PA, charDir, json, readBody, req });
-  if (m[2] === 'parts-draft') return json(OPS.draftOf(path.dirname(configFile), cfg, ch, String(new URL(req.url, 'http://x').searchParams.get('task') || '')));
   if (m[2] === 'parts-assist') return partsAssistRoute({ cfg, ch, json, readBody, req });
   // A proposal (poses / inputs edits on top of the saved ones), unsaved: the
   // preview and the assistant's view of the character.

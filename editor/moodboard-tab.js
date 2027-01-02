@@ -28,7 +28,7 @@ async function moodboardTab() {
     $('mbAdd').onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.multiple = true; f.onchange = () => moodFiles([...f.files]); f.click(); };
     $('mbLinkGo').onclick = () => moodLink($('mbLink').value.trim());
     $('mbLink').onkeydown = (e) => { if (e.key === 'Enter') $('mbLinkGo').click(); };
-    $('mbFind').onclick = () => { asstOpen('any'); $('xChatIn').placeholder = 'Find ten pictures of old puppet theatres \u00b7 What do these have in common?'; };
+    $('mbFind').onclick = () => { asstOpen(); $('xChatIn').placeholder = 'Find ten pictures of old puppet theatres \u00b7 What do these have in common?'; };
     const page = $('tab-moodboard');
     page.ondragover = (e) => { if (MB.drag || ![...e.dataTransfer.types].some((t) => t === 'Files' || t === 'text/uri-list')) return; e.preventDefault(); page.classList.add('mbover'); };
     page.ondragleave = (e) => { if (!page.contains(e.relatedTarget)) page.classList.remove('mbover'); };
@@ -112,7 +112,7 @@ function moodBar() {
     <span class="grow"></span><button class="b" type="button" data-k="rm">Take out</button><button class="b" type="button" data-k="none">Clear</button>`;
   const on = (k, f) => { const b = bar.querySelector(`[data-k=${k}]`); if (b) b.onclick = f; }, sel = bar.querySelector('select');
   if (sel) sel.onchange = () => { MB.who = sel.value; };
-  on('ask', () => asstOpen('any'));
+  on('ask', () => asstOpen());
   on('new', () => moodTry(() => approvedPicture({ from: { board: l[0].id }, src: new URL(U('/' + l[0].id.split('/').map(encodeURIComponent).join('/')), location.href).href })));
   on('none', () => { MB.sel = []; moodPaint(); });
   on('base', () => moodTry(async () => {

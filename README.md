@@ -93,7 +93,7 @@ morshed moodboard use costume.jpg pip
 
 Agents use `morshed_moodboard` with the same words.
 
-**Watching it draw.** When your agent redraws a character, each part comes onto the stage as it finishes it, with the rest of the old look faint behind. When it's done, **Apply** or **Discard** the whole drawing there.
+**Watching it draw.** When your agent draws, you see it drawn: Parts goes to the view, each part's outline is traced and then filled in, one part after the other, and the ones still to come aren't there yet. It's saved as it goes; **Undo** and **Versions** take it back. Everywhere else it works as a person would too: the thing is picked in its list, the control is pressed, text is typed, and Save is pressed at the end.
 
 **From a picture to a character.** Choosing a picture in Generate asks whether to make a new character from it. **Create character** makes one with that picture as its chosen image, and has the message to draw it ready in the assistant; **Use it for** the open character keeps to that one. A character you just made isn't asked about: its pictures are its own. On the moodboard, pick one picture and press **New character**.
 
@@ -119,7 +119,7 @@ When you name a style, a show or an artist, the coordinator looks it up first. A
 
 ## The assistant's chats
 
-**Chats** in the Assistant lists the chats of the area you're in: start a new one, go back to an earlier one, or archive one (it stays under Archived). Each area's are its character's; Everything's are the project's.
+**Chats** in the Assistant lists the project's chats: start a new one, go back to an earlier one, or archive one (it stays under Archived). There is one conversation for everything; what was said in the tabs' own chats, when they had them, is under Archived.
 
 **Wake** starts your own agent on the work that waits. Codex gets an ordinary chat, which its app lists under the project's folder as "Morshed: …"; waking it again in the same chat here goes on with the same one there. Claude Code's run is kept by the command line only, and isn't listed in its app.
 
@@ -199,7 +199,7 @@ Build outputs stay out of the package: the importing project builds its own anim
 
 In the studio, use **Export** (with or without history) and **Import** next to Build. Agents have the same as `morshed_export` and `morshed_import`.
 
-The studio also keeps the assistant chats in the project: `source/chats.json` per character, and the coordinator chat in `.morshed/state.db`. They survive a reload and travel with the character.
+The studio also keeps the assistant chats in the project: in `.morshed/state.db`, so they survive a reload.
 
 ## How it fits together
 
@@ -646,7 +646,7 @@ The tabs:
   - **✦ Ask the assistant** (above the Parts layout, or *Ask the assistant about it* for the selected part) works on one view. It sees the parts' boxes, colours, outline widths and each part's paths by number, plus the reference image. You can ask it to split parts ("split the eyebrow and the whiskers out of the side head"), edit them ("make the ears bigger", "thicker outline on the tail", "recolour the scarf red") or create them ("add a frowning mouth", "add a winking eye set", "draw a party hat").
     - It answers with moves, recolours, splits (path numbers moved, exactly as drawn, into a new part, as Split… does), redrawn parts and new parts. A new part hangs on a joint (`parent`) and may be a new option in an expression group, or the start of a new group.
     - Paths are checked before anything is shown: absolute M, L, C, Q and Z only, capped in size and kept near the stage.
-    - The proposal is drawn over the reference with the changed parts outlined. **Apply** saves it as parts edits (never to `draw.py`), **Discard** drops it, and **Undo** restores the parts edits from before.
+    - The change is made at once and played on the stage, as parts edits (never in `draw.py`). **Undo this** under the message takes it back.
     - Each message is one paid request; by default the studio asks first.
   - **New expression options are usable in Animate.** They're shapes of their group's layer ("Mouth", "Eyes"), and the Animate assistant knows the new options.
   - **Each expression group is one layer on the timeline** (*Mouth*, *Eyes*, or *Tail shape* for a part's shape variants) with its shape picker at the playhead. With its stopwatch off, the shape holds through the state; turn it on (or Auto-key) and each pick keys a shape at the playhead, held until the next key, so a state can blink or open its mouth halfway through. ◀ ◆ ▶ move between, add and remove keys. Open the layer (▸) to move or scale one of its shapes.
@@ -668,8 +668,8 @@ The tabs:
   - **Keys:** keys are ◆. Click to select (Shift-click for more), drag to move in time, Delete to remove. Right-click for After Effects' keyframe assistants: **Easy Ease** (F9: slow into the key and out of it), **Easy Ease In** (Shift+F9: slow arriving), **Easy Ease Out** (⌘⇧F9 / Ctrl+Shift+F9: slow leaving), **Linear**, and **Toggle Hold Keyframe** (⌘⌥H / Ctrl+Alt+H). Morshed keeps one easing per segment (inout, in, out, linear, hold), so an assistant sets the side of each segment next to the key. The selected keys' frame and easing are in the Properties panel. **Undo / Redo** (⌘Z / ⇧⌘Z) step through this page session's edits, joints and names included.
   - **Appearance** (in Properties, below Transform): the selected part's paths, numbered as `morshed parts <char> paths <part>` lists them. Each has a **Fill** and an **Outline** colour (⌀ removes one) and the outline width (hot text, rig units); ↺ puts a path back as drawn. **Swap colour…** replaces one colour with another on every path of the character (the palette list below it; ✕ undoes one). Appearance is the same in every state: it isn't keyed. It's saved to `edits/paint.json` and the build applies it after draw.py's art, so the SVG and the Rive file both get it. Each path edit keeps the paint it replaced: if draw.py later draws that path differently, the build warns and skips the edit rather than painting the wrong path.
   - Every change has a command: `morshed anim <char> set | stopwatch | reset | ease`, `morshed parts <char> label | paint | palette`, `morshed rig <char> pivot` (and `morshed_anim`, `morshed_parts`, `morshed_rig` over MCP).
-  - **✦ Assistant** opens a chat beside the sidebar. Ask it to change the animation ("make the wave bigger and faster"), make a new state, or add an input (a blend or a toggle).
-    - It answers with a change set that's checked against the character's parts and clamped to sane ranges. The change plays as a preview; **Apply** saves it, **Discard** drops it, and Undo takes an applied one back.
+  - **✦ Assistant** opens the project's one chat beside the sidebar. Ask it to change the animation ("make the wave bigger and faster"), make a new state, or add an input (a blend or a toggle).
+    - Its change is checked against the character's parts, clamped to sane ranges, made at once and played. **Undo this** under the message, or Undo, takes it back.
     - Each message is one paid request on your account (see *Sharing your project's API with the studio*), and by default the studio asks first.
     - The chat keeps its history per character for the page session.
 
@@ -691,8 +691,8 @@ The tabs:
     - Buttons fire the events, and the project's vars can be set.
     - The current node is green, and the edge just taken is highlighted.
   - **Undo / Redo** (⌘Z / ⇧⌘Z) and **Save** (⌘S) write the behavior file. Node positions are saved too; `morshed build` leaves them out of the app's copy.
-  - **✦ Assistant:** ask it to change the behavior ("when the pointer is shaken, hide behind the left edge", "add a nap that a click interrupts"). It answers with a whole revised behavior, checked against the states and actions.
-    - The graph shows the proposal with its changed nodes tinted. **Apply** takes it (Undo takes it back), and **Discard** drops it.
+  - **✦ Assistant:** ask it to change the behavior ("when the pointer is shaken, hide behind the left edge", "add a nap that a click interrupts"). Its change is checked against the states and actions first.
+    - It's made and saved at once, and played in the graph. **Undo this** under the message takes it back.
     - Each message is one paid request.
 
 - **Build** (the last tab, the last step: making what the app loads). It shows what `morshed check` sees, a card per character plus one for the project, with every output and what's wrong with it. It runs Morshed's own steps in the studio's server, one at a time (never anything the page asks for), with the log right there:
@@ -853,9 +853,9 @@ A scenario is a sequence, like one in a video editor: several of the project's b
 - **From a script:** **From a script…** in the Scenarios toolbar takes a written script (scenes, narration or dialogue, who does what) and has the assistant lay the open scenario out from it.
   - **What it makes:** characters placed and walking, an animation clip each time a character's acting changes, captions for the lines, markers at the beats, and a little camera.
   - **What it uses:** only the project's characters and their animations. What the script needs and the project doesn't have (a yawn, a prop) is listed, with what it used instead.
-  - **Reviewing it:** the proposal shows on the stage and timeline. **Apply** saves it (Undo takes it back) and **Discard** drops it.
+  - **Changing your mind:** it's laid out on the stage and timeline as you watch; Undo takes it back.
   - **Who answers:** the same assistant as the other tabs. Your connected agent costs nothing; a key is one paid request per script.
-  - **From the main Assistant:** asking it for a scene from a script hands the script to Scenarios, the same way it hands work to Parts or Animate.
+  - **From the Assistant:** asking it for a scene from a script does the same.
 - **Dropping a character file anywhere** in the studio imports it.
 - **Command line** (`morshed scenario`):
 
@@ -1111,14 +1111,14 @@ MORSHED_MCP_TOKEN=... morshed mcp . --http --port 8792              # or a serve
 
 #### Sending the studio's AI work to your agent
 
-When an agent is connected through `morshed mcp`, the studio sends it the AI work instead of making a paid call with the project's keys. That covers the Animate, Parts and Behavior assistants and Generate.
+When an agent is connected through `morshed mcp`, the studio sends it the AI work instead of making a paid call with the project's keys. It does that work itself, with Morshed's tools (`morshed_draw` draws a character's parts), in the one conversation: nothing waits for an Apply.
 - **Connected** means the agent called any Morshed tool in the last 30 seconds. While it's connected, the header shows a chip with the agent's name and the task it's on.
 - **How the agent works a task:** it polls `morshed_agent_tasks`, claims a task (`morshed_agent_claim`), reports progress (`morshed_agent_progress`), then completes it (`morshed_agent_complete`) or gives up (`morshed_agent_fail`).
 - **The chat stays open while it works.** What the user types while a coordinator task runs goes to that task. The agent gets it as `userSays` with its next `morshed_agent_progress`, once, and should act on it. Anything it didn't read is noted when it completes, and the studio sends it as the next request. Send a progress note for each step: the studio shows them as a live list.
 - **One conversation.** What is said in the studio, in another window and in your agent's own chat is the same conversation: the agent passes on what you tell it there, and a question answered in one place is answered everywhere. A waiting question stays in view even with the Assistant closed. `morshed_agent_chat` reads it.
 - **Edits are shown as they're made**, one at a time where they happen. The Assistant panel's Show edits choice: one by one, slowly; one by one; or all at once.
 - **The agent can write in the chat at any time** with `morshed_agent_say` (a message, optionally with up to 4 answer buttons). Use it when work started from the studio finishes after the task was answered: work started there always ends with a message there.
-  - A `chat` task carries the assistant's prompt and JSON schema, and the agent answers `{"json": {...}}`. The studio then checks and previews the answer exactly as it would a provider's.
+  - A `chat` task carries the assistant's prompt and JSON schema, and the agent answers `{"json": {...}}`. The edits themselves it makes with its tools, before it answers.
   - An `images` task asks for `count` images for a prompt, returned as base64 PNGs or written into `input.out`.
 - **Between the agent's turns:** a harness only polls while it's taking a turn. In a project set to "My agent", the studio's work always goes to the agent and waits for it (up to 30 minutes), never quietly to the keys. While its session is open but idle, the studio says it's "between turns" and how to wake it (send it any message), with Stop waiting and, if a key is set, a "send it to OpenAI instead (paid)" button for that one message. The agent stays reachable by calling `morshed_agent_wait` in a loop: it answers as soon as there's work and costs nothing while it waits.
 - **Waking an agent between turns.** An agent only acts while it takes a turn. Two ways to reach it anyway:

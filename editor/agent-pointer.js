@@ -54,7 +54,6 @@ const AgentPointer = (() => {
   }
   const inTab = {
     parts() {
-      if (place.part && !$('pPreview').hidden) { const g = $('pPrevArt').querySelector(`[data-part="${CSS.escape(place.part)}"]`); if (g) return spot(g); } // drawn on the proposal
       const f = $('partsFrame'), w = f.contentWindow;
       const p = place.part && w.partPoint && w.partPoint(place.part);
       return p ? out(p, [f]) : spot(w.document.getElementById('cv'), [f]);
@@ -80,7 +79,7 @@ const AgentPointer = (() => {
   const elsewhere = () => (place.character && cur && place.character !== cur.name ? 'character' : place.tab !== tab ? 'tab' : '');
   // What an edit does, in a word or two, from the command it was made with.
   const VERB = {
-    parts: { move: 'moving', rotate: 'turning', scale: 'resizing', mirror: 'mirroring', order: 'restacking', paint: 'coloring', palette: 'changing a color', split: 'splitting a piece off', parent: 'attaching', label: 'naming', rename: 'naming', picture: 'putting a picture in', hands: 'making hands', expressions: 'drawing expressions for' },
+    parts: { move: 'moving', rotate: 'turning', scale: 'resizing', mirror: 'mirroring', order: 'restacking', paint: 'coloring', palette: 'changing a color', split: 'splitting a piece off', draw: 'drawing', parent: 'attaching', label: 'naming', rename: 'naming', picture: 'putting a picture in', hands: 'making hands', expressions: 'drawing expressions for' },
     animate: { key: 'animating', set: 'posing', unkey: 'taking a key out of', ease: 'smoothing', 'new-state': 'starting', timing: 'timing', 'timing-set': 'timing', pick: 'picking a look in', stopwatch: 'animating' },
   };
   const verb = () => { const v = (VERB[place.tab] || {})[(place.args || [])[0]]; return v || { parts: 'drawing', animate: 'animating' }[place.tab]; };
@@ -203,16 +202,31 @@ const AgentPointer = (() => {
     const v = +m[1], t = m[2] === 't' ? v : m[2] === 'ms' ? (v * 60) / 1000 / st.frames : m[2] === 's' ? (v * 60) / st.frames : v / st.frames;
     return t >= 0 && t <= 1 ? t : null;
   }
-  const q = (sel, root = document) => () => spot(root.querySelector(sel));
+  const q = (sel, root = document) => () => { const e = root.querySelector(sel); return e && !e.disabled ? spot(e) : null; };
+  // A field being filled in, letter by letter as a person would type it. What was in it comes back afterwards:
+  // the edit itself has been made already, this shows it.
+  const field = (e, text, frames) => (e && text ? Object.assign(() => spot(e, frames), { type: { e, text: String(text).replace(/\s+/g, ' ').slice(0, 160) } }) : null);
+  let typed = [];
+  async function typeIn({ e, text }, p) {
+    const had = e.value, t0 = Date.now(), len = Math.min(1600, 260 + text.length * 28) * speed();
+    typed.push(() => { if (text.startsWith(e.value)) e.value = had; });
+    for (let n = 0; n < text.length && place === p && !hands() && !document.hidden;) {
+      n = len ? Math.min(text.length, Math.ceil(((Date.now() - t0) / len) * text.length) || 1) : text.length;
+      e.value = text.slice(0, n); e.scrollLeft = e.scrollWidth; e.scrollTop = e.scrollHeight; await wait(30);
+    }
+    await wait(300 * speed());
+  }
+  const untype = () => { for (const f of typed.splice(0)) try { f(); } catch (e) { /* loaded again */ } };
+  const flagged = (...ks) => { for (const k of ks) { const v = word(k); if (v) return v; } return null; };
   // What a person would press on the way, in order: the part in its list, then the control.
   function stops() {
     const a = place.args || [], part = place.part, out = [];
     if (place.tab === 'parts') {
       const f = $('partsFrame'), d = f.contentDocument, inF = (sel) => () => spot(d.querySelector(sel), [f]);
       if (part) out.push(inF(`#layers .ly[data-name="${CSS.escape(part)}"]`));
-      if (a[0] === 'paint' || a[0] === 'palette') out.push(inF('#props input[type=color]'), inF('#colorsBtn'));
-      if (a[0] === 'split') out.push(inF('#tSplit'));
-      if (a[0] === 'hands') out.push(inF('#handsBtn'));
+      const ctl = { paint: '#colorsBtn', palette: '#colorsBtn', split: '#tSplit', hands: '#handsBtn', draw: '#drawBtn', picture: '#drawBtn', expressions: '#tShapes', move: '#props [data-key="x"]', scale: '#props [data-key="sx"]', rotate: '#props [data-key="rot"]', mirror: '[data-k="KeyF"]', order: '[data-k="BracketRight"]', label: '#props .lname', rename: '#props .lname' }[a[0]];
+      if (ctl) out.push(inF(ctl));
+      if (a[0] === 'paint' || a[0] === 'palette') out.push(inF('#props input[type=color]'));
     } else if (place.tab === 'rig' && part) out.push(() => spot([...$('jList').querySelectorAll('.lrow')].find((e) => e.classList.contains('on') || e.title === `id: ${part}`)));
     else if (place.tab === 'animate') {
       if (a[0] === 'new-state') out.push(q('#aNew'));
@@ -223,15 +237,64 @@ const AgentPointer = (() => {
         if (t == null || !track) return spot(row && row.firstElementChild);
         const r = track.getBoundingClientRect(), g = $('tlGrid').getBoundingClientRect(); return { x: Math.min(g.right - 6, r.left + t * r.width), y: r.top + r.height / 2 };
       });
+      // Then what's changed there: the property's stopwatch, the key, the look, or the timing.
+      const shown = (sel) => [...document.querySelectorAll(`#tlGrid ${sel}, #aProps ${sel}`)].find((e) => spot(e)), name = part && CSS.escape(part);
+      const P = { '--rotate': 'rotation', '--rot': 'rotation', '--x': 'position', '--y': 'position', '--dx': 'position', '--dy': 'position', '--sx': 'scale', '--sy': 'scale', '--scale': 'scale', '--opacity': 'opacity' }, prop = Object.keys(P).find((k) => a.includes(k));
+      if (part && ['key', 'set', 'stopwatch'].includes(a[0])) out.push(() => { const e = $('aProps').querySelector(`[data-sw^="${name}|${P[prop] || ''}"]`); if (e && !spot(e)) e.scrollIntoView({ block: 'nearest' }); return spot((prop && shown(`[data-sw^="${name}|${P[prop]}"]`)) || shown(`[data-sw^="${name}|"]`)); });
+      if (a[0] === 'pick') out.push(q('#aProps [data-gsw]'));
+      if (a[0] === 'ease') out.push(q('#kEase'));
+      if (a[0] === 'timing' || a[0] === 'timing-set') out.push(q('#aTiming'));
     } else if (place.tab === 'behavior' && a[1] === 'add') out.push(q(a[0] === 'edge' ? '#bConnect' : '#bAddNode'));
-    return out;
+    else if (place.tab === 'generate') {
+      const f = $('genFrame'), d = f.contentDocument, g = (id) => () => { const e = d.getElementById(id); return e && !e.disabled ? spot(e, [f]) : null; };
+      if (place.making) out.push(field(d.getElementById('prompt'), place.prompt, [f]), g('count'), g('gen'));
+      else if (place.step === 'import') { const link = a.find((x) => /^https?:/.test(x)); out.push(link ? field(d.getElementById('link'), link, [f]) : g('pick'), link && g('linkGo')); }
+      else if (place.step === 'choose') out.push(() => spot(d.querySelector('.gcard .gimgs img, .gcard'), [f]), g('use'));
+    } else if (place.tab === 'moodboard') {
+      const link = a.find((x) => /^https?:/.test(x));
+      if (a[0] === 'add') out.push(...(link ? [field($('mbLink'), link), q('#mbLinkGo')] : [q('#mbAdd')]));
+      else if (a[1]) out.push(() => spot([...$('mbGrid').querySelectorAll('[data-id]')].find((e) => e.dataset.id.includes(a[1]))));
+      if (a[0] === 'use') out.push(q('#mbBar [data-k="base"]'));
+    } else if (place.tab === 'assets') {
+      if (a[0] === 'add') out.push(q('#asAdd')); else if (a[0] === 'prop') out.push(q('#asProp'));
+      else if (a[1]) out.push(() => spot([...$('asGrid').querySelectorAll('[data-id]')].find((e) => e.dataset.id.includes(a[1]))));
+    } else if (place.tab === 'scenarios') {
+      const f = $('scFrame'), d = f.contentDocument, s = (sel) => () => spot(d.querySelector(sel), [f]);
+      if (a[0] === 'new') out.push(s('#new')); else if (a[0]) out.push(s('#pick'));
+      const ctl = { actor: '#chars', overlay: '#ovText', text: '#ovText', camera: '#camPick', caption: '#capPick', audio: '#sndPick', sound: '#sndPick', backdrop: '#bdPick' }[a[1]];
+      if (ctl && a.includes('add')) out.push(s(ctl));
+    } else if (place.tab === 'project' && place.pane) {
+      out.push(q(`#pjTab-${place.pane}`));
+      if (place.pane === 'views') out.push(q('#pjAddView'));
+      if (place.pane === 'rules') out.push(q('#pjPage [data-rule]'));
+    }
+    return out.filter(Boolean);
+  }
+  // And what you'd press when it's done.
+  const ends = () => (place.tab === 'rig' ? [() => spot($('jSave'))] : place.tab === 'behavior' ? [() => spot($('bSave'))] : place.tab === 'parts' ? [() => { const f = $('partsFrame'); return spot(f.contentDocument.getElementById('save'), [f]); }] : place.tab === 'project' && place.pane ? [() => spot(document.querySelector('#pjPage .pjBar [data-v="save"], #pjPage .pjBar .primary'))] : []);
+  // Parts the assistant drew: not there yet until each has been drawn, one after the other.
+  const DRAWN = ['draw', 'split', 'key', 'picture'];
+  const isDrawn = (p) => p.tab === 'parts' && p.part && DRAWN.includes((p.args || [])[0]);
+  const alike = (p) => queue.filter((x) => isDrawn(x) && x.character === p.character);
+  async function drawnPart(p, ms) {
+    const f = $('partsFrame'), w = f.contentWindow; if (!w.drawPart) return false;
+    aim = () => { const t = w.drawTip && w.drawTip(); return t ? out({ x: t.x, y: t.y }, [f]) : null; };
+    el.classList.add('drag'); let going = true;
+    const done = w.drawPart(p.part, ms).finally(() => { going = false; });
+    while (going && place === p && !hands()) { move(); await Promise.race([new Promise((ok) => requestAnimationFrame(ok)), wait(60)]); }
+    if (going) { w.freeParts(); }
+    const ok = await done; el.classList.remove('drag'); aim = null; return ok;
   }
   // Pressed: the part is the one picked there, as if you had clicked it.
   function pick(p) {
     if (!p.part) return;
-    try { if (p.tab === 'parts') $('partsFrame').contentWindow.postMessage({ morshed: 'select-part', part: p.part }, location.origin); else if (p.tab === 'rig' && J.sel !== p.part && $('jSave').disabled) select(p.part); } catch (e) { /* not there */ }
+    try { if (p.tab === 'parts') $('partsFrame').contentWindow.postMessage({ morshed: 'select-part', part: p.part }, location.origin); else if (p.tab === 'animate') { if (A.layer !== p.part && by($('tlGrid'), 'data-layer', p.part)) { A.layer = p.part; timeline(); } } else if (p.tab === 'rig' && J.sel !== p.part && $('jSave').disabled) select(p.part); } catch (e) { /* not there */ }
   }
-  function press() { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); move(); }
+  function press() {
+    el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); move();
+    let p = null; try { p = at(); } catch (e) { /* gone */ }
+    window.dispatchEvent(new CustomEvent('agent-press', { detail: p })); // what it pressed, for anything that wants to know
+  }
   let WAS_N = 0;
   const mx = (m) => new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]);
   // Where a part of the character as it was stood at a moment of this animation: its old drawing, unseen, in the same place.
@@ -278,7 +341,7 @@ const AgentPointer = (() => {
     const t = setInterval(() => { if (!s.isConnected) clearInterval(t); else if (place !== me) { s.remove(); clearInterval(t); } }, 300);
   }
   async function act(p) {
-    place = p; until = Date.now() + STAY; aim = null;
+    place = p; until = Date.now() + (p.making ? 180000 : STAY); aim = null;
     const t0 = Date.now(), from = p.seen; let M = null;
     // The change has to be in: its tab loads it again first.
     while (Date.now() - t0 < 2500) {
@@ -291,21 +354,28 @@ const AgentPointer = (() => {
       if (ready && p.tab === tab && ['rig', 'behavior', 'scenarios'].includes(tab)) { try { M = mover(); } catch (e) { console.warn('playing an edit:', e); } ready = !!M || Date.now() - t0 > 1400; }
       if (ready) break; await wait(60);
     }
-    try { await playIt(p, M); } finally { if (M) { el.classList.remove('drag'); try { M.end(); } catch (e) { /* loaded again meanwhile */ } } }
+    if (p.tab === 'parts' && tab === 'parts') {
+      const w = $('partsFrame').contentWindow;
+      if (p.inView && PARTS_VIEW !== p.inView) { WANT_VIEW = { who: cur && cur.dir, view: p.inView, until: Date.now() + 20000 }; partsView(p.inView); for (let i = 0; i < 20 && PARTS_VIEW !== p.inView; i++) await wait(50); }
+      if (isDrawn(p) && !hands() && w.holdParts) { w.holdParts([p, ...alike(p)].map((x) => x.part)); uncover(); }
+    }
+    try { await playIt(p, M); } finally { untype(); if (M) { el.classList.remove('drag'); try { M.end(); } catch (e) { /* loaded again meanwhile */ } } }
   }
   async function playIt(p, M) {
-    if (place !== p || elsewhere() || hands()) return uncover();
+    const free = () => { try { const w = $('partsFrame').contentWindow; if (isDrawn(p) && w.freeParts) w.freeParts(); } catch (e) { /* loading */ } };
+    if (place !== p || elsewhere() || hands()) { free(); return uncover(); }
     if (M) M.set(0);
     for (const s of [...stops(), ...(M ? M.spots : [])]) {
       if (place !== p || hands() || !speed()) break;
       let there = null; try { there = s(); } catch (e) { /* not on this page */ }
       if (!there) continue;
-      aim = s; move(); await wait(480 * speed()); press(); pick(p); await wait(260 * speed());
+      aim = s; move(); await wait(480 * speed()); press(); pick(p); if (s.type) await typeIn(s.type, p); await wait(260 * speed());
     }
-    if (place !== p) return uncover();
+    if (place !== p) { free(); return uncover(); }
     aim = null; move();
-    if (hands() || !speed()) return uncover();
+    if (hands() || !speed()) { free(); return uncover(); }
     await wait(420 * speed());
+    if (isDrawn(p) && await drawnPart(p, Math.max(450, 1600 * speed()))) { press(); await finish(p); mark(); return wait(200 * speed()); }
     const ms = M ? 0 : change(Math.max(160, 700 * speed()));
     if (M) {
       aim = M.aim || null; el.classList.add('drag');
@@ -314,14 +384,23 @@ const AgentPointer = (() => {
       el.classList.remove('drag'); press();
     } else
     if (ms) { el.classList.add('drag'); const end = Date.now() + ms; while (Date.now() < end && place === p && !hands()) { move(); await new Promise((ok) => requestAnimationFrame(ok)); } el.classList.remove('drag'); } else press();
-    mark();
+    await finish(p); mark();
     await wait(260 * speed());
+  }
+  // Saved, as you would: once for a run of edits in the same tab.
+  async function finish(p) {
+    if (queue.some((x) => x.tab === p.tab && x.character === p.character)) return;
+    for (const s of ends()) {
+      if (place !== p || hands() || !speed()) return;
+      let there = null; try { there = s(); } catch (e) { /* not on this page */ }
+      if (there) { aim = s; move(); await wait(420 * speed()); press(); await wait(260 * speed()); aim = null; }
+    }
   }
   async function run() {
     if (playing) return; playing = true;
     while (queue.length) {
       // Far behind: straight to the newest, so it never trails what's really there.
-      if (queue.length > 8) { const skip = queue.splice(0, queue.length - 2); tell(skip[skip.length - 1].at); }
+      if (queue.length > 8 && !isDrawn(queue[0])) { const skip = queue.splice(0, queue.length - 2); tell(skip[skip.length - 1].at); }
       const p = queue.shift();
       if (on()) { try { await act(p); } catch (e) { console.warn('playing an edit:', e); uncover(); } } else point(p);
       tell(p.at); remember();
@@ -348,21 +427,6 @@ const AgentPointer = (() => {
     move();
     if (!timer) timer = setInterval(move, 200); // it keeps to its spot while things load, scroll and move
   }
-  // Drawing something new on the stage: the pointer goes over it from one side to the other, and it's there where it has been.
-  async function draw(g, ms, p) {
-    if (!el) make();
-    place = p; until = Date.now() + STAY; if (!timer) timer = setInterval(move, 200);
-    const pos = (k) => { const r = g.getBoundingClientRect(), n = Math.max(2, Math.min(7, Math.round(r.width / 45))); return { x: r.left + r.width * k, y: r.top + r.height * (0.5 - 0.42 * Math.cos(k * n * Math.PI)) }; };
-    aim = () => pos(0); move(); await wait(Math.min(200, ms / 2)); // over to where it starts
-    el.classList.add('drag'); g.style.opacity = '';
-    const t0 = Date.now();
-    for (let k = 0; k < 1 && g.isConnected && place === p && !document.hidden;) {
-      k = Math.min(1, (Date.now() - t0) / ms); aim = () => pos(k); move();
-      g.style.clipPath = `inset(-4% ${((1 - k) * 104 - 4).toFixed(1)}% -4% -4%)`;
-      await Promise.race([new Promise((ok) => requestAnimationFrame(ok)), wait(100)]);
-    }
-    g.style.clipPath = ''; el.classList.remove('drag'); aim = null;
-  }
   const hide = () => { until = 0; queue = []; uncover(); if (el) move(); };
-  return { draw, point, play, before, pace, setPace, hide, get ready() { return !!was.art; }, get playing() { return playing || queue.length > 0; }, get place() { return place; } };
+  return { point, play, before, pace, setPace, hide, get ready() { return !!was.art; }, get playing() { return playing || queue.length > 0; }, get place() { return place; } };
 })();

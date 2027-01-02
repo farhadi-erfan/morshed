@@ -293,6 +293,59 @@ window.playParts = (was, ms) => {
   step();
   return moves.length;
 };
+// Parts the assistant is about to draw aren't there until it does (holdParts); then each is drawn as
+// a person would: its outlines traced one after the other, then filled in (drawPart). drawTip: where the pen is.
+const HELD = new Map(); // file -> null (not yet) | {paths, k}
+let TIP = null, heldUntil = 0;
+const filesOfPart = (name) => { let f = [name]; const walk = (n) => { if (n.name === name || n.orig === name) f = n.files; n.children.forEach(walk); }; if (LY.tree) Object.values(LY.tree.views).forEach(walk); return f; };
+window.holdParts = (names) => {
+  HELD.clear(); heldUntil = Date.now() + 25000;
+  for (const n of names) for (const f of filesOfPart(n)) if (layout.some((e) => file(e) === f)) HELD.set(f, null);
+  draw(); setTimeout(() => { if (HELD.size && Date.now() >= heldUntil) window.freeParts(); }, 25200); // never for long
+};
+window.freeParts = () => { HELD.clear(); TIP = null; draw(); };
+window.drawTip = () => { if (!TIP) return null; const r = cv.getBoundingClientRect(); return { x: r.left + (TIP.x * r.width) / cv.width, y: r.top + (TIP.y * r.height) / cv.height }; };
+async function outlines(f) {
+  const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none'; document.body.append(d);
+  try {
+    d.innerHTML = new DOMParser().parseFromString(await (await fetch(imgs[f].src)).text(), 'image/svg+xml').documentElement.outerHTML;
+    const s = d.querySelector('svg'); s.setAttribute('width', imgs[f].naturalWidth); s.setAttribute('height', imgs[f].naturalHeight);
+    const all = [...s.querySelectorAll('path')].map((p) => { const c = getComputedStyle(p), ink = c.stroke !== 'none' ? c.stroke : c.fill !== 'none' && !/^url/.test(c.fill) ? c.fill : MorshedTheme.color('--blue-ink'); return { at: p.getCTM(), d: p.getAttribute('d'), len: p.getTotalLength(), ink, w: c.stroke !== 'none' ? parseFloat(c.strokeWidth) || 1 : 1.5, p }; }).filter((x) => x.len > 2 && x.at);
+    // The biggest lines carry the drawing; the small ones come in with the fill.
+    const keep = new Set([...all].sort((a, b) => b.len - a.len).slice(0, 7));
+    return all.filter((x) => keep.has(x)).map((x) => ({ ...x, path: new Path2D(x.d), point: (() => { const n = 60, l = Array.from({ length: n + 1 }, (_, i) => { const q = x.p.getPointAtLength((x.len * i) / n); return { x: q.x, y: q.y }; }); return (k) => l[Math.round(k * n)]; })() }));
+  } catch (e) { return []; } finally { d.remove(); }
+}
+window.drawPart = async (name, ms) => {
+  const fs = filesOfPart(name).filter((f) => HELD.has(f)), me = ch; if (!fs.length) return false;
+  for (const f of fs) {
+    const e = layout.find((x) => file(x) === f && visible(x)); if (!e) { HELD.delete(f); continue; }
+    const paths = await outlines(f), total = paths.reduce((a, x) => a + x.len, 0) || 1, mine = ms / fs.length, t0 = performance.now();
+    if (ch !== me || !HELD.has(f)) return false;
+    for (let t = 0; t < 1 && HELD.has(f);) {
+      t = Math.min(1, (performance.now() - t0) / mine);
+      HELD.set(f, { paths, line: Math.min(1, t / 0.72) * total, fill: Math.max(0, (t - 0.72) / 0.28) }); draw();
+      await new Promise((ok) => { const x = setTimeout(ok, 100); requestAnimationFrame(() => { clearTimeout(x); ok(); }); });
+    }
+    HELD.delete(f); TIP = null; draw();
+  }
+  return true;
+};
+function drawHeld(e) {
+  const h = HELD.get(file(e)); if (!h) return;
+  ctx.save(); transform(ctx, e);
+  if (h.fill) { ctx.globalAlpha = h.fill; ctx.drawImage(imgs[file(e)], 0, 0); ctx.globalAlpha = 1; }
+  let left = h.line;
+  for (const p of h.paths) {
+    if (left <= 0) break;
+    const m = p.at, l = Math.min(left, p.len); left -= p.len;
+    ctx.save(); ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    ctx.strokeStyle = p.ink; ctx.lineWidth = Math.max(p.w, 1.5 / view.k); ctx.lineCap = 'round'; ctx.setLineDash([l, p.len + 1]); ctx.globalAlpha = 1 - h.fill; ctx.stroke(p.path);
+    const q = p.point(l / p.len); TIP = ctx.getTransform().transformPoint(new DOMPoint(q.x, q.y));
+    ctx.restore();
+  }
+  ctx.restore();
+}
 let checker = null;
 function stageFill(c) {
   if (MorshedTheme.stage !== 'checker') return MorshedTheme.color('--stage');
@@ -313,6 +366,7 @@ function draw() {
   if (!$('refTop').checked) drawRef();
   layout.forEach((e, n) => {
     if (!visible(e)) return;
+    if (HELD.size && HELD.has(file(e))) return drawHeld(e);
     ctx.save(); transform(ctx, e); ctx.drawImage(imgs[file(e)], 0, 0);
     if (n === sel || (sel >= 0 && more.has(e[0]))) {
       ctx.strokeStyle = MorshedTheme.color('--blue-ink'); ctx.lineWidth = 2 / view.k / Math.abs(scl(e)[0]);

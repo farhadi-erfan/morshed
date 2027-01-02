@@ -78,10 +78,10 @@ const useStore = new (require('async_hooks').AsyncLocalStorage)();
 function withUse(use, fn) { return useStore.run(use === 'keys' ? 'keys' : null, fn); }
 function effortNow() { return effortStore.getStore() || null; }
 
-async function ask(set, prompt, schema, name = 'morshed_change', image = null, { search = false, check = null, about = null } = {}) {
+async function ask(set, prompt, schema, name = 'morshed_change', image = null, { search = false, check = null } = {}) {
   if (set.kind === 'none') throw new Error('the assistant is off in this project\u2019s settings (\u24d8 in the studio): turn on an agent or a key there');
   const effort = effortNow();
-  if (set.kind === 'agent') return require('./agent').chat(set.root, effort ? `Effort: ${effort} (the user's setting for this area: ${effort === 'high' ? 'take the time to get the art right, and check it' : effort === 'low' ? 'be quick' : 'balanced'}).\n\n${prompt}` : prompt, schema, name, image, undefined, effort, check, about);
+  if (set.kind === 'agent') return require('./agent').chat(set.root, effort ? `Effort: ${effort} (the user's setting: ${effort === 'high' ? 'take the time to get the art right, and check it' : effort === 'low' ? 'be quick' : 'balanced'}).\n\n${prompt}` : prompt, schema, name, image, undefined, effort, check);
   if (set.kind === 'command') {
     const { spawnSync } = require('child_process');
     const f = path.join(os.tmpdir(), `morshed-chat-${process.pid}-${Date.now()}.json`);

@@ -5,7 +5,6 @@
 // saved edits); a change is written to edits/poses.json and the preview rebuilt.
 let A = { state: null, playing: true, t: 0, inputs: {}, zoom: 8, open: new Set(), sel: new Set(), loop: true, proposal: null };
 const HIST = {}; // per character: {past: [], future: []} of {poses, inputs} snapshots
-const CHATS = {}; // per character: [{role, text}] for this page session
 const CHS = ['rot', 'x', 'y', 'sx', 'sy', 'opacity'];
 // A dynamic layer's key shapes are properties of their part too: "Shape: open",
 // 0 to 100% (how much of the key shape shows), keyed like any other.
@@ -32,7 +31,7 @@ function animate() {
   if (!$('aOver')) $('aStage').insertAdjacentHTML('beforeend', '<svg id="aOver" aria-hidden="true"></svg>');
   if (!D.art.meta.states.includes(A.state)) A.state = D.art.meta.states[0];
   $('aBanner').hidden = !D.preview;
-  $('aBanner').textContent = !D.preview ? '' : LIB.live ? `Preview: ${LIB.live.label}` : 'Previewing the assistant\'s proposal: Apply or Discard it in the assistant panel.';
+  $('aBanner').textContent = !D.preview ? '' : LIB.live ? `Preview: ${LIB.live.label}` : 'Preview';
   $('aSide').title = 'Your animation edits are saved with this character; Build puts them in the app.';
   // States
   $('states').innerHTML = '';
@@ -48,7 +47,6 @@ function animate() {
     b.onclick = () => { A.state = s; A.t = 0; A.sel.clear(); applyAll(); };
     $('states').append(b);
   }
-  chatHeader();
   applyAll();
 }
 // The views an animation moves in, beside its name; a mark when it plays on one where it stands still.

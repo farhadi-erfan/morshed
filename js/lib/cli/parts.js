@@ -103,6 +103,13 @@ function partsCmd(argv) {
     throw new Error(`${sub} is the studio's look-behind toggle and isn't saved, so there's nothing to do from the command line. To hide a part in the app, animate its opacity: morshed anim ${ch.name} key <state> <part> --at 0 --opacity 0`);
   }
   if (['move', 'scale', 'rotate', 'mirror', 'order'].includes(sub)) return layoutParts({ cfg, ch, charDir, opt, pos, say, sub });
+  // Parts drawn from a file of shapes (or "-": what comes in), as the assistant draws them; no file: what there is to draw on.
+  if (sub === 'draw') {
+    const DP = require('../drawparts'), view = opt.view;
+    if (!pos[2]) return console.log(DP.brief(cfg, ch, view));
+    const r = DP.draw(cfg, ch, fs.readFileSync(pos[2] === '-' ? 0 : pos[2], 'utf8'), { view });
+    return out(r, opt.json, () => [...r.summary, ...r.notes.map((n) => `note: ${n}`)].join('\n'));
+  }
   if (sub === 'path') return pathPart({ cfg, ch, charDir, opt, pos, say });
   // Key shapes: a dynamic layer's shapes, blended by amounts the states key.
   if (sub === 'keys') {
@@ -153,7 +160,7 @@ function partsCmd(argv) {
     return say(`${op === 'move' ? 'moved' : op === 'scale' ? 'scaled' : 'rotated'} path${idx.length > 1 ? 's' : ''} ${idx.join(', ')} of ${file}; saved to ${rel(f)}`);
   }
   if (sub === 'expressions') return expressionParts({ cfg, ch, opt, pos, say });
-  throw new Error(`parts: unknown command "${sub}" (list, hands, redraw, relink, labels, label, paint, palette, paints, colours, far, slot, slots, paths, path, key, keys, variant, variants, edited, revert, keep, rename, split, parent, move, scale, rotate, mirror, order, shapes, expressions)`);
+  throw new Error(`parts: unknown command "${sub}" (list, draw, hands, redraw, relink, labels, label, paint, palette, paints, colours, far, slot, slots, paths, path, key, keys, variant, variants, edited, revert, keep, rename, split, parent, move, scale, rotate, mirror, order, shapes, expressions)`);
 }
 
 // parent <part> <new parent> | parent <part> --clear: the part (and its

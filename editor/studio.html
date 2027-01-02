@@ -33,7 +33,7 @@
   </nav>
   <a id="gitWho" class="chip" hidden target="_blank" rel="noopener" title="The studio's working copy: saves go to this draft branch"></a>
   <span id="status" role="status"></span>
-  <span class="asst-group"><button class="b asst-btn" id="asstBtn" aria-expanded="false" aria-controls="asst" title="The assistant, for every step: generate, parts, animation, behavior (A)"><span class="spark">✦</span> Assistant <span id="asstWho" class="who"></span></button><button class="b" id="agentPause" hidden aria-label="Pause the agent">⏸</button></span>
+  <span class="asst-group"><button class="b asst-btn" id="asstBtn" aria-expanded="false" aria-controls="asst" title="The assistant: ask it for anything in this project, and watch it happen (A)"><span class="spark">✦</span> Assistant <span id="asstWho" class="who"></span></button><button class="b" id="agentPause" hidden aria-label="Pause the agent">⏸</button></span>
   <button class="b" id="agentBack" hidden title="The studio stayed where you are. Go to where the assistant is working, and follow it again">↪ Back to the assistant</button>
   <button class="b ib quiet" id="hPanels" data-icon="panels" title="Reset panels: every panel back to its usual size. Drag a panel's edge to resize it." aria-label="Reset panels"></button>
   <span class="theme-pick" title="The studio's colours (System follows your computer's light or dark setting), and the background the artwork is shown on. Saved in this browser."><label><span>Theme</span> <select data-theme-pick="theme" aria-label="Theme"></select></label><label><span>Stage</span> <select data-theme-pick="stage" aria-label="Stage background"></select></label></span>
@@ -48,7 +48,6 @@
     <div class="acol">
       <div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column">
       <iframe id="partsFrame" title="Parts: layout, shapes and expressions"></iframe>
-      <div id="pPreview" hidden><div class="row" style="justify-content:space-between"><b id="pPrevTitle">The assistant's proposal</b><span class="seg" id="pPrevViews" role="group" aria-label="View"></span><span class="grow" style="flex:1"></span><button class="b" type="button" id="pPrevNo">Discard</button><button class="b primary" type="button" id="pPrevYes">Apply</button></div><div id="pPrevArt"></div></div>
       </div>
     </div>
   </div></section>
@@ -137,7 +136,7 @@
         <button class="b" id="bUseFile" title="Use a behavior saved from another character in place of this one">Use a file…</button><input type="file" id="bUseIn" accept=".modiri" hidden>
         <span class="grow"></span>
       </div>
-      <div class="row" id="bDescribe" style="margin:6px 8px 0;gap:6px"><input id="bDescIn" style="flex:1;min-width:0" placeholder="Describe what it should do: waves when clicked, naps if left alone for a minute…" aria-label="Describe the behavior for the assistant"><button class="b" id="bDescGo" title="The assistant writes it into the graph; you Apply or Discard">Ask the assistant</button></div><div id="bGraphBox"><svg id="bGraph" aria-label="Behavior graph"></svg><div id="bBanner" hidden></div><div id="bEmpty" hidden></div></div>
+      <div class="row" id="bDescribe" style="margin:6px 8px 0;gap:6px"><input id="bDescIn" style="flex:1;min-width:0" placeholder="Describe what it should do: waves when clicked, naps if left alone for a minute…" aria-label="Describe the behavior for the assistant"><button class="b" id="bDescGo" title="The assistant makes the change, and you watch it here">Ask the assistant</button></div><div id="bGraphBox"><svg id="bGraph" aria-label="Behavior graph"></svg><div id="bBanner" hidden></div><div id="bEmpty" hidden></div></div>
       <div id="bPrev" aria-label="Preview">
         <div id="bStage"></div>
         <div id="bLog" aria-live="polite"></div>
@@ -159,37 +158,9 @@
   <section class="tab" id="tab-scenarios"><iframe id="scFrame" title="Scenarios: characters on a timeline"></iframe></section>
   <aside id="asst" class="dock" hidden aria-label="Assistant">
     <div class="wbar"><span class="wtitle">✦ Assistant</span><button class="b" type="button" id="asstChats" aria-expanded="false" title="Your chats here: start a new one, go back to an earlier one, or archive">Chats</button><button class="wx" type="button" id="asstClose" aria-label="Close the assistant" title="Close (Esc)">×</button></div>
-    <div class="seg asst-areas" role="tablist" aria-label="What to work on">
-      <button data-area="any" role="tab" id="areaAny" title="The whole project: new characters, images, parts, animation, behavior and scenarios">Everything</button><button data-area="generate" role="tab" title="Images and ideas for the character you're on">Generate</button><button data-area="parts" role="tab" title="Parts: move, recolour, redraw, split, new parts and expressions">Parts</button><button data-area="animate" role="tab" title="Animations, keys and inputs">Animate</button><button data-area="behavior" role="tab" title="The behavior graph">Behavior</button>
-    </div>
     <div class="asst-opts"><label class="asst-pace" title="How you see its edits: each one played where it happens, or everything already done">Show edits <select id="asstPace" aria-label="How the assistant's edits are shown"><option value="slow">one by one, slowly</option><option value="normal">one by one</option><option value="instant">all at once</option></select></label><button class="b sm" type="button" id="asstEffort"></button></div>
     <div id="chatList" hidden aria-label="Chats"></div>
     <div id="asstBusy" hidden aria-live="polite"><div class="top"><span class="dot"></span><span id="asstBusyText"></span></div><ol id="asstBusySteps"></ol></div>
-    <div class="pane" data-pane="generate">
-      <p class="hint" id="gChatWho"></p>
-      <div id="gChatLog" class="chatlog"></div>
-      <textarea id="gChatIn" rows="3" placeholder="The cat asleep, same style as the model sheet · A side view of the chosen image"></textarea>
-      <div class="row"><label class="tick">images <input type="number" id="gCount" min="1" max="8" value="2" aria-label="How many images"></label><label class="tick"><input type="checkbox" id="gRef"> start from the chosen image</label><span style="flex:1"></span><button class="b primary" id="gChatSend">Generate</button></div>
-    </div>
-    <div class="pane" data-pane="parts">
-      <label class="inp">view <select id="pView" aria-label="View to work on"></select></label>
-      <p class="hint" id="pChatWho"></p>
-      <div id="pChatLog" class="chatlog"></div>
-      <textarea id="pChatIn" rows="3" placeholder="Split the eyebrow and the whiskers out of the side head · Make the ears bigger · Recolour the scarf red · Add a frowning mouth"></textarea>
-      <div class="row"><label class="tick paidask"><input type="checkbox" id="pChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="pChatSend">Send</button></div>
-    </div>
-    <div class="pane" data-pane="animate">
-      <p class="hint" id="chatWho"></p>
-      <div id="chatLog"></div>
-      <textarea id="chatIn" rows="3" placeholder="Make the wave bigger and faster · Add a state where it hops twice · Add a tail-wag input"></textarea>
-      <div class="row"><label class="tick paidask"><input type="checkbox" id="chatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="chatSend">Send</button></div>
-    </div>
-    <div class="pane" data-pane="behavior">
-      <p class="hint" id="bChatWho"></p>
-      <div id="bChatLog" class="chatlog"></div>
-      <textarea id="bChatIn" rows="3" placeholder="When the pointer is shaken, hide behind the left edge · Add a nap that a click interrupts · Make visits rarer"></textarea>
-      <div class="row"><label class="tick paidask"><input type="checkbox" id="bChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="bChatSend">Send</button></div>
-    </div>
     <div class="pane" data-pane="any">
       <p class="hint" id="xChatWho"></p>
       <div id="xChatLog" class="chatlog"></div>

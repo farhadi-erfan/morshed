@@ -29,6 +29,10 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
   mv = G.moveChat(tmp, null, { act: 'archive' }); assert.deepStrictEqual([mv.chats.length, mv.archived.length], [1, 1]); assert.deepStrictEqual(said(), []);
   mv = G.moveChat(tmp, null, { act: 'open', id: one }); assert.deepStrictEqual(said(), ['Round or pointed shoes?', 'Pointed', 'hello', 'late answer']); assert.strictEqual(C.currentId(tmp), one); assert.deepStrictEqual([mv.chats.length, mv.archived.length], [0, 1]);
   assert.throws(() => G.moveChat(tmp, null, { act: 'open', id: 'nope' }), /isn't in the list/);
+  // What was said in the tabs' own chats, when there were any, is in the list: once.
+  const CH = require('../js/lib/chats'), old = [{ character: 'pip', area: 'parts', messages: [{ role: 'you', text: 'longer ears', at: 5 }] }]; CH.gather(tmp, old); CH.gather(tmp, old);
+  const arch = CH.list(tmp, { area: 'any' }).archived.filter((c) => c.title === 'longer ears'); assert.strictEqual(arch.length, 1);
+  assert.strictEqual(G.moveChat(tmp, null, { act: 'open', area: 'any', id: arch[0].id }).messages[0].text, 'longer ears'); G.moveChat(tmp, null, { act: 'archive', area: 'any' });
   const pd = path.join(tmp, 'characters/pip'); G.saveChats(tmp, pd, { areas: { parts: [{ role: 'you', text: 'a hat' }], animate: [{ role: 'you', text: 'hop' }] } });
   mv = G.moveChat(tmp, pd, { act: 'archive', area: 'parts', character: 'pip' }); assert.strictEqual(mv.archived[0].title, 'a hat'); assert.deepStrictEqual(Object.keys(G.loadChats(tmp, pd).areas), ['animate']);
   assert.deepStrictEqual(G.moveChat(tmp, pd, { act: 'open', area: 'parts', character: 'pip', id: mv.archived[0].id }).messages[0].text, 'a hat');
@@ -53,7 +57,7 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
     await call('morshed_agent_say', { message: 'No, that is all', from: 'you' });
     await a.waitForFunction(() => !document.querySelector('#askCard') && XCHAT[XCHAT.length - 1].text === 'No, that is all', null, { timeout: 6000 });
     // With the chat open there is no card: the question is there, then its answer.
-    await a.evaluate(() => asstOpen('any')); await call('morshed_agent_say', { message: 'Blue or green?', choices: ['Blue', 'Green'] });
+    await a.evaluate(() => asstOpen()); await call('morshed_agent_say', { message: 'Blue or green?', choices: ['Blue', 'Green'] });
     await a.waitForFunction(() => /Blue or green/.test(document.querySelector('#xChatLog .asks')?.textContent || ''), null, { timeout: 6000 }); assert(!(await a.$('#askCard')));
     await call('morshed_agent_say', { message: 'Green', from: 'you' }); await a.waitForFunction(() => /Answered: Green/.test(document.querySelector('#xChatLog').textContent), null, { timeout: 6000 });
     if (process.env.SHOTS) await a.screenshot({ path: path.join(process.env.SHOTS, 'chat.png') });

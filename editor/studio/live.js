@@ -136,7 +136,7 @@ async function onChange(c) {
   // The agent wrote in the coordinator chat (morshed_agent_say).
   if (c.type === 'say') {
     await xSync();
-    if (typeof AREA !== 'undefined' && (AREA !== 'any' || $('asst').hidden) && !c.ask && c.role !== 'you') toast(`Your agent: ${c.text.slice(0, 120)}`);
+    if ($('asst').hidden && !c.ask && c.role !== 'you') toast(`Your agent: ${c.text.slice(0, 120)}`);
     return;
   }
   // Something was said in another window.
@@ -147,13 +147,13 @@ async function onChange(c) {
       // A view added to every character: shown on the one you're on.
       if (at.view && !(cur && cur.name === c.character)) return;
       await AgentPointer.play({ ...at, at: c.at });
+      // What belongs to no character is shown where it is, too.
+      if (!at.pane && ['moodboard', 'assets', 'scenarios'].includes(at.tab) && tab !== at.tab && !stayHere(null, at)) await agentShow({ ...at, by: 'mcp' });
       // Settings, and a new view: the studio goes there, as it does for other edits.
       if ((at.pane || at.view) && !stayHere(c.character, at)) { await agentShow({ ...at, by: 'mcp' }); await new Promise((ok) => setTimeout(ok, AgentPointer.pace() === 'instant' ? 0 : 1200)); } // long enough to be seen
     }
     return;
   }
-  // Parts of a drawing it's still making.
-  if (c.type === 'drafted') { if (!(AGL && AGL.paused) && cur && cur.name === c.character) pDrafted(c); return; } // (it draws on its own: what comes next isn't held up)
   // The project's settings: what shows them, and the views every tab offers.
   if (c.type === 'project' && !(Date.now() - OWN < 2500 && c.by === 'studio')) { projectName(); if (tab === 'project' && !unsavedHere() && $('pjPage').querySelector('.pjBar[hidden]')) await projectTab(); return; }
   // Something no tool could do, or changed by hand: it waits for you in the Project tab.
@@ -164,7 +164,7 @@ async function onChange(c) {
   }
   // The agent moves the studio to what it works on (morshed_agent_show).
   if (c.type === 'show') {
-    if (!(AGL && AGL.paused)) { if (c.args || c.mark || c.words) await AgentPointer.play(c); else AgentPointer.point(c); }
+    if (!(AGL && AGL.paused)) { if (c.args || c.mark || c.words || c.prompt) await AgentPointer.play(c); else AgentPointer.point(c); }
     if (c.by === 'mcp') { if (follow) await agentShow(c); return; }
     if (AGL && AGL.paused) return;
     const busy = busyHere();

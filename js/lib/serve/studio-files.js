@@ -28,6 +28,11 @@ async function shareRoute({ configFile, json, p, req, res }) {
     return json({ ok: true });
   }
   const who = url.searchParams.get('character'), area = url.searchParams.get('area');
+  // What was said in the tabs' own chats, before there was one conversation, is in the list too.
+  if (area === 'any') try {
+    const path = require('path'), cfg = require('../config').load(ctx.config);
+    require('../chats').gather(ctx.root, cfg.characters.flatMap((c) => Object.entries(G.loadChats(ctx.root, path.dirname(c.rig)).areas).map(([k, messages]) => ({ character: c.name, area: k, messages }))));
+  } catch (e) { /* the list as it is */ }
   return json({ ...G.loadChats(ctx.root, dirFor(who)), chat: require('../chats').currentId(ctx.root), ...(area ? require('../chats').list(ctx.root, { area, character: who }) : {}) });
 }
 
