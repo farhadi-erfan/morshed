@@ -11,7 +11,7 @@ require('../js/lib/mcp'); // fails here, not as a hung server, if the module doe
 const ROOT = path.join(__dirname, '..');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-mcp-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.env[^/\\]*)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
 
 // A stdio MCP client.
