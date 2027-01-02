@@ -55,6 +55,11 @@ const npm = (put, asked = []) => async (cmd, args, cwd) => { if (cmd === 'npm') 
     await p.goto(url); await p.waitForSelector('#hUpdate:not([hidden])', { timeout: 15000 });
     await p.evaluate(() => document.querySelector('[data-tab=project]').click()); await p.waitForSelector('.pjVersion button:has-text("Update to 90.1.0")', { timeout: 8000 });
     if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'upd1.png') });
+    // Unsaved changes in another tab would hold the page back: asked for first, by name.
+    await p.evaluate(() => document.querySelector('[data-tab=parts]').click()); await p.waitForFunction(() => { try { return document.getElementById('partsFrame').contentWindow.eval('layout.length') > 0; } catch (e) { return false; } });
+    await p.evaluate(() => { document.getElementById('partsFrame').contentWindow.eval('dirty = true'); document.querySelector('[data-tab=project]').click(); });
+    await p.click('#hUpdate'); await p.waitForSelector('text=Save first: the parts have unsaved changes', { timeout: 6000 }); assert.strictEqual(version(kit), '90.0.0');
+    await p.evaluate(() => { document.getElementById('partsFrame').contentWindow.eval('dirty = false'); });
     await p.click('#hUpdate'); await p.waitForSelector('text=Update Morshed to 90.1.0?', { timeout: 6000 }).catch(async (e) => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'bad.png') }); throw new Error(`${e.message} ${await p.evaluate(() => `${unsavedHere()} / ${agentWorks()} / ${(document.querySelector('.toast') || {}).textContent}`)} ${errs}`); });
     if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'upd2.png') });
     const back = p.waitForNavigation({ timeout: 60000 });

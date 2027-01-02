@@ -48,6 +48,10 @@ function newWindow(url = base + '/') {
     const m = /\/p\/([0-9a-f]{10})\/?$/.exec(new URL(u).pathname);
     if (m && !checkVersions(m[1], w)) e.preventDefault();
   });
+  // Unsaved changes hold the page. A browser asks; here nothing would be said, and the window just stays.
+  w.webContents.on('will-prevent-unload', (e) => {
+    if (dialog.showMessageBoxSync(w, { type: 'warning', message: 'You have unsaved changes', detail: 'They\u2019re lost if you leave this page.', buttons: ['Stay', 'Leave without saving'], defaultId: 0, cancelId: 0 }) === 1) e.preventDefault();
+  });
   w.webContents.on('page-title-updated', () => refreshMenu());
   w.loadURL(url);
   return w;

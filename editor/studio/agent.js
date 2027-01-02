@@ -119,10 +119,11 @@ function busyHere() {
   if (Date.now() - LOOKED < 60000) return 'you came here to look';
   return unsavedHere();
 }
-function unsavedHere() {
-  if (tab === 'rig' && !$('jSave').disabled) return 'the joints have unsaved changes';
-  if (tab === 'behavior' && typeof bDirty === 'function' && bDirty()) return 'the behavior has unsaved changes';
-  try { const w = $('partsFrame').contentWindow; if (tab === 'parts' && (w.eval('dirty') || w.eval('!!SE'))) return 'the parts have unsaved changes'; } catch (e) { /* not loaded */ }
+// (anywhere: in every tab, for what loads the whole page again and would lose it.)
+function unsavedHere(anywhere = false) {
+  if ((anywhere || tab === 'rig') && !$('jSave').disabled) return 'the joints have unsaved changes';
+  if ((anywhere || tab === 'behavior') && typeof bDirty === 'function' && bDirty()) return 'the behavior has unsaved changes';
+  try { const w = $('partsFrame').contentWindow; if ((anywhere || tab === 'parts') && (w.eval('dirty') || w.eval('!!SE'))) return 'the parts have unsaved changes'; } catch (e) { /* not loaded */ }
   return '';
 }
 // An agent's edits don't pull you away from what you're looking at: said once, not for every edit.

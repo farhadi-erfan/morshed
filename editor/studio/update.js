@@ -18,7 +18,7 @@ function paintUpdate() {
 const tell = (title, text) => { const d = document.createElement('p'); d.textContent = text; return UI.win({ title, body: d, buttons: [{ label: 'OK', value: true, primary: true }] }); };
 async function updateNow() {
   const to = updateTo(); if (!to) return;
-  const why = unsavedHere();
+  const why = unsavedHere(true);
   if (why) return UI.toast(`Save first: ${why}.`);
   if (agentWorks()) return UI.toast('The assistant is working. Update when it\u2019s done.');
   const p = UPD.project && UPD.project.can, a = UPD.app && UPD.app.can;
@@ -37,7 +37,7 @@ async function updateNow() {
         for (let i = 0; i < 60; i++) {
           await new Promise((ok) => setTimeout(ok, 700));
           const v = await fetch(U('/studio/update')).then((x) => x.json()).catch(() => null);
-          if (v && v.version === j.version) { location.reload(); return; }
+          if (v && v.version === j.version) { UPD.project = { ...v, can: false }; startAgain(); return; }
         }
         throw new Error('The studio didn\u2019t come back by itself. Close this project and open it again.');
       }
