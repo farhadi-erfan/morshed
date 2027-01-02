@@ -66,7 +66,7 @@ function scopeOf(folder) {
   try { raw = require('./config').requireConfig(require('./oldname').config(folder)); } catch (e) { /* the settings say why when they're used */ }
   const files = new Set([...required(folder)].filter((r) => !APP.test(r)));
   files.add(path.basename(require('./oldname').settings(folder)));
-  const dirs = new Set(['characters', 'scenarios']);
+  const dirs = new Set(['characters', 'scenarios', 'references']);
   const dirOf = (rel) => { const d = path.posix.dirname(String(rel).replace(/^\.\//, '')); if (d && d !== '.' && !d.startsWith('..')) dirs.add(d); };
   for (const c of raw.characters || []) if (c && c.rig) dirOf(c.rig);
   const b = raw.behavior && !Array.isArray(raw.behavior) ? raw.behavior : {};

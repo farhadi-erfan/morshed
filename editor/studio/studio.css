@@ -501,3 +501,15 @@ main > .rz-left { margin: 0 -4px 0 -8px; }
 #askCard .ahead { display: flex; align-items: center; justify-content: space-between; } #askCard p { margin: 6px 0 0; line-height: 1.45; overflow-wrap: anywhere; }
 #askCard .plain { border: 0; background: none; padding: 2px 6px; }
 .msg.asks { box-shadow: inset 3px 0 0 var(--blue); } .mnote.answered { font-size: 12px; opacity: .75; margin-top: 6px; }
+
+/* the assistant's chats */
+#chatList { overflow: auto; display: grid; gap: 4px; align-content: start; flex: 1; min-height: 0; padding: 6px 0; }
+#chatList[hidden] { display: none; }
+#chatList details { margin-top: 8px; } #chatList summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 4px 0; }
+.chatrow { display: flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 8px; padding-right: 6px; }
+.chatrow:hover { background: var(--hover); } .chatrow.on { border-color: var(--line); background: var(--field); }
+.chatopen { all: unset; flex: 1; min-width: 0; display: grid; gap: 2px; padding: 7px 8px; cursor: pointer; border-radius: 8px; }
+.chatopen:focus-visible { outline: 2px solid var(--blue); }
+.chatopen .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } .chatopen .w { color: var(--muted); font-size: 11.5px; }
+#asst .wbar .asst-pace { font-size: 0; } #asst .wbar .asst-pace select { font-size: 12px; max-width: 78px; } #asst .wbar #asstEffort { white-space: nowrap; }
+#asst .wbar .wtitle { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

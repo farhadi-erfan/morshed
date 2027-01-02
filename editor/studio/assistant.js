@@ -114,6 +114,7 @@ function sendKey(e, send) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposi
 const paidChat = () => $('asst').classList.toggle('paid', !!(AI && AI.chat && AI.chat.kind === 'provider'));
 async function setArea(area, { focus = true, follow = true } = {}) {
   AREA = area; paidChat();
+  chatsShow(false);
   const tb = document.querySelector(`#asst .asst-areas button[data-area="${area}"]`); if (tb) tb.classList.remove('touched');
   busyRender();
   document.querySelectorAll('#asst .asst-areas button').forEach((b) => { b.classList.toggle('on', b.dataset.area === area); b.setAttribute('aria-selected', String(b.dataset.area === area)); });
@@ -226,12 +227,16 @@ function xAdd(m) {
   m.id = m.id || 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); m.at = m.at || Date.now();
   XCHAT.push(m); return m;
 }
+let XID = null; // which chat this page shows: the project's open one
 const xOpen = () => [...XCHAT].reverse().find((m) => m.ask && !m.answered) || null;
 // The conversation as it stands in the project: written in another window, or passed on from your agent's own chat.
 async function xSync() {
   if (!xLoaded && cur) return; // loadChats brings it
-  let l; try { l = (await (await fetch(U('/studio/chats'))).json()).coordinator; } catch (e) { return; }
+  let l, id; try { const r = await (await fetch(U('/studio/chats'))).json(); l = r.coordinator; id = r.chat; } catch (e) { return; }
   if (!Array.isArray(l)) return;
+  if (id && XID && id !== XID && !(BUSY && BUSY.area === 'any')) XCHAT.length = 0; // another chat was opened, in another window
+  else if (id && XID && id !== XID) return; // an answer is on its way here: it stays until it's in
+  XID = id || XID;
   const mine = new Map(XCHAT.filter((m) => m.id).map((m) => [m.id, m])), here = new Set(l.map((m) => m.id));
   // Messages this page is still adding to stay the ones it holds.
   const all = l.map((m) => { const o = m.id && mine.get(m.id); if (!o) return m; if (m.answered) o.answered = m.answered; return o; }).concat(XCHAT.filter((m) => m.id && !here.has(m.id)));
@@ -254,6 +259,56 @@ function askCard() {
   add((q.choices || []).length ? 'Say something else\u2026' : 'Answer\u2026', () => asstOpen('any', { focus: true }));
   document.body.append(d);
 }
+// ---- the chats: new, earlier ones, archived ----
+// Each area has its own (an area's are the character's you're on); the list shows the area's you're in.
+const chatScope = () => (AREA === 'any' ? { area: 'any' } : AREA === 'behavior' ? { area: 'behavior', character: (typeof BV !== 'undefined' && BV.id) || null } : { area: AREA, character: cur ? cur.name : null });
+const chatNow = () => (AREA === 'any' ? XCHAT : AREA === 'generate' ? GCHATS[cur && cur.dir] : AREA === 'parts' ? PCHATS[cur && cur.name] : AREA === 'animate' ? CHATS[cur && cur.name] : typeof BV !== 'undefined' ? BV.chats[BV.id] : null) || [];
+const chatTitle = (l) => { const m = l.find((x) => x.role === 'you') || l[0]; const t = m ? m.text.replace(/\s+/g, ' ').trim() : ''; return t.length > 70 ? `${t.slice(0, 69)}\u2026` : t || 'New chat'; };
+const chatWhen = (t) => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) }); };
+async function chatMove(act, id) {
+  if (BUSY && BUSY.area === AREA && !(act === 'archive' && id)) { toast('It\u2019s still answering here. Wait for it, or stop it first.'); return; }
+  clearTimeout(chatsTimer);
+  const s = chatScope(), list = chatNow();
+  try {
+    // What this page holds goes first, so nothing just said is missed.
+    if (s.area === 'any' && list.length) await fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ coordinator: XCHAT, chat: XID }) });
+    const res = await fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ act, id, ...s, messages: s.area === 'any' ? undefined : list }) });
+    if (!res.ok) throw new Error(await res.text());
+    const r = await res.json();
+    if (act === 'archive' && id) return chatsDraw(r);
+    if (s.area === 'any') { XCHAT.splice(0, XCHAT.length, ...r.messages); XID = r.id; xHeader(false); }
+    else if (s.area === 'generate') { GCHATS[cur.dir] = r.messages; gHeader(); }
+    else if (s.area === 'parts') { PCHATS[cur.name] = r.messages; pLog(); }
+    else if (s.area === 'animate') { CHATS[cur.name] = r.messages; chatHeader(); }
+    else { BV.chats[BV.id] = r.messages; bChatHeader(); }
+    if (act === 'archive') { chatsDraw(r); toast('Archived. It\u2019s in the list, under Archived.'); } else { chatsShow(false); const box = document.querySelector(`#asst .pane[data-pane="${AREA}"] textarea`); if (box) box.focus(); }
+  } catch (e) { toast(String(e.message || e)); }
+}
+function chatsShow(on) {
+  $('chatList').hidden = !on; $('asstChats').setAttribute('aria-expanded', String(on)); $('asstChats').classList.toggle('on', on);
+  document.querySelectorAll('#asst .pane').forEach((p) => (p.hidden = on || p.dataset.pane !== AREA));
+  if (on) chatsLoad();
+}
+async function chatsLoad() {
+  const s = chatScope();
+  try { chatsDraw(await (await fetch(U(`/studio/chats?area=${s.area}${s.character ? `&character=${encodeURIComponent(s.character)}` : ''}`))).json()); } catch (e) { $('chatList').textContent = 'The chats couldn\u2019t be read.'; }
+}
+function chatsDraw({ chats = [], archived = [] }) {
+  const box = $('chatList'), now = chatNow(), was = box.querySelector('details'), opened = was && was.open; box.innerHTML = '';
+  const btn = (text, title, run, cls = 'b') => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.title = title; b.onclick = run; return b; };
+  const row = (c, to) => {
+    const d = document.createElement('div'); d.className = `chatrow${c.on ? ' on' : ''}`;
+    const t = btn('', c.on ? 'The chat that\u2019s open' : 'Open this chat', () => (c.on ? chatsShow(false) : chatMove('open', c.id)), 'chatopen');
+    t.innerHTML = `<span class="t">${esc(c.title)}</span><span class="w">${c.on ? 'Open now' : chatWhen(c.updated)}${c.count ? ` \u00b7 ${c.count} message${c.count === 1 ? '' : 's'}` : ''}</span>`;
+    d.append(t); if (!c.archived && c.count) d.append(btn('Archive', 'Put it away: it stays under Archived, and can be opened again', () => chatMove('archive', c.on ? undefined : c.id)));
+    to.append(d);
+  };
+  const head = document.createElement('div'); head.className = 'row'; head.append(btn('New chat', 'Start afresh: this one stays in the list', () => (now.length ? chatMove('new') : chatsShow(false)), 'b primary')); box.append(head);
+  row({ on: true, title: chatTitle(now), count: now.length }, box);
+  for (const c of chats) row(c, box);
+  if (archived.length) { const d = document.createElement('details'); d.open = !!opened; d.innerHTML = `<summary>Archived (${archived.length})</summary>`; for (const c of archived) row(c, d); box.append(d); }
+}
+$('asstChats').onclick = () => chatsShow($('chatList').hidden);
 const xAnswer = (t) => { $('xChatIn').value = t; $('xChatSend').click(); };
 // The chats are kept in the project (source/chats.json per character, the
 // coordinator's in .morshed/), so a reload keeps them and Export carries them.
@@ -261,10 +316,10 @@ let chatsLoaded = {}, chatsTimer = null, xLoaded = false;
 function saveChats() {
   if (cur && !chatsLoaded[cur.name]) return;
   clearTimeout(chatsTimer);
-  if (!cur) { if (XCHAT.length) chatsTimer = setTimeout(() => fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ coordinator: XCHAT }) }).catch(() => {}), 400); return; }
+  if (!cur) { if (XCHAT.length) chatsTimer = setTimeout(() => fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ coordinator: XCHAT, chat: XID }) }).catch(() => {}), 400); return; }
   const name = cur.name, dir = cur.dir;
   chatsTimer = setTimeout(() => fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ character: name,
-    areas: { animate: CHATS[name] || [], generate: GCHATS[dir] || [], parts: PCHATS[name] || [] }, coordinator: xLoaded ? XCHAT : undefined }) }).catch(() => {}), 400);
+    areas: { animate: CHATS[name] || [], generate: GCHATS[dir] || [], parts: PCHATS[name] || [] }, coordinator: xLoaded ? XCHAT : undefined, chat: XID }) }).catch(() => {}), 400);
 }
 async function loadChats() {
   if (!cur || chatsLoaded[cur.name]) return;
@@ -275,7 +330,7 @@ async function loadChats() {
     if (!(CHATS[name] || []).length && a.animate) CHATS[name] = a.animate;
     if (!(GCHATS[dir] || []).length && a.generate) GCHATS[dir] = a.generate;
     if (!(PCHATS[name] || []).length && a.parts) PCHATS[name] = a.parts;
-    if (!xLoaded) { if (!XCHAT.length && Array.isArray(r.coordinator)) XCHAT.push(...r.coordinator); xLoaded = true; }
+    if (!xLoaded) { if (!XCHAT.length && Array.isArray(r.coordinator)) XCHAT.push(...r.coordinator); XID = r.chat || null; xLoaded = true; }
   } catch (e) { /* an older server: chats stay in this page */ }
   chatsLoaded[name] = true;
   try { xHeader(); chatHeader(); gHeader(); pLog(); } catch (e) { /* a drawer not set up yet */ }
@@ -523,12 +578,12 @@ async function runActions(actions, msg) {
         if (r.ok) { try { const g = ($('genFrame').contentWindow.S.generations || []).find((x) => x.id === r.id); if (g) (msg.images = msg.images || []).push(...g.files.map((f, i) => ({ dir: gc.dir, file: f, label: `${r.id}:${i + 1}`, character: gc.name }))); } catch (e) { /* no pictures */ } }
       } else if (a.do === 'import') {
         const who = a.character || (cur && cur.name);
-        busyText(`Downloading a reference for ${who}…`);
+        busyText('Downloading a reference…');
         const r = await fetch(U('/studio/import-ref'), { method: 'POST', body: JSON.stringify({ character: who, url: a.url, note: a.message, licence: a.licence }) });
         if (!r.ok) throw new Error(await r.text());
         const j = await r.json(), host = (() => { try { return new URL(j.ref.url).host; } catch (e) { return ''; } })();
-        note(`✓ kept ${j.ref.file.split('/').pop()} as a reference for ${who} (${(j.ref.bytes / 1024).toFixed(0)} KB${host ? ', from ' + host : ''}${j.ref.licence ? ', ' + j.ref.licence : ''})`);
-        const c = chars.find((x) => x.name === who); if (c) (msg.images = msg.images || []).push({ dir: c.dir, file: j.ref.file, label: j.ref.file.split('/').pop(), character: who });
+        note(`✓ kept ${j.ref.file.split('/').pop()} as a reference for the project (${(j.ref.bytes / 1024).toFixed(0)} KB${host ? ', from ' + host : ''}${j.ref.licence ? ', ' + j.ref.licence : ''})`);
+        const c = chars.find((x) => x.name === who); if (c) (msg.images = msg.images || []).push({ dir: c.dir, file: '../'.repeat(c.dir.split('/').length) + 'references/' + j.ref.file, label: j.ref.file.split('/').pop(), character: who });
         try { if (cur && cur.name === who) $('genFrame').contentWindow.postMessage({ morshed: 'refresh' }, location.origin); } catch (e) { /* not loaded */ }
       } else if (a.do === 'use') {
         const who = a.character || (cur && cur.name);

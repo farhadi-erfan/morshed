@@ -204,7 +204,9 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     G.loadEnv(conf.root);
     const configured = conf.command ? (G.PROVIDERS[conf.command] ? conf.command : 'command') : null;
     const agent = require('./agent').reachable(projectRootOf());
-    return { ...source.read(d), generator: !!conf.command || !!agent, configured, agent, providers: G.available() };
+    // An agent that may have an image model of its own (Claude has none) comes before the paid key.
+    const ai = require('./project').aiOf(conf.root || projectRootOf()), paints = !!agent && (ai.harness || 'claude') !== 'claude' && ai.images !== 'provider' && !ai.provider;
+    return { ...source.read(d), paints, generator: !!conf.command || !!agent, configured, agent, providers: G.available() };
   };
   const partsDir = (id) => {
     const d = inside(root, decodeURIComponent(id));
@@ -394,7 +396,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       }
       if (p === '/studio/update') return updateRoute(req, res, url);
       if (p.startsWith('/studio/')) return studio(req, res, p, config, root).catch((e) => (e.status === 409 ? send(res, 409, JSON.stringify({ error: e.message, fallback: e.fallback, fallbackKind: e.fallbackKind }), 'application/json') : send(res, e.configError ? 422 : 400, e.message)));
-      m = p.match(/^\/source\/([^/]+)\/(import|import-url|frame|generate|choose|use|mark)$/);
+      m = p.match(/^\/source\/([^/]+)\/(import|import-url|frame|generate|choose|use|mark|ref-add|ref-remove)$/);
       if (m) {
         const d = sourceDir(m[1]);
         const act = { config, root: projectRootOf(), by: 'studio' };
@@ -405,7 +407,14 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
             const r = await source.importUrl(d, a.url);
             return send(res, 200, JSON.stringify({ ...state(d), note: r.note }), 'application/json');
           }
-          if (m[2] === 'import') {
+          // The project's references: an image or a link added, or one taken out.
+          if (m[2] === 'ref-remove') require('./refs').remove(path.dirname(path.resolve(config)), JSON.parse((await body(req)) || '{}').file);
+          else if (m[2] === 'ref-add') {
+            const name = path.basename(url.searchParams.get('name') || '');
+            if (!name) throw new Error('give ?name=<file name>');
+            const tmp = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'morshed-ref-')), 'image');
+            try { fs.writeFileSync(tmp, await raw(req)); require('./refs').add(path.dirname(path.resolve(config)), tmp, name); } finally { fs.rmSync(path.dirname(tmp), { recursive: true, force: true }); }
+          } else if (m[2] === 'import') {
             const name = path.basename(url.searchParams.get('name') || '');
             if (!name) return send(res, 400, 'give ?name=<file name>');
             const tmp = path.join(require('os').tmpdir(), `morshed-${process.pid}-${Date.now()}-${name.replace(/[^\w.-]/g, '_')}`);

@@ -81,6 +81,9 @@
   .gimg { position: relative; border: 2px solid transparent; border-radius: 8px; background: var(--thumb); cursor: pointer; }
   .gimg img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; border-radius: 6px; }
   .gimg.on { border-color: var(--blue-ink); }
+  .zoom.out { top: 24px; cursor: pointer; }
+  #refAdd { cursor: pointer; font-weight: 400; }
+  #refsWrap h2, #framesWrap h2 { font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
   .gimg .star, .gimg .zoom2 { position: absolute; top: 4px; border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: var(--muted); padding: 0 5px; font-size: 13px; cursor: pointer; }
   .gimg .star { left: 4px; }
   .gimg .star.on { color: var(--accent); }
@@ -117,7 +120,7 @@
       <div class="linkrow"><input id="link" type="url" placeholder="or a link: an image, a video, a page" aria-label="Link to import"><button class="b" id="linkGo">Import</button></div>
     </div>
     <div id="framesWrap" hidden><h2>Picked frames</h2><div class="thumbs" id="frames"></div></div>
-    <div id="refsWrap" hidden><h2 title="Images you imported (style references, photos). Tick them to send them along with the next generation, in order.">References</h2><div class="thumbs" id="refs"></div><div class="hint" id="refsHint"></div></div>
+    <div id="refsWrap"><h2 title="The project's pictures to draw and generate from (styles, photos, costumes), the same for every character. Click them to send them along with the next generation, in order.">References <label class="b" id="refAdd" tabindex="0" role="button" title="Add pictures for the whole project">Add…<input id="refFiles" type="file" accept="image/*" multiple hidden></label></h2><div class="thumbs" id="refs"></div><div class="hint" id="refsHint"></div></div>
     <h2>Generated <button class="b" id="openGallery" title="Every generation, with its prompt and notes (G)">Gallery</button></h2>
     <div id="gens"></div>
   </aside>
@@ -182,6 +185,12 @@ let dir = '', S = null, REFSEL = [], LASTBASE = null; // REFSEL: references tick
 const url = (f) => U(`/${dir}/${f}`.replace(/\/+/g, '/')) + `?t=${Date.now()}`;
 function say(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
 
+// Pictures for the whole project: added one after another, so each keeps its place.
+async function addRefs(files) {
+  for (const f of files) if (!await call('ref-add', f, f.name)) return;
+}
+$('refFiles').onchange = async (e) => { const l = [...e.target.files]; e.target.value = ''; await addRefs(l); };
+$('refAdd').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('refFiles').click(); } };
 async function call(step, body, raw) {
   window.MORSHED_OWN = Date.now(); // the studio skips the change this makes (it shows already)
   say(step === 'generate' ? 'Generating…' : step === 'import' ? 'Importing…' : 'Working…');
@@ -252,12 +261,16 @@ function render(fresh) {
   for (const [ri, r] of (S.refs || []).entries()) {
     const name = `reference ${ri + 1}`, host = (() => { try { return new URL(r.url).host; } catch (e) { return ''; } })();
     const t = thumb(r.file, name, false, () => { const i = REFSEL.indexOf(r.file); i >= 0 ? REFSEL.splice(i, 1) : REFSEL.push(r.file); render(); });
-    t.title = [`${name}: click to ${REFSEL.includes(r.file) ? 'leave it out of' : 'send it with'} the next generation`, host && `from ${host}`, r.licence, r.note, `${(r.bytes / 1024).toFixed(0)} KB`].filter(Boolean).join('\n');
+    t.title = [`${name}: click to ${REFSEL.includes(r.file) ? 'leave it out of' : 'send it with'} the next generation`, host && `from ${host}`, r.from && `from ${r.from}`, r.licence, r.note, `${(r.bytes / 1024).toFixed(0)} KB`].filter(Boolean).join('\n');
     if (REFSEL.includes(r.file)) { t.classList.add('sel'); const b = document.createElement('span'); b.className = 'use chip'; b.textContent = String(REFSEL.indexOf(r.file) + 1); t.append(b); }
+    if (r.shared) {
+      const x = document.createElement('button'); x.className = 'zoom out'; x.textContent = '×'; x.title = 'Take it out of the project'; x.setAttribute('aria-label', `Take ${name} out of the project`);
+      x.onclick = async (e) => { e.stopPropagation(); if (await UI.confirm('Take this reference out of the project?', 'Every character loses it; pictures made from it stay.', { ok: 'Take it out' })) await call('ref-remove', { file: r.file }); };
+      t.append(x);
+    }
     $('refs').append(t);
   }
-  $('refsWrap').hidden = !(S.refs || []).length;
-  $('refsHint').textContent = REFSEL.length ? `${REFSEL.length} will go with the next generation${$('useRef').checked ? ', after the chosen image' : ''}. Say in the prompt what each is for.` : 'Click one to send it with the next generation.';
+  $('refsHint').textContent = REFSEL.length ? `${REFSEL.length} will go with the next generation${$('useRef').checked ? ', after the chosen image' : ''}. Say in the prompt what each is for.` : (S.refs || []).length ? 'Shared by every character. Click one to send it with the next generation.' : 'Pictures every character can be made from. Add some, or ask the assistant to.';
   if ((S.base && S.base.file) !== LASTBASE) { CROP = null; LASTBASE = S.base && S.base.file; }
   $('base').innerHTML = S.base ? `<img src="${url(S.base.file)}" alt="Chosen image" onload="cropShow()">` : '<div class="empty">Import an image or a video, or generate one, then choose it on the left.</div>';
   $('baseCap').innerHTML = S.base ? `Chosen: ${S.base.from === 'frame' ? `frame ${S.base.index} (${S.base.time}s)` : S.base.from === 'generation' ? `${S.base.generation}:${S.base.n}` : 'the imported image'}` : '';
@@ -417,7 +430,7 @@ function providerPicker() {
   for (const p of list) sel.add(new Option(p.label + (p.ready ? '' : ` (needs ${keyWords(p.needs)})`), p.name));
   if (S.agent) sel.add(new Option(`Your agent${S.agent.where === 'active' ? '' : S.agent.where === 'oncall' ? ' (on call)' : ' (between turns: it waits)'}`, 'agent'));
   sel.value = keep && [...sel.options].some((o) => o.value === keep) ? keep
-    : S.configured || (list.find((p) => p.ready && p.paid) || list.find((p) => p.ready) || {}).name || '';
+    : S.paints ? 'agent' : S.configured || (list.find((p) => p.ready && p.paid) || list.find((p) => p.ready) || {}).name || '';
   providerHint();
 }
 const keyWords = (n) => (/OPENAI/.test(n || '') ? 'an OpenAI key' : /GEMINI/.test(n || '') ? 'a Gemini key' : 'a key');

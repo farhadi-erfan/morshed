@@ -44,17 +44,8 @@ function file(dir) {
 function read(dir) {
   const f = file(dir);
   const s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { 'morshed-source': 1, media: null, frames: [], generations: [], base: null, uses: {} };
-  // References: every image imported into source/media (style references,
-  // photos), each with where it came from when known. Older records list
-  // only the latest import; the rest are found on disk.
-  s.refs = Array.isArray(s.refs) ? s.refs : [];
-  const md = path.join(dir, 'source', 'media');
-  if (fs.existsSync(md)) for (const n of fs.readdirSync(md).sort()) {
-    const fr = `source/media/${n}`;
-    if (!IMAGE.includes(path.extname(n).toLowerCase()) || s.refs.some((r) => r.file === fr)) continue;
-    const m = s.media && s.media.file === fr ? s.media : {};
-    s.refs.push({ file: fr, ...(m.url ? { url: m.url } : {}), bytes: fs.statSync(path.join(md, n)).size, at: m.imported || fs.statSync(path.join(md, n)).mtime.toISOString() });
-  }
+  // References: the project's (refs.js), this character's imports and the others'.
+  s.refs = require('./refs').list(dir, s);
   return s;
 }
 // A reference by name: "base" / "frame" (the chosen image), "g7:1" (a
@@ -66,8 +57,8 @@ function refFile(dir, s, r) {
   const g = r.match(/^(g\d+):(\d+)$/);
   if (g) { const run = (s.generations || []).find((x) => x.id === g[1]); const f = run && run.files[+g[2] - 1]; if (!f) throw new Error(`no image ${r} in the gallery`); return f; }
   const n = r.replace(/^ref:/, '');
-  const hit = (s.refs || []).find((x) => x.file === n || path.basename(x.file) === n);
-  if (hit) return hit.file;
+  const all = s.refs || [], hit = all.find((x) => x.file === n) || all.find((x) => path.basename(x.file) === n);
+  if (hit && fs.existsSync(path.resolve(dir, hit.file))) return hit.file;
   const abs = path.resolve(dir, n);
   if (!abs.startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(abs)) throw new Error(`no reference "${r}" (use "chosen", "g7:1" or an imported reference's name)`);
   return rel(dir, abs);
@@ -76,7 +67,8 @@ const refFiles = (dir, s, reference) => (reference == null || reference === fals
 
 function write(dir, s) {
   fs.mkdirSync(path.join(dir, 'source'), { recursive: true });
-  fs.writeFileSync(file(dir), JSON.stringify(s, null, 2) + '\n');
+  const own = (s.refs || []).filter((r) => String(r.file).startsWith('source/')); // the project's aren't this record's
+  fs.writeFileSync(file(dir), JSON.stringify({ ...s, refs: own }, null, 2) + '\n');
   return s;
 }
 
@@ -102,6 +94,9 @@ function importMedia(dir, src, name, meta = {}) {
   const ext = path.extname(name || src).toLowerCase();
   const kind = VIDEO.includes(ext) && ext !== '.gif' ? 'video' : IMAGE.includes(ext) ? 'image' : null;
   if (!kind) throw new Error(`can't import ${ext || 'a file without an extension'}: use an image (${IMAGE.join(' ')}) or a video (${VIDEO.join(' ')})`);
+  // A style reference is the project's; the character's image and the chosen one don't change.
+  const R = require('./refs'), root = meta.asReference && !meta.own && kind === 'image' ? R.rootOf(dir) : null;
+  if (root) { const ref = R.add(root, src, name, meta); return Object.assign(read(dir), { added: ref }); }
   const s = read(dir);
   const media = path.join(dir, 'source', 'media');
   fs.mkdirSync(media, { recursive: true });
@@ -126,7 +121,7 @@ function importMedia(dir, src, name, meta = {}) {
 // most maxMB, and only if its type is an image or a video) and imported like
 // a dropped file; nothing on the page is run. Records the link (media.url)
 // and what was downloaded (media.downloaded). -> {record, note}
-async function importUrl(dir, url, { maxMB = 200, note: why, licence, asReference = false } = {}) {
+async function importUrl(dir, url, { maxMB = 200, note: why, licence, asReference = false, imageOnly = false } = {}) {
   let u;
   try { u = new URL(url); } catch (e) { throw new Error('not a link: ' + String(url).slice(0, 80)); }
   if (!/^https?:$/.test(u.protocol)) throw new Error('only http and https links can be imported');
@@ -166,6 +161,7 @@ async function importUrl(dir, url, { maxMB = 200, note: why, licence, asReferenc
   }
   const ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/bmp': '.bmp', 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov', 'video/x-m4v': '.m4v' }[type];
   if (!ext) throw new Error(`can't import ${type}: use an image (png, jpeg, webp, gif) or a video (mp4, webm, mov)`);
+  if (imageOnly && !/^image\//.test(type)) throw new Error('a reference is an image; import a video into a character instead');
   const base = (path.basename(new URL(final).pathname).replace(/\.[^.]*$/, '') || 'download').replace(/[^\w-]/g, '_').slice(0, 60);
   const tmp = path.join(require('os').tmpdir(), `morshed-url-${process.pid}-${Date.now()}${ext}`);
   fs.writeFileSync(tmp, Buffer.concat(chunks));
