@@ -31,7 +31,7 @@ assert.strictEqual(L.projectDir(path.join(tmp, 'nope'), H), null);
   const readdir = async (d) => { if (/slow/.test(d)) await new Promise((r) => setTimeout(r, 60)); if (/shut/.test(d)) throw err('EPERM'); if (/\.barare$/.test(d)) throw err('ENOTDIR'); if (/gone/.test(d)) throw err('ENOENT'); return []; };
   assert.deepStrictEqual(await L.askAccess(['/a/slow', '/a/quick', '/a/shut', '/a/gone', '/a/shut/x.barare', '/a/x.barare', null], { readdir, after: 20, waiting: (d) => said.push(d) }), ['/a/shut', '/a/shut/x.barare'].map((x) => path.resolve(x)));
   assert.deepStrictEqual(said, [path.resolve('/a/slow')]);
-  assert.strictEqual(L.askedFor('/u/me/Documents/x/y', '/u/me'), '/u/me/Documents');
+  assert.strictEqual(L.askedFor('/u/me/Documents/x/y', '/u/me'), path.normalize('/u/me/Documents'));
   assert.strictEqual(L.askedFor('/u/me/code/y', '/u/me'), '/u/me/code/y');
 })().catch((e) => { console.error(e); process.exit(1); });
 

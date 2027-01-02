@@ -48,7 +48,7 @@ fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ 'morsh
   assert.strictEqual(a.state, 'running'); assert.strictEqual(a.at, b.at, 'one at a time');
   const got = await until(() => { try { return JSON.parse(fs.readFileSync(path.join(tmp, 'got.json'), 'utf8')); } catch (e) { return null; } });
   for (const k of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'CLAUDECODE', 'GH_TOKEN']) assert.ok(!got.env.includes(k), `${k} isn't given to it`);
-  assert.ok(got.env.includes('PATH') && got.env.includes('HOME'));
+  assert.ok(got.env.some((k) => /^path$/i.test(k)) && got.env.includes(process.platform === 'win32' ? 'USERPROFILE' : 'HOME'));
   assert.strictEqual(got.cwd, tmp);
   assert.strictEqual(got.args[got.args.indexOf('--allowedTools') + 1], 'mcp__morshed');
   assert.ok(got.args.includes('--strict-mcp-config') && !got.args.some((x) => /bypass|dangerously/.test(x)));
