@@ -1,4 +1,4 @@
-// The assistant: its drawer, chats, proposals and the coordinator.
+// The assistant: its drawer and its one conversation.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
 // ---- the assistant -----------------------------------------------------------------
 let AI = null;
@@ -7,73 +7,32 @@ async function aiStatus() {
   AI = r.ok ? await r.json() : null;
   const c = AI && AI.chat;
   aiLabel();
-  if (!$('asst').hidden) setArea(AREA, { focus: false, follow: false });
+  if (!$('asst').hidden) { paidChat(); xHeader(false); }
 }
 // The header's Assistant button: who answers (the one place the studio names its AI).
 function aiLabel() {
   const c = AI && AI.chat, who = $('asstWho');
   if (who.classList.contains('busy')) return;
   who.textContent = !c ? '' : c.kind === 'agent' ? 'your agent' : c.kind === 'command' ? 'project command' : c.ready ? (c.provider === 'openai' ? 'OpenAI' : c.provider === 'gemini' ? 'Gemini' : c.label) : `needs ${keyWords(c.needs)}`;
-  if (!AGENT) $('asstBtn').title = c ? `The assistant, for every step (generate, parts, animation, behavior). It uses ${c.label}${c.kind === 'provider' && !c.ready ? ` (needs ${keyWords(c.needs)})` : ''}.` : 'The assistant needs a Morshed project.';
-}
-function chatHeader() {
-  saveChats();
-  const c = AI && AI.chat;
-  $('chatWho').innerHTML = !c ? 'The assistant needs a Morshed project.'
-    : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
-    : c.kind === 'command' ? 'Uses your project\'s own chat command (set in the project\'s settings).'
-    : c.ready ? `${esc(c.label)}. Each message is one paid request to your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account; nothing changes until you Apply.`
-    : `<b>No ${esc(keyWords(c.needs).replace(/^an? /, ''))} yet.</b> Add one in the <a href="#" onclick="PROJECT_AT='assistant';show('project');return false">Project tab</a>; it stays on this computer and the page never sees it.`;
-  $('chatSend').disabled = !c || (c.kind === 'provider' && !c.ready);
-  const log = $('chatLog'); log.innerHTML = '';
-  for (const m of CHATS[cur.name] || []) log.append(bubble(m));
-  log.scrollTop = log.scrollHeight;
-}
-function bubble(m) {
-  const d = document.createElement('div'); d.className = 'msg ' + m.role;
-  d.textContent = m.text;
-  if (m.proposal) {
-    const p = document.createElement('div'); p.className = 'prop';
-    p.textContent = describe(m.proposal) + (m.notes && m.notes.length ? `\n(${m.notes.join('; ')})` : '');
-    p.style.whiteSpace = 'pre-wrap'; d.append(p);
-    if (m.live) {
-      const row = document.createElement('div'); row.className = 'row';
-      row.innerHTML = '<button class="b primary">Apply</button><button class="b">Discard</button>';
-      row.children[0].onclick = () => applyProposal(m);
-      row.children[1].onclick = () => discardProposal(m);
-      d.append(row);
-    } else if (m.applied) { const s = document.createElement('div'); s.className = 'hint'; s.textContent = 'Applied (Undo takes it back).'; d.append(s); }
-  }
-  return d;
-}
-function describe(p) {
-  const out = [];
-  for (const [s, e] of Object.entries(p.poses || {})) {
-    const chs = Object.entries(e.parts || {}).map(([part, c]) => `${part}.${Object.keys(c).join('/')}`);
-    out.push(`${D.art.meta.states.includes(s) ? 'change' : 'new state'} ${s}${e.frames ? ` (${e.frames} fr${e.loop ? ', loop' : ''})` : ''}: ${chs.join(', ') || 'no channels'}`);
-  }
-  for (const [n, d] of Object.entries(p.inputs || {})) out.push(`new input ${n} (${d.blend ? `blend ${d.blend.from}..${d.blend.to}` : 'toggle'})`);
-  return out.join('\n') || 'no changes';
+  if (!AGENT) $('asstBtn').title = c ? `The assistant: ask it for anything here. It uses ${c.label}${c.kind === 'provider' && !c.ready ? ` (needs ${keyWords(c.needs)})` : ''}.` : 'The assistant needs a Morshed project.';
 }
 // One assistant message. The page says which AI it told the user about
 // (expect); if that was the agent and it went away, the server refuses (409)
 // rather than make a paid call, and the user is asked before it's re-sent as one.
-// Effort per area, kept in this browser: drawing and animating want care,
-// planning and ideas less. The Effort button in the drawer changes the open area's.
-const EFFORT_DEFAULT = { any: 'medium', generate: 'medium', parts: 'high', animate: 'high', behavior: 'medium' };
-function effortOf(area) { try { return localStorage.getItem('rk-effort-' + area) || EFFORT_DEFAULT[area] || 'medium'; } catch (e) { return EFFORT_DEFAULT[area] || 'medium'; } }
+// How hard it works, kept in this browser.
+function effortOf() { try { return localStorage.getItem('rk-effort') || 'high'; } catch (e) { return 'high'; } }
 function effortShow() {
   const b = $('asstEffort'); if (!b) return;
-  const e = effortOf(AREA);
+  const e = effortOf();
   b.textContent = `Effort: ${e}`;
-  b.title = `How hard the assistant works in ${AREA_NAME[AREA] || 'this area'}: ${e}. Click to change (low, medium, high). High takes longer (and with an API key costs more), and draws better.`;
+  b.title = `How hard the assistant works: ${e}. Click to change (low, medium, high). High takes longer (and with an API key costs more), and draws better.`;
 }
 let KEYS_ONCE = false; // the person chose the keys for the message that's waiting
 async function askServer(url, body) {
   const c = AI && AI.chat;
   let expect = c ? c.kind : undefined, use = null;
   for (;;) {
-    const r = await fetch(url, { method: 'POST', headers: { 'X-Morshed-Effort': effortOf(AREA), ...(use ? { 'X-Morshed-Use': use } : {}) }, body: JSON.stringify({ ...body, expect }) });
+    const r = await fetch(url, { method: 'POST', headers: { 'X-Morshed-Effort': effortOf(), ...(use ? { 'X-Morshed-Use': use } : {}) }, body: JSON.stringify({ ...body, expect }) });
     if (!r.ok && r.status !== 409 && KEYS_ONCE) { KEYS_ONCE = false; use = 'keys'; expect = 'provider'; continue; }
     if (r.status === 409) {
       const j = await r.json();
@@ -87,20 +46,16 @@ async function askServer(url, body) {
 window.askServer = askServer;
 window.studioAI = () => AI; // the Scenarios tab (a frame) asks who answers
 
-// ---- one assistant for the whole pipeline: a drawer on the right, opened from the header ----
-// Areas: Generate (images), Parts, Animate, Behavior, and Anything (only with a
-// connected agent: it does the work with morshed's MCP tools across every step).
-// The area follows the tab; picking an area goes to its tab, where its
-// proposals show.
-const AREA_OF = { generate: 'generate', parts: 'parts', rig: 'parts', animate: 'animate', behavior: 'behavior', build: 'any' };
-const AREA_NAME = { any: 'Everything', generate: 'Generate', parts: 'Parts', animate: 'Animate', behavior: 'Behavior', scenarios: 'Scenarios' };
-const TAB_OF = { generate: 'generate', parts: 'parts', animate: 'animate', behavior: 'behavior' };
-let AREA = null;
+// ---- one assistant, one conversation: a drawer on the right, opened from the header ----
+// Whatever you ask, it does it in the tab where it belongs, and you watch it there.
 const agentOn = () => !!(AI && AI.chat && AI.chat.kind === 'agent');
-// (asstOpen is a top-level function, so frames reach it as parent.asstOpen.)
-async function asstOpen(area, { focus = true } = {}) {
+// (asstOpen is a top-level function, so frames reach it as parent.asstOpen.) text: what to start your message with.
+async function asstOpen({ focus = true, text = '' } = {}) {
   $('asst').hidden = false; $('asstBtn').setAttribute('aria-expanded', 'true');
-  await setArea(area || AREA || 'any', { focus });
+  paidChat(); chatsShow(false); busyRender(); effortShow(); xHeader();
+  const box = $('xChatIn');
+  if (text && !box.value.includes(text.trim())) { box.value = text + box.value; box.setSelectionRange(box.value.length, box.value.length); }
+  if (focus) box.focus();
   askCard();
 }
 function asstClose() {
@@ -108,62 +63,17 @@ function asstClose() {
   askCard();
   $('asstBtn').focus();
 }
+// Your message, sent for you (a tab's own "describe it" box).
+async function asstSend(text) { await asstOpen({ focus: false }); $('xChatIn').value = text; $('xChatSend').click(); }
 // Enter sends; Shift+Enter starts a new line.
 function sendKey(e, send) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $(send).click(); } }
 // Asking before a paid message only makes sense when messages are paid.
 const paidChat = () => $('asst').classList.toggle('paid', !!(AI && AI.chat && AI.chat.kind === 'provider'));
-async function setArea(area, { focus = true, follow = true } = {}) {
-  AREA = area; paidChat();
-  chatsShow(false);
-  const tb = document.querySelector(`#asst .asst-areas button[data-area="${area}"]`); if (tb) tb.classList.remove('touched');
-  busyRender();
-  document.querySelectorAll('#asst .asst-areas button').forEach((b) => { b.classList.toggle('on', b.dataset.area === area); b.setAttribute('aria-selected', String(b.dataset.area === area)); });
-  effortShow();
-  document.querySelectorAll('#asst .pane').forEach((p) => (p.hidden = p.dataset.pane !== area));
-  if (follow && TAB_OF[area] && tab !== TAB_OF[area] && !(area === 'parts' && tab === 'rig')) await show(TAB_OF[area]);
-  if (area === 'parts') await pOpen();
-  else if (area === 'animate') { if (!D && cur && !cur.noConfig) await loadChar(); chatHeader(); }
-  else if (area === 'behavior') { if (typeof bChatHeader === 'function') bChatHeader(); }
-  else if (area === 'generate') gHeader();
-  else if (area === 'any') xHeader();
-  if (focus) { const box = document.querySelector(`#asst .pane[data-pane="${area}"] textarea`); if (box) box.focus(); }
-}
 $('asstBtn').onclick = () => ($('asst').hidden ? asstOpen() : asstClose());
 $('asstClose').onclick = asstClose;
-document.querySelectorAll('#asst .asst-areas button').forEach((b) => (b.onclick = () => setArea(b.dataset.area)));
-
-// Generate: the prompt goes to the Generate tab, which makes the images with
-// the provider picked there (and asks first for a paid run); they land in its gallery.
-const GCHATS = {};
-function gHeader() {
-  saveChats();
-  const c = AI && AI.chat;
-  $('gChatWho').innerHTML = `Images and style ideas for <b>${esc(cur ? cur.name : '')}</b>, made by the image provider picked in the Generate tab (OpenAI or Gemini bill each image). Only images: for a new character or anything else, ask the coordinator.`;
-  const log = $('gChatLog'); log.innerHTML = '';
-  for (const m of GCHATS[cur.dir] || []) { const d = document.createElement('div'); d.className = 'msg ' + m.role; d.textContent = m.text; log.append(d); }
-  log.scrollTop = log.scrollHeight;
-}
-$('gChatIn').onkeydown = (e) => sendKey(e, 'gChatSend');
-$('gChatSend').onclick = async () => {
-  const text = $('gChatIn').value.trim(); if (!text) return;
-  if (!(await inScope('generate', text))) return;
-  const log = (GCHATS[cur.dir] = GCHATS[cur.dir] || []);
-  log.push({ role: 'you', text }); $('gChatIn').value = ''; gHeader();
-  if (tab !== 'generate') await show('generate');
-  $('gChatSend').disabled = true; say('Generating…');
-  const done = new Promise((ok) => {
-    const on = (ev) => { if (ev.source === $('genFrame').contentWindow && ev.data && ev.data.morshed === 'gen-done') { removeEventListener('message', on); ok(ev.data); } };
-    addEventListener('message', on);
-  });
-  $('genFrame').contentWindow.postMessage({ morshed: 'gen-run', prompt: text, count: +$('gCount').value || 2, useRef: $('gRef').checked }, location.origin);
-  const r = await done;
-  log.push(r.ok ? { role: 'ai', text: `Made ${r.count} image${r.count === 1 ? '' : 's'} (${r.id}): they're in the gallery. Click one to choose it; "Build on it" starts the next round from it.` } : { role: 'err', text: r.error || 'Nothing was made.' });
-  $('gChatSend').disabled = false; say(''); gHeader();
-};
-
 // ---- what's working: one panel in the drawer, with the steps as they happen ----
-let BUSY = null; // { area, text, steps: [] }
-function busyStart(area, text) { BUSY = { area, text, steps: [], since: Date.now() }; busyRender(); assistantWho(); }
+let BUSY = null; // { text, steps: [] }
+function busyStart(text) { BUSY = { text, steps: [], since: Date.now() }; busyRender(); assistantWho(); }
 function busyStep(text) { if (!BUSY) return; if (BUSY.steps[BUSY.steps.length - 1] !== text) BUSY.steps.push(text); busyRender(); }
 function busyText(text) { if (!BUSY) return; BUSY.text = text; busyRender(); }
 function busyEnd() { BUSY = null; busyRender(); assistantWho(); }
@@ -172,7 +82,7 @@ function busyRender() {
   b.hidden = !BUSY;
   if (!BUSY) return;
   // As the reply to your message: right under the chat it belongs to.
-  const log = document.querySelector(`#asst .pane[data-pane="${BUSY.area}"] .chatlog`);
+  const log = $('xChatLog');
   if (log && b.previousElementSibling !== log) { log.after(b); }
   if (log) log.scrollTop = 1e6;
   // An agent that's gone quiet: say how long, and let you stop waiting.
@@ -184,41 +94,14 @@ function busyRender() {
     q.innerHTML = `No word from your agent for ${quiet} min. It may still be working in its own window, or it may have stopped without answering. <button class="b" type="button">Stop waiting</button>`;
     q.querySelector('button').onclick = async () => { await fetch(U('/studio/agent/stop'), { method: 'POST', body: JSON.stringify({ id: t.id }) }); };
   }
-  $('asstBusyText').textContent = `${BUSY.area !== AREA ? AREA_NAME[BUSY.area] + ': ' : ''}${BUSY.text}`;
+  $('asstBusyText').textContent = BUSY.text;
   $('asstBusySteps').innerHTML = BUSY.steps.map((x) => `<li>${esc(x)}</li>`).join('');
   $('asstBusySteps').scrollTop = 1e6;
 }
 
-// ---- the areas keep to their own work; anything else goes to the coordinator ----
-// A request an area can't do: say so, and offer the coordinator, doing it yourself,
-// or (when it makes sense) doing the area's part on the character you're on.
-const SCOPE = {
-  character: /\b(new|create|make|start|add|another)\b[^.?!]{0,40}\bcharacters?\b|\bcharacters?\b[^.?!]{0,20}\b(called|named)\b|کاراکتر|شخصیت/i,
-  images: /\b(generate|draw me|render|images?|pictures?|illustrations?|concept art|turnaround|reference sheet|model sheet)\b/i,
-};
-async function inScope(area, text) {
-  const name = AREA_NAME[area], here = cur ? cur.name : 'this character';
-  let what = null;
-  if (SCOPE.character.test(text)) what = 'character';
-  else if (area !== 'generate' && SCOPE.images.test(text)) what = 'images';
-  if (!what) return true;
-  const can = { generate: 'make images and style ideas for the character you\'re on', parts: 'change this character\'s drawing', animate: 'change this character\'s animation', behavior: 'change this behavior' }[area];
-  const v = await UI.win({
-    title: what === 'character' ? `${name} can't create a character` : `${name} can't make images`,
-    body: `${name} can only ${can} (${here}).\n\n${what === 'character' ? 'To start a new character, ask under Everything (it can create it and then generate for it), or create one yourself.' : 'Everything can ask Generate for images, or use Generate yourself.'}\n\nOr should ${name} do its part on ${here} instead?`,
-    buttons: [{ label: 'Cancel', value: null }, ...(what === 'character' ? [{ label: 'Create it myself', value: 'manual' }] : []), { label: `Use ${here}`, value: 'here' }, { label: 'Ask under Everything', value: 'coord', primary: true }],
-  });
-  if (v === 'here') return true;
-  if (v === 'manual') newCharacter();
-  if (v === 'coord') { await setArea('any', { follow: false }); $('xChatIn').value = text; $('xChatSend').click(); }
-  return false;
-}
-
 // ---- the coordinator: one chat for the whole project ----
-// It answers with steps (a new character, images from the image provider, a
-// message for an area's assistant) that run here one by one, each shown above
-// and in its area's tab; a connected agent may also do work itself with
-// morshed's tools, which the studio follows as it happens.
+// A connected agent does the work itself with Morshed's tools, and the studio plays each edit
+// where it happens. A paid chat answers with steps, which run here one by one and show the same way.
 const XCHAT = [];
 // A message written here. What you say answers the question that was open.
 function xAdd(m) {
@@ -234,7 +117,7 @@ async function xSync() {
   if (!xLoaded && cur) return; // loadChats brings it
   let l, id; try { const r = await (await fetch(U('/studio/chats'))).json(); l = r.coordinator; id = r.chat; } catch (e) { return; }
   if (!Array.isArray(l)) return;
-  if (id && XID && id !== XID && !(BUSY && BUSY.area === 'any')) XCHAT.length = 0; // another chat was opened, in another window
+  if (id && XID && id !== XID && !(BUSY)) XCHAT.length = 0; // another chat was opened, in another window
   else if (id && XID && id !== XID) return; // an answer is on its way here: it stays until it's in
   XID = id || XID;
   const mine = new Map(XCHAT.filter((m) => m.id).map((m) => [m.id, m])), here = new Set(l.map((m) => m.id));
@@ -246,7 +129,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) xSyn
 window.addEventListener('focus', () => xSync());
 // A question waiting for you, in view while the chat isn't.
 function askCard() {
-  const q = xOpen(), old = $('askCard'), seen = !$('asst').hidden && AREA === 'any';
+  const q = xOpen(), old = $('askCard'), seen = !$('asst').hidden;
   if (!q || seen || q.later) { if (old) old.remove(); return; }
   if (old && old.dataset.id === q.id) return;
   if (old) old.remove();
@@ -256,45 +139,36 @@ function askCard() {
   d.querySelector('.ahead button').onclick = () => { q.later = true; d.remove(); };
   const row = d.querySelector('.mpick'), add = (t, run) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = t; b.onclick = run; row.append(b); };
   for (const ch of q.choices || []) add(ch, () => xAnswer(ch));
-  add((q.choices || []).length ? 'Say something else\u2026' : 'Answer\u2026', () => asstOpen('any', { focus: true }));
+  add((q.choices || []).length ? 'Say something else\u2026' : 'Answer\u2026', () => asstOpen());
   document.body.append(d);
 }
 // ---- the chats: new, earlier ones, archived ----
-// Each area has its own (an area's are the character's you're on); the list shows the area's you're in.
-const chatScope = () => (AREA === 'any' ? { area: 'any' } : AREA === 'behavior' ? { area: 'behavior', character: (typeof BV !== 'undefined' && BV.id) || null } : { area: AREA, character: cur ? cur.name : null });
-const chatNow = () => (AREA === 'any' ? XCHAT : AREA === 'generate' ? GCHATS[cur && cur.dir] : AREA === 'parts' ? PCHATS[cur && cur.name] : AREA === 'animate' ? CHATS[cur && cur.name] : typeof BV !== 'undefined' ? BV.chats[BV.id] : null) || [];
 const chatTitle = (l) => { const m = l.find((x) => x.role === 'you') || l[0]; const t = m ? m.text.replace(/\s+/g, ' ').trim() : ''; return t.length > 70 ? `${t.slice(0, 69)}\u2026` : t || 'New chat'; };
 const chatWhen = (t) => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) }); };
 async function chatMove(act, id) {
-  if (BUSY && BUSY.area === AREA && !(act === 'archive' && id)) { toast('It\u2019s still answering here. Wait for it, or stop it first.'); return; }
+  if (BUSY && !(act === 'archive' && id)) { toast('It\u2019s still answering here. Wait for it, or stop it first.'); return; }
   clearTimeout(chatsTimer);
-  const s = chatScope(), list = chatNow();
   try {
     // What this page holds goes first, so nothing just said is missed.
-    if (s.area === 'any' && list.length) await fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ coordinator: XCHAT, chat: XID }) });
-    const res = await fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ act, id, ...s, messages: s.area === 'any' ? undefined : list }) });
+    if (XCHAT.length) await fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ coordinator: XCHAT, chat: XID }) });
+    const res = await fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ act, id, area: 'any' }) });
     if (!res.ok) throw new Error(await res.text());
     const r = await res.json();
     if (act === 'archive' && id) return chatsDraw(r);
-    if (s.area === 'any') { XCHAT.splice(0, XCHAT.length, ...r.messages); XID = r.id; xHeader(false); }
-    else if (s.area === 'generate') { GCHATS[cur.dir] = r.messages; gHeader(); }
-    else if (s.area === 'parts') { PCHATS[cur.name] = r.messages; pLog(); }
-    else if (s.area === 'animate') { CHATS[cur.name] = r.messages; chatHeader(); }
-    else { BV.chats[BV.id] = r.messages; bChatHeader(); }
-    if (act === 'archive') { chatsDraw(r); toast('Archived. It\u2019s in the list, under Archived.'); } else { chatsShow(false); const box = document.querySelector(`#asst .pane[data-pane="${AREA}"] textarea`); if (box) box.focus(); }
+    XCHAT.splice(0, XCHAT.length, ...r.messages); XID = r.id; xHeader(false);
+    if (act === 'archive') { chatsDraw(r); toast('Archived. It\u2019s in the list, under Archived.'); } else { chatsShow(false); $('xChatIn').focus(); }
   } catch (e) { toast(String(e.message || e)); }
 }
 function chatsShow(on) {
   $('chatList').hidden = !on; $('asstChats').setAttribute('aria-expanded', String(on)); $('asstChats').classList.toggle('on', on);
-  document.querySelectorAll('#asst .pane').forEach((p) => (p.hidden = on || p.dataset.pane !== AREA));
+  document.querySelectorAll('#asst .pane').forEach((p) => (p.hidden = on));
   if (on) chatsLoad();
 }
 async function chatsLoad() {
-  const s = chatScope();
-  try { chatsDraw(await (await fetch(U(`/studio/chats?area=${s.area}${s.character ? `&character=${encodeURIComponent(s.character)}` : ''}`))).json()); } catch (e) { $('chatList').textContent = 'The chats couldn\u2019t be read.'; }
+  try { chatsDraw(await (await fetch(U('/studio/chats?area=any'))).json()); } catch (e) { $('chatList').textContent = 'The chats couldn\u2019t be read.'; }
 }
 function chatsDraw({ chats = [], archived = [] }) {
-  const box = $('chatList'), now = chatNow(), was = box.querySelector('details'), opened = was && was.open; box.innerHTML = '';
+  const box = $('chatList'), now = XCHAT, was = box.querySelector('details'), opened = was && was.open; box.innerHTML = '';
   const btn = (text, title, run, cls = 'b') => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.title = title; b.onclick = run; return b; };
   const row = (c, to) => {
     const d = document.createElement('div'); d.className = `chatrow${c.on ? ' on' : ''}`;
@@ -310,30 +184,21 @@ function chatsDraw({ chats = [], archived = [] }) {
 }
 $('asstChats').onclick = () => chatsShow($('chatList').hidden);
 const xAnswer = (t) => { $('xChatIn').value = t; $('xChatSend').click(); };
-// The chats are kept in the project (source/chats.json per character, the
-// coordinator's in .morshed/), so a reload keeps them and Export carries them.
-let chatsLoaded = {}, chatsTimer = null, xLoaded = false;
+// The conversation is kept in the project, so a reload keeps it.
+let chatsTimer = null, xLoaded = false;
 function saveChats() {
-  if (cur && !chatsLoaded[cur.name]) return;
+  if (!xLoaded && !XCHAT.length) return;
   clearTimeout(chatsTimer);
-  if (!cur) { if (XCHAT.length) chatsTimer = setTimeout(() => fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ coordinator: XCHAT, chat: XID }) }).catch(() => {}), 400); return; }
-  const name = cur.name, dir = cur.dir;
-  chatsTimer = setTimeout(() => fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ character: name,
-    areas: { animate: CHATS[name] || [], generate: GCHATS[dir] || [], parts: PCHATS[name] || [] }, coordinator: xLoaded ? XCHAT : undefined, chat: XID }) }).catch(() => {}), 400);
+  chatsTimer = setTimeout(() => fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ coordinator: XCHAT, chat: XID }) }).catch(() => {}), 400);
 }
 async function loadChats() {
-  if (!cur || chatsLoaded[cur.name]) return;
-  const name = cur.name, dir = cur.dir;
+  if (xLoaded) return;
   try {
-    const r = await (await fetch(U(`/studio/chats?character=${encodeURIComponent(name)}`))).json();
-    const a = r.areas || {};
-    if (!(CHATS[name] || []).length && a.animate) CHATS[name] = a.animate;
-    if (!(GCHATS[dir] || []).length && a.generate) GCHATS[dir] = a.generate;
-    if (!(PCHATS[name] || []).length && a.parts) PCHATS[name] = a.parts;
-    if (!xLoaded) { if (!XCHAT.length && Array.isArray(r.coordinator)) XCHAT.push(...r.coordinator); XID = r.chat || null; xLoaded = true; }
-  } catch (e) { /* an older server: chats stay in this page */ }
-  chatsLoaded[name] = true;
-  try { xHeader(); chatHeader(); gHeader(); pLog(); } catch (e) { /* a drawer not set up yet */ }
+    const r = await (await fetch(U('/studio/chats'))).json();
+    if (!XCHAT.length && Array.isArray(r.coordinator)) XCHAT.push(...r.coordinator);
+    XID = r.chat || null;
+  } catch (e) { /* no server: it stays in this page */ }
+  xLoaded = true; xHeader(false);
 }
 $('hExport').onclick = (e) => {
   if (!cur) return;
@@ -475,6 +340,7 @@ function xHeader(save = true) {
     if (m.note) { const n = document.createElement('div'); n.className = 'mnote'; n.style.cssText = 'font-size:11px;opacity:.7;margin-top:2px'; n.textContent = m.note; d.append(n); }
     const lines = [...(m.changed || []), ...(m.steps || [])];
     if (lines.length) { const p = document.createElement('div'); p.className = 'did'; p.innerHTML = lines.map((x) => `<div>${esc(x)}</div>`).join(''); d.append(p); }
+    if (UNDO.has(m.id)) { const r = document.createElement('div'); r.className = 'mpick'; r.innerHTML = '<button class="b" type="button">Undo this</button>'; r.firstChild.onclick = async () => { const f = UNDO.get(m.id); UNDO.delete(m.id); try { await f(); m.steps = [...(m.steps || []), 'Undone']; } catch (e) { say(String(e.message || e), true); } xHeader(); }; d.append(r); }
     // The images it made or points at: click to look closely (Generate's viewer).
     if ((m.images || []).length) {
       const row = document.createElement('div'); row.className = 'mimgs' + (m.images.length === 1 ? ' one' : '');
@@ -530,15 +396,17 @@ async function tellLeftover() {
   $('xChatIn').value = left.length > 1 ? left.map((x) => `- ${x}`).join('\n') : left[0];
   setTimeout(() => $('xChatSend').click(), 50);
 }
-$('xChatSend').onclick = async () => {
-  const text = $('xChatIn').value.trim(); if (!text) return;
-  if (BUSY && BUSY.area === 'any') return tellWhileBusy(text);
+$('xChatSend').onclick = () => { const text = $('xChatIn').value.trim(); return text ? xSend(text) : undefined; };
+// own: your agent's own next step, not something you said.
+async function xSend(text, { own = false } = {}) {
+  if (BUSY) return tellWhileBusy(text);
   const c = AI && AI.chat;
   if (c && c.kind === 'provider' && $('xChatAsk').checked && !(await UI.confirm(`Send this to ${c.label}?`, `It's one paid request on your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account.`, { ok: 'Send' }))) return;
   const history = XCHAT.filter((m) => m.role !== 'err').map((m) => ({ role: m.role === 'you' ? 'user' : 'assistant', text: m.text })).slice(-8);
   const about = tab === 'moodboard' ? moodSel() : [];
-  xAdd({ role: 'you', text, character: cur ? cur.name : null, ...(about.length ? { images: about.map((r) => ({ dir: '', file: r.id, label: r.note || r.name, board: r.id })) } : {}) }); $('xChatIn').value = '';
-  busyStart('any', c && c.kind === 'agent' ? 'Your agent is thinking…' : `Asking ${c ? c.label : ''}…`); xHeader();
+  if (!own) xAdd({ role: 'you', text, character: cur ? cur.name : null, ...(about.length ? { images: about.map((r) => ({ dir: '', file: r.id, label: r.note || r.name, board: r.id })) } : {}) });
+  if (!own) $('xChatIn').value = '';
+  busyStart(c && c.kind === 'agent' ? 'Your agent is thinking…' : `Asking ${c ? c.label : ''}…`); xHeader();
   try {
     // The motion the user asked the agent to import goes with the first message after.
     const motion = XMOTION; XMOTION = null;
@@ -551,10 +419,12 @@ $('xChatSend').onclick = async () => {
     say(a.actions && a.actions.length ? 'The assistant\'s steps are done.' : '');
   } catch (e) { xAdd({ role: 'err', text: String(e.message || e), character: cur ? cur.name : null }); say('The assistant couldn\'t do it: its chat says why.', true); }
   busyEnd(); xHeader();
+  if (GO_ON.length) return xSend(`Go on with what was waiting for the person\u2019s answer about the view: ${GO_ON.splice(0).join(' ')}`, { own: true });
   tellLeftover();
-};
-function touch(area) { const b = document.querySelector(`#asst .asst-areas button[data-area="${area}"]`); if (b && AREA !== area) b.classList.add('touched'); }
+}
 // The coordinator's steps, one at a time, each shown above and in its tab.
+const UNDO = new Map(); // message -> how to take back what its steps changed
+const GO_ON = []; // your agent's own next step, once you've answered what it needed
 async function runActions(actions, msg) {
   const note = (t) => { msg.steps.push(t); busyStep(t); xHeader(); };
   const views = {}; // what you said about a view the project lacks: for the steps after it too
@@ -570,13 +440,12 @@ async function runActions(actions, msg) {
       } else if (a.do === 'generate') {
         const who = a.character || (cur && cur.name);
         busyText(`Generating ${a.count} image${a.count > 1 ? 's' : ''} for ${who}…`);
-        const gc = await pickByName(who, 'generate'); touch('generate');
+        const gc = await pickByName(who, 'generate');
         if (!gc) throw new Error(`no character called ${who}`);
         await frameReady($('genFrame'), gc.dir);
         const done = new Promise((ok) => { const on = (ev) => { if (ev.source === $('genFrame').contentWindow && ev.data && ev.data.morshed === 'gen-done') { removeEventListener('message', on); ok(ev.data); } }; addEventListener('message', on); });
         $('genFrame').contentWindow.postMessage({ morshed: 'gen-run', dir: gc.dir, prompt: a.prompt, count: a.count, turnaround: '', useRef: !!a.reference, references: Array.isArray(a.references) ? a.references : null }, location.origin);
         const r = await done;
-        (GCHATS[cur.dir] = GCHATS[cur.dir] || []).push({ role: 'you', text: `${a.prompt}` }, r.ok ? { role: 'ai', text: `Made ${r.count} image${r.count === 1 ? '' : 's'} (${r.id}).` } : { role: 'err', text: r.error || 'Nothing was made.' });
         note(r.ok ? `✓ ${r.count} image${r.count === 1 ? '' : 's'} for ${who} (${r.id})` : `✗ images for ${who}: ${r.error || 'nothing was made'}`);
         if (r.ok) { try { const g = ($('genFrame').contentWindow.S.generations || []).find((x) => x.id === r.id); if (g) (msg.images = msg.images || []).push(...g.files.map((f, i) => ({ dir: gc.dir, file: f, label: `${r.id}:${i + 1}`, character: gc.name }))); } catch (e) { /* no pictures */ } }
       } else if (a.do === 'import') {
@@ -601,14 +470,15 @@ async function runActions(actions, msg) {
         $('genFrame').contentWindow.location.reload();
         await partsTo(c.dir);
         note(`✓ ${who}'s ${(used && used.view) || a.view} view is ready to draw over (Parts)`);
-      } else if (a.do === 'ask' && a.area === 'scenarios') {
+      } else if (a.do === 'ask' && a.area === 'scenarios' && !agentOn()) {
         busyText(`Scenarios: ${a.message.slice(0, 60)}…`);
         show('scenarios');
         const fr = $('scFrame');
         for (let i = 0; i < 50 && !(fr.contentWindow && fr.contentWindow.askScript); i++) await new Promise((ok) => setTimeout(ok, 200));
         await new Promise((ok) => setTimeout(ok, 400));
         const r = await fr.contentWindow.askScript(a.name || 'scene', a.message);
-        note(`✓ asked Scenarios: ${(r && r.reply) || a.message.slice(0, 80)}${r && r.scenario ? '; its proposal is on the timeline: Apply or Discard it there' : ''}`);
+        if (r && r.scenario) await AgentPointer.play({ tab: 'scenarios', by: 'mcp', at: Date.now() });
+        note(`✓ Scenarios: ${(r && r.reply) || a.message.slice(0, 80)}`);
       } else if (a.do === 'ask') {
         const who = a.character || (cur && cur.name);
         if (a.area === 'parts' && a.view) {
@@ -616,15 +486,14 @@ async function runActions(actions, msg) {
           if (!a.view) { note(`Nothing was drawn: there\u2019s no ${kindWords(shows)} view, and you didn\u2019t add one`); continue; }
           if (a.view !== shows) a.message += `\n(The person chose to have this drawn as the ${a.view} view.)`;
         }
-        busyText(`${AREA_NAME[a.area]}: ${a.message.slice(0, 60)}…`);
-        await pickByName(who, TAB_OF[a.area]); touch(a.area);
-        const box = { parts: 'pChatIn', animate: 'chatIn', behavior: 'bChatIn' }[a.area], btn = { parts: 'pChatSend', animate: 'chatSend', behavior: 'bChatSend' }[a.area];
-        if (a.area === 'parts') { await pOpen(); if (a.view && [...$('pView').options].some((o) => o.value === a.view)) { $('pView').value = a.view; partsView(a.view); } }
-        $(box).value = a.message;
-        await $(btn).onclick({ fromCoordinator: true });
-        note(`✓ asked ${AREA_NAME[a.area]} (${who}): ${a.message.slice(0, 80)}; its proposal is in its tab`);
+        // Your agent draws it itself, now that it knows the view.
+        if (agentOn()) { GO_ON.push(`${a.message}${who ? ` (${who}${a.view ? `, the ${a.view} view` : ''})` : ''}`); continue; }
+        busyText(`${{ parts: 'Drawing', animate: 'Animating', behavior: 'Changing the behavior' }[a.area] || 'Working'}: ${a.message.slice(0, 60)}…`);
+        const r = await doAsk(a.area, who, a.view, a.message);
+        note(`${r.changed ? '✓' : '\u2013'} ${r.text}`);
+        if (r.undo) { const was = UNDO.get(msg.id); UNDO.set(msg.id, async () => { await r.undo(); if (was) await was(); }); }
       }
-    } catch (e) { note(`✗ ${({ new_character: 'Starting the character', generate: 'Making images', import: 'Importing the image', use: 'Setting up the reference', ask: 'Asking the tab' })[a.do] || 'That step'} didn't work: ${String(e.message || e)}`); }
+    } catch (e) { note(`✗ ${({ new_character: 'Starting the character', generate: 'Making images', import: 'Importing the image', use: 'Setting up the reference', ask: 'That change' })[a.do] || 'That step'} didn't work: ${String(e.message || e)}`); }
   }
 }
 // The view a picture shows. One the project hasn't got is yours to add, or the picture is used for a view there is.
@@ -675,41 +544,33 @@ function frameReady(f, want) {
   });
 }
 $('asst').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.stopPropagation(); asstClose(); } });
-$('chatIn').onkeydown = (e) => sendKey(e, 'chatSend');
-$('chatSend').onclick = async (o) => {
-  const text = $('chatIn').value.trim(); if (!text) return;
-  if (!(o && o.fromCoordinator) && !(await inScope('animate', text))) return;
-  const c = AI.chat;
-  if ($('chatAsk').checked && c.kind === 'provider' && !(await UI.confirm(`Send this to ${c.label}?`, `It's one paid request on your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account.`, { ok: 'Send' }))) return;
-  const log = (CHATS[cur.name] = CHATS[cur.name] || []);
-  const history = log.filter((m) => m.role !== 'err').map((m) => ({ role: m.role === 'you' ? 'user' : 'assistant', text: m.text })).slice(-8);
-  log.push({ role: 'you', text }); $('chatIn').value = ''; chatHeader();
-  $('chatSend').disabled = true; say(`Asking ${c.label}…`);
-  try {
-    const a = await askServer(U(`/studio/${encodeURIComponent(cur.name)}/assist`), { message: text, state: A.state, history });
-    const proposal = { poses: a.poses, inputs: a.inputs };
-    const empty = !Object.keys(a.poses).length && !Object.keys(a.inputs).length;
-    for (const m of log) m.live = false;
-    const msg = { role: 'ai', text: withChanged(a), proposal: empty ? null : proposal, notes: a.notes, live: !empty };
-    log.push(msg);
-    if (a.changed && a.changed.length) await reloadChanged();
-    say(empty ? '' : 'Previewing the proposal: Apply or Discard it.');
-    if (!empty) await previewProposal(proposal);
-    else chatHeader();
-  } catch (e) {
-    log.push({ role: 'err', text: String(e.message || e) }); say('The assistant failed: see the panel.', true); chatHeader();
+// A paid chat's change: worked out from its message, made at once, and played like an agent's.
+// -> {text, changed, undo}
+async function doAsk(area, who, view, message) {
+  const c = await pickByName(who, area); if (!c) throw new Error(`no character called ${who}`);
+  const at = (x) => U(`/studio/${encodeURIComponent(who)}/${x}`), post = async (url, body) => { const r = await fetch(url, { method: 'POST', body: JSON.stringify(body) }); if (!r.ok) throw new Error(await r.text()); return r.json().catch(() => null); };
+  const play = async (steps) => { for (const p of steps.slice(0, 40)) await AgentPointer.play({ character: who, by: 'mcp', at: Date.now(), ...p }); };
+  const said = (a, n) => [a.reply || (n ? 'Done.' : 'Nothing changed.'), ...(a.notes || [])].join(' ');
+  if (area === 'parts') {
+    const a = await askServer(at('parts-assist'), { message, view: view || null, history: [] });
+    if (!a.summary || !a.summary.length) return { text: said(a, 0), changed: false };
+    const was = await (await fetch(at('partset'))).json(), put = async (set, replace) => { await post(at('partset'), { set, ...(replace ? { replace: true } : {}) }); D = null; $('partsFrame').contentWindow.location.reload(); refreshStatus(); };
+    AgentPointer.before(); await put(a.set);
+    await play(a.drawn.map((d) => ({ tab: 'parts', part: d.part, inView: d.view, args: [d.how, d.part] })));
+    return { text: said(a, 1), changed: true, undo: async () => { await put(was, true); } };
   }
-};
-// An agent may change the files itself and say so in "changed": show it in its
-// answer, and reload the character so the studio shows the new state (Versions undoes it).
-const withChanged = (a) => (a.reply || '(no reply)') + (a.changed && a.changed.length ? `\n\nChanged in the files (Versions undoes it):\n${a.changed.map((x) => `• ${x}`).join('\n')}` : '');
-async function reloadChanged() {
-  D = null; version++;
-  try { $('partsFrame').contentWindow.location.reload(); } catch (e) { /* not open */ }
-  if (typeof BV !== 'undefined') BV.char = null;
-  await loadChars(); refreshStatus();
-  const t = document.querySelector('nav button.on');
-  if (t && ['animate', 'parts', 'rig'].includes(t.dataset.tab)) show(t.dataset.tab);
+  if (area === 'animate') {
+    if (!D) await loadChar();
+    const a = await askServer(at('assist'), { message, state: A.state, history: [] }), names = Object.keys(a.poses || {});
+    if (!names.length && !Object.keys(a.inputs || {}).length) return { text: said(a, 0), changed: false };
+    const was = snapshot(); AgentPointer.before(); hist().past.push(was); hist().future = [];
+    try { await post(at('apply-anim'), { proposal: { poses: a.poses, inputs: a.inputs } }); } catch (e) { hist().past.pop(); throw e; }
+    if (names[0]) A.state = names[0];
+    await reloadAnim(); refreshStatus();
+    await play(names.flatMap((s) => { const ps = Object.keys(a.poses[s].parts || {}); return ps.length ? ps.map((part) => ({ tab: 'animate', state: s, part, args: ['key', s, part] })) : [{ tab: 'animate', state: s, args: ['new-state', s] }]; }));
+    return { text: said(a, 1), changed: true, undo: async () => { const c2 = await pickByName(who, 'animate'); if (c2) await saveEdits(JSON.parse(was), { record: true }); } };
+  }
+  const r = await window.behaviorAsk(message); return { text: said(r, r.changed), changed: r.changed, undo: r.undo };
 }
 async function previewProposal(prop) {
   // The server merges it into the saved edits (ops.js mergeAnim), as Apply would.
@@ -722,13 +583,3 @@ async function previewProposal(prop) {
   A.sel.clear(); A.t = 0; A.playing = true;
   animate();
 }
-async function applyProposal(m) {
-  m.live = false; m.applied = true;
-  // Merged and written by the server (ops.js), the same as morshed ask animate --apply.
-  hist().past.push(snapshot()); hist().future = [];
-  const r = await fetch(U(`/studio/${encodeURIComponent(cur.name)}/apply-anim`), { method: 'POST', body: JSON.stringify({ proposal: m.proposal }) });
-  if (!r.ok) { hist().past.pop(); say(await r.text(), true); }
-  await reloadAnim(); refreshStatus();
-  if (r.ok) say('Applied. Undo takes it back; every tab follows.');
-}
-async function discardProposal(m) { m.live = false; await reloadAnim(); say('Discarded.'); }

@@ -1,106 +1,8 @@
-// The Parts tab's assistant.
+// The studio's side of the Parts tab: opening it, what it saved, the view it shows, and asking about a part.
 // One of the studio page's scripts (studio.html loads them in order; they share their names).
-// ---- the Parts assistant ----------------------------------------------------------
-const PCHATS = {}; // per character, this page session
-const PHIST = {}; // per character: snapshots of the parts edits before each Apply
-let PPROP = null;
+let PARTS_VIEW = null; // the view Parts is showing
 const partsView = (v) => { try { $('partsFrame').contentWindow.postMessage({ morshed: 'show-view', view: v }, location.origin); } catch (e) { /* not open */ } };
-async function pOpen() {
-  if (!D) await loadChar();
-  if (!D) return;
-  const keep = $('pView').value;
-  $('pView').innerHTML = ''; for (const v of D.views) $('pView').add(new Option(viewLabel(v), v));
-  $('pView').onchange = () => partsView($('pView').value);
-  if (D.views.includes(keep)) $('pView').value = keep;
-  const c = AI && AI.chat;
-  $('pChatWho').innerHTML = !c ? '' : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
-    : c.kind === 'command' ? 'Uses your project\'s chat command.'
-    : c.ready ? `${esc(c.label)}: it sees this view's parts (and the reference image), and proposes moves, recolours, splits (paths moved out of a part, exactly as drawn), redrawn parts and new parts or expressions. Each message is one paid request; nothing changes until you Apply. Saved as part edits; the drawing code stays as it is.`
-    : `<b>No ${esc(keyWords(c.needs).replace(/^an? /, ''))} yet.</b> Add one in the <a href="#" onclick="PROJECT_AT='assistant';show('project');return false">Project tab</a>.`;
-  $('pChatSend').disabled = !c || (c.kind === 'provider' && !c.ready);
-  pLog();
-}
-function pLog() {
-  saveChats();
-  const log = $('pChatLog'); log.innerHTML = '';
-  for (const m of PCHATS[cur.name] || []) {
-    const d = document.createElement('div'); d.className = 'msg ' + m.role; d.textContent = m.text;
-    if (m.summary) { const p = document.createElement('div'); p.className = 'prop'; p.style.whiteSpace = 'pre-wrap'; p.textContent = m.summary.join('\n') + (m.notes && m.notes.length ? `\n(${m.notes.join('; ')})` : ''); d.append(p); }
-    if (m.live) {
-      const row = document.createElement('div'); row.className = 'row';
-      row.innerHTML = '<button class="b primary">Apply</button><button class="b">Discard</button>';
-      row.children[0].onclick = () => pApply(m); row.children[1].onclick = () => pDiscard(m); d.append(row);
-    } else if (m.applied) { const u = document.createElement('div'); u.className = 'row'; u.innerHTML = '<span class="hint">Applied.</span><button class="b">Undo</button>'; u.children[1].onclick = pUndo; d.append(u); }
-    log.append(d);
-  }
-  log.scrollTop = log.scrollHeight;
-}
-// The proposal drawn as the parts editor places parts, over the reference.
-async function pDraw(prop, view = prop.view, { drafting = null, words = null, still = false } = {}) {
-  const turn = ++PSHOW, who = cur;
-  const shot = (prop.previews || {})[view] || prop.preview, vs = Object.keys(prop.previews || {});
-  $('pPrevViews').style.display = vs.length < 2 ? 'none' : ''; $('pPrevViews').innerHTML = '';
-  for (const v of vs) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (v === view ? ' on' : ''); b.textContent = viewLabel(v); b.setAttribute('aria-pressed', v === view); b.onclick = () => pDraw(prop, v, { still: true }); $('pPrevViews').append(b); }
-  for (const b of [$('pPrevYes'), $('pPrevNo')]) b.hidden = !!drafting; // it isn't finished
-  const m = () => (PCHATS[cur.name] || []).find((x) => x.live && x.prop === prop);
-  $('pPrevYes').onclick = () => { PSHOW++; const x = m(); if (x) pApply(x); }; $('pPrevNo').onclick = () => { PSHOW++; const x = m(); if (x) pDiscard(x); else $('pPreview').hidden = true; };
-  const id = encodeURIComponent(cur.dir);
-  let ref = null;
-  try { ref = await (await fetch(U(`/edit/${id}/reference.json`))).json(); } catch (e) { /* none */ }
-  if (turn !== PSHOW || cur !== who) return;
-  const [W, H] = (ref && ref.stage) || [700, 1000], under = ref && ((ref.views || {})[view] || (!ref.views && ref.image)); // this view's own picture
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
-  if (under) svg += `<image href="${U(`/edit/${id}/${encodeURI(under)}`)}" x="${(ref.offset || [0, 0])[0]}" y="${(ref.offset || [0, 0])[1]}" opacity="0.3"/>`;
-  const fresh = new Set(still || !pPlays() ? [] : Object.keys(shot.svgs).filter((f) => DRAWN.get(f) !== shot.svgs[f]));
-  for (const e of shot.entries) {
-    const f = e[0].split('|').pop(), [w, h] = shot.sizes[f] || [0, 0];
-    if (!w) continue;
-    const [sx, sy] = Array.isArray(e[3]) ? e[3] : [e[3] ?? 1, e[3] ?? 1];
-    const href = shot.svgs[f] ? 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(shot.svgs[f]))) : U(`/edit/${id}/${f}.svg?t=${Date.now()}`);
-    const changed = !!shot.svgs[f] || prop.set.parts.parts[f];
-    svg += `<g data-part="${esc(f)}"${changed ? ` class="chg"${fresh.has(f) ? ' style="opacity:0"' : ''}` : drafting ? ' style="opacity:.12"' : ''} transform="translate(${e[1] + w / 2} ${e[2]}) scale(${sx} ${sy}) rotate(${e[4] || 0}) translate(${-w / 2} 0)"><image href="${href}" width="${w}" height="${h}"/>${changed && !drafting ? `<rect width="${w}" height="${h}" fill="none" style="stroke:var(--accent)" stroke-dasharray="6 4" stroke-width="2"/>` : ''}</g>`;
-  }
-  $('pPrevArt').innerHTML = svg + '</svg>';
-  $('pPrevTitle').textContent = drafting ? `Drawing (${viewLabel(view)}): ${prop.count} part${prop.count === 1 ? '' : 's'} so far` : `The assistant's proposal (${viewLabel(view)}; changed parts are outlined)`;
-  $('pPreview').hidden = false;
-  await pTrace(turn, shot, fresh, words);
-}
-// Each new part is drawn where it goes, one after the other, with the assistant's pointer on it: as it
-// sends them, and, for what hadn't been shown by then, when the whole drawing is in.
-let PSHOW = 0; // the showing under way: another one, Apply or Discard ends it
-const DRAWN = new Map(); // what of this request's drawing has been shown
-const pPlays = () => tab === 'parts' && !document.hidden && AgentPointer.pace() !== 'instant' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-async function pTrace(turn, shot, fresh, words) {
-  const gs = [...$('pPrevArt').querySelectorAll('g.chg')].filter((g) => fresh.has(g.dataset.part));
-  const ms = (AgentPointer.pace() === 'slow' ? 1.8 : 1) * (gs.length > 24 ? 260 : gs.length > 8 ? 400 : 620);
-  for (const g of gs) {
-    if (turn !== PSHOW) return;
-    const part = g.dataset.part;
-    if (pPlays()) await AgentPointer.draw(g, ms, { tab: 'parts', character: cur.name, part, words: `drawing ${words && words.parts.includes(part) ? words.text : labelWords(part)}`, by: 'mcp' });
-    g.style.opacity = ''; g.style.clipPath = '';
-    if (turn === PSHOW) DRAWN.set(part, shot.svgs[part]);
-  }
-}
 const labelWords = (p) => (D && D.labels && D.labels[p] ? D.labels[p].label : p.replace(/_/g, ' ')).toLowerCase();
-// The finished drawing: what's new in each view, then the view it was asked for.
-async function pShow(prop) {
-  const vs = Object.keys(prop.previews || {}), fresh = (v) => Object.entries(prop.previews[v].svgs).some(([f, s]) => prop.previews[v].entries.some((e) => e[0].split('|').pop() === f) && DRAWN.get(f) !== s);
-  for (const v of [...vs.filter((x) => x !== prop.view), prop.view]) {
-    if (v !== prop.view && !(pPlays() && fresh(v))) continue;
-    const t = PSHOW + 1; await pDraw(prop, v); if (PSHOW !== t) return; // you chose a view, or Apply or Discard
-  }
-}
-// Your agent sent parts as it draws: they join the ones on the stage.
-let ASKED_PARTS = 0, DRAFTS = Promise.resolve();
-function pDrafted(c) { DRAFTS = DRAFTS.then(() => pDraft(c)).catch(() => {}); return DRAFTS; }
-async function pDraft(c) {
-  if (!ASKED_PARTS || !cur || cur.name !== c.character) return; // another window's, or you went to another character
-  if (tab !== 'parts' && !stayHere(c.character, { tab: 'parts', character: c.character })) await show('parts');
-  const r = await fetch(U(`/studio/${encodeURIComponent(cur.name)}/parts-draft?task=${encodeURIComponent(c.task)}`)); if (!r.ok) return;
-  const d = await r.json(); if (!d || !ASKED_PARTS) return;
-  const has = (v) => d.previews[v].entries.some((e) => { const f = e[0].split('|').pop(); return c.parts.includes(f) && DRAWN.get(f) !== d.previews[v].svgs[f]; });
-  for (const v of Object.keys(d.previews).filter(has)) { if (!ASKED_PARTS) return; await pDraw(d, v, { drafting: true, words: c.words ? { text: c.words.replace(/^(drawing|adding|shaping|making)\s+/i, ''), parts: c.parts } : null }); }
-}
 // Open the Parts tab on a character, redrawn once it's visible (a hidden frame has no size).
 async function partsTo(dir) {
   D = null;
@@ -139,61 +41,18 @@ addEventListener('message', (ev) => {
 // The view Parts shows: the assistant works on the same one.
 addEventListener('message', (ev) => {
   if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'view-shown') return;
+  PARTS_VIEW = ev.data.view;
   const w = WANT_VIEW;
   if (w && cur && w.who === cur.dir && Date.now() < w.until && !ev.data.picked && ev.data.view !== w.view) { partsView(w.view); return; }
   const want = seenView(); // it just opened: on the view you were looking at
   if (!ev.data.picked && want && want !== ev.data.view) return partsView(want);
   if (ev.data.picked) { if (w && ev.data.view !== w.view) WANT_VIEW = null; sawView(ev.data.view); }
-  if ([...$('pView').options].some((o) => o.value === ev.data.view)) $('pView').value = ev.data.view;
 });
 addEventListener('message', async (ev) => {
   if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'ask-part') return;
-  await asstOpen('parts', { focus: false });
-  const part = String(ev.data.part || '');
-  if (ev.data.view && [...$('pView').options].some((o) => o.value === ev.data.view)) $('pView').value = ev.data.view;
-  if (part && !$('pChatIn').value.includes(part)) $('pChatIn').value = `${part}: ` + $('pChatIn').value;
-  $('pChatIn').focus();
+  const part = String(ev.data.part || ''), view = ev.data.view && D && D.views.length > 1 ? viewLabel(ev.data.view) : '';
+  await asstOpen({ text: part ? `${labelOf(part)}${view ? ` (${view})` : ''}: ` : '' });
 });
-$('pChatIn').onkeydown = (e) => sendKey(e, 'pChatSend');
-$('pChatSend').onclick = async (o) => {
-  const text = $('pChatIn').value.trim(); if (!text) return;
-  if (!(o && o.fromCoordinator) && !(await inScope('parts', text))) return;
-  const c = AI.chat;
-  if ($('pChatAsk').checked && c.kind === 'provider' && !(await UI.confirm(`Send this to ${c.label}?`, `It's one paid request on your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account.`, { ok: 'Send' }))) return;
-  const log = (PCHATS[cur.name] = PCHATS[cur.name] || []);
-  const history = log.filter((m) => m.role !== 'err').map((m) => ({ role: m.role === 'you' ? 'user' : 'assistant', text: m.text })).slice(-8);
-  log.push({ role: 'you', text }); $('pChatIn').value = ''; pLog();
-  $('pChatSend').disabled = true; say(`Asking ${c.label}…`); DRAWN.clear(); ASKED_PARTS++;
-  try {
-    const a = await askServer(U(`/studio/${encodeURIComponent(cur.name)}/parts-assist`), { message: text, view: $('pView').value, history });
-    for (const m of log) m.live = false;
-    const has = a.summary && a.summary.length;
-    const msg = { role: 'ai', text: withChanged(a), summary: has ? a.summary : null, notes: a.notes, live: !!has, prop: a };
-    log.push(msg); PPROP = has ? a : null;
-    if (a.changed && a.changed.length) await reloadChanged();
-    if (has) { ASKED_PARTS = 0; pShow(a); say('Previewing the proposal: Apply or Discard it.'); } else { $('pPreview').hidden = true; say(''); }
-  } catch (e) { log.push({ role: 'err', text: String(e.message || e) }); say('The assistant failed: see the panel.', true); if (!PPROP) $('pPreview').hidden = true; }
-  ASKED_PARTS = 0; $('pChatSend').disabled = false; pLog();
-};
-async function pApply(m) {
-  const id = encodeURIComponent(cur.name);
-  const before = await (await fetch(U(`/studio/${id}/partset`))).json();
-  const r = await fetch(U(`/studio/${id}/partset`), { method: 'POST', body: JSON.stringify({ set: m.prop.set }) });
-  if (!r.ok) return say(await r.text(), true);
-  (PHIST[cur.name] = PHIST[cur.name] || []).push(before);
-  m.live = false; m.applied = true; PPROP = null; $('pPreview').hidden = true;
-  $('partsFrame').contentWindow.location.reload(); D = null; refreshStatus(); pLog();
-  say('Applied to the parts edits. every tab follows.');
-}
-async function pUndo() {
-  const h = PHIST[cur.name] || [];
-  if (!h.length) return say('Nothing to undo.');
-  const r = await fetch(U(`/studio/${encodeURIComponent(cur.name)}/partset`), { method: 'POST', body: JSON.stringify({ set: h.pop(), replace: true }) });
-  if (!r.ok) return say(await r.text(), true);
-  for (const m of PCHATS[cur.name] || []) if (m.applied) m.applied = false;
-  $('partsFrame').contentWindow.location.reload(); D = null; refreshStatus(); pLog(); say('Undone.');
-}
-function pDiscard(m) { m.live = false; PPROP = null; $('pPreview').hidden = true; pLog(); say('Discarded.'); }
 
 // Expressions (Animate): each group (mouth, eyes…, a part's shape variants) is
 // one layer whose Shape is keyed like any property: one shape held through the

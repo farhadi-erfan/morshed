@@ -19,6 +19,7 @@ const READ_ARGS = { morshed_moodboard: ['', 'list'], morshed_versions: ['', 'lis
 function isWrite(tool, args) {
   if (READ_TOOLS.has(tool) || tool === 'morshed_unplanned') return false;
   if (tool === 'morshed_project') return ['set', 'remove', 'start'].includes(args && args.action);
+  if (tool === 'morshed_draw') return !(args && args.look);
   if (tool === 'morshed_labels') return ['label', 'rekey'].includes(args && args.action);
   if (tool === 'morshed_history') return ['undo', 'back'].includes(args && args.action);
   if (tool === 'morshed_files') return (args && args.action) === 'save'; // open, status and close don't change the project
@@ -121,7 +122,7 @@ const PLAY_MS = 7000;
 // then stop, and the studio catches up.
 // A new character, a picture brought in, an asset: each is shown before the next, however many
 // there are (they come from a script, a few a second, and would only look like tabs flickering).
-const PLAYED = /_(parts|rig|anim|animate|behavior|scenario|new_character|source|reference|assets|moodboard)$/, BRIEF = /_(new_character|source|reference|assets|moodboard)$/, MANY = 8;
+const PLAYED = /_(parts|draw|rig|anim|animate|behavior|scenario|new_character|source|reference|assets|moodboard|project)$/, BRIEF = /_(new_character|source|reference|assets|moodboard|project)$/, MANY = 8;
 function patience(root) {
   const last = ST.get(root, LAST); if (last && BRIEF.test(last.tool || '')) return Date.now() + 3000;
   let n = 0;
@@ -157,7 +158,9 @@ function record(root, tool, args, ok) {
   if (!isWrite(tool, args)) return;
   const a = tool === 'morshed_project' ? [args.action, ...Object.keys(args.settings || {})] : (args && args.args) || [], at = Date.now();
   // Every edit, for the studio to play one after the other (agent.last is only the newest).
-  if (ok && !/^morshed_(generate|agent_)/.test(tool)) try { ST.logAdd(root, { at, type: 'did', tool, character: typeof args.character === 'string' ? args.character : /_(new_character|import)$/.test(tool) && typeof args.name === 'string' ? args.name.toLowerCase() : null, ...(tool === 'morshed_source' && args.step ? { step: String(args.step) } : {}), target: typeof args.target === 'string' ? args.target : null, args: a.slice(0, 14).map((x) => String(x).slice(0, 80)), by: 'mcp' }); } catch (e) { /* read-only */ }
+  // A drawing: each part of it is its own step, in the view it's in.
+  if (ok && tool === 'morshed_draw') for (const d of args.drawn || []) try { ST.logAdd(root, { at, type: 'did', tool: 'morshed_parts', character: args.character, args: [d.how, d.part], view: d.view, by: 'mcp' }); } catch (e) { /* read-only */ }
+  if (ok && !/^morshed_(generate|agent_|draw$)/.test(tool)) try { ST.logAdd(root, { at, type: 'did', tool, character: typeof args.character === 'string' ? args.character : /_(new_character|import)$/.test(tool) && typeof args.name === 'string' ? args.name.toLowerCase() : null, ...(tool === 'morshed_source' && args.step ? { step: String(args.step) } : {}), target: typeof args.target === 'string' ? args.target : null, args: a.slice(0, 14).map((x) => String(x).slice(0, 80)), by: 'mcp' }); } catch (e) { /* read-only */ }
   for (const v of (ok && args && Array.isArray(args.added) && args.added) || []) if (!v.failed) try { ST.logAdd(root, { at, type: 'did', tool: 'morshed_rig', character: v.character, args: ['view', 'add', v.view], by: 'mcp' }); } catch (e) { /* a read-only project */ }
   try {
     ST.set(root, LAST, {

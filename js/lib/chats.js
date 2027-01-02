@@ -19,7 +19,7 @@ function titleOf(messages) {
   return t.length > 70 ? `${t.slice(0, 69).trimEnd()}…` : t || 'New chat';
 }
 const currentId = (root) => read(root).current; // the whole project's open chat
-const mine = (c, area, character) => c.area === area && (area === 'any' || (c.character || null) === (character || null));
+const mine = (c, area, character) => area === 'any' || (c.area === area && (c.character || null) === (character || null));
 const row = ({ messages, ...c }) => ({ ...c, count: (messages || []).length });
 function list(root, { area = 'any', character = null } = {}) {
   const all = read(root).list.filter((c) => mine(c, area, character)).map(row).sort((a, b) => b.updated - a.updated);
@@ -54,4 +54,13 @@ function addTo(root, id, join) {
   change(root, (v) => { const c = v.list.find((x) => x.id === id); if (c) { c.messages = join(c.messages || []); c.updated = Math.max(c.updated || 0, ...c.messages.map((m) => m.at || 0)); } });
 }
 
-module.exports = { titleOf, currentId, list, move, addTo };
+// The tabs had chats of their own once: what was said in them is in the list, once each.
+// chats: [{character, area, messages}]
+function gather(root, chats) {
+  const done = new Set(ST.get(root, 'chats.gathered', []) || []), fresh = chats.filter((c) => (c.messages || []).length && !done.has(`${c.character}/${c.area}`));
+  if (!fresh.length) return;
+  change(root, (v) => { for (const c of fresh) { const at = c.messages.map((m) => m && m.at).filter(Boolean); v.list.push({ id: newId() + v.list.length, area: c.area, character: c.character, title: titleOf(c.messages), at: at[0] || Date.now(), updated: at[at.length - 1] || Date.now(), archived: true, messages: c.messages }); } });
+  ST.set(root, 'chats.gathered', [...done, ...fresh.map((c) => `${c.character}/${c.area}`)]);
+}
+
+module.exports = { gather, titleOf, currentId, list, move, addTo };

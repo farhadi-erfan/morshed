@@ -113,7 +113,7 @@ async function generate(ctx, { character, prompt, count = 1, provider, model, re
   // A command set as `generate` in the config runs as configured; else a provider.
   const own = !provider && S.generator(c.dir).command;
   // An agent's pictures: the studio is at the Generate tab while they're made.
-  if (ctx.by === 'mcp') record(ctx.root, { type: 'show', tab: 'generate', character: c.name, making: count, by: 'mcp' });
+  if (ctx.by === 'mcp') record(ctx.root, { type: 'show', tab: 'generate', character: c.name, making: count, prompt: String(prompt || '').slice(0, 300), by: 'mcp' });
   const g = await S.generate(c.dir, { prompt, count, reference, turnaround, model, agent, provider: agent || own ? provider : providerFor(c.dir, provider) });
   record(ctx.root, { type: 'generated', character: c.name, dir: c.rel, id: g.id, count: g.files.length, provider: g.provider, by: ctx.by });
   return g;

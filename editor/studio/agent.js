@@ -29,9 +29,9 @@ function assistantWho(task) {
   else { who.classList.remove('busy'); aiLabel(); }
 }
 let AGL = null, AGL_AT = null; // AGL_AT: the last call already seen (null before the first message)
-const TOOL_TAB = { morshed_anim: 'animate', morshed_parts: 'parts', morshed_rig: 'rig', morshed_behavior: 'behavior' }; // the rest follow their change (onChange)
+const TOOL_TAB = { morshed_draw: 'parts', morshed_anim: 'animate', morshed_parts: 'parts', morshed_rig: 'rig', morshed_behavior: 'behavior' }; // the rest follow their change (onChange)
 // What the agent is doing, in words: "animating cat" rather than its raw tool call.
-const TOOL_WORDS = { anim: 'animating', parts: 'editing parts of', rig: 'rigging', build: 'building', behavior: 'editing the behavior of', render_frame: 'looking at', verify: 'checking', status: 'checking', generate: 'making images for', reference: 'setting up a reference for', new_character: 'starting', source: 'working on images for', project: 'changing the project settings', moodboard: 'putting pictures on the moodboard', assets: 'sorting the assets', scenario: 'editing the scenario', import: 'importing', export: 'exporting' };
+const TOOL_WORDS = { draw: 'drawing', anim: 'animating', parts: 'editing parts of', rig: 'rigging', build: 'building', behavior: 'editing the behavior of', render_frame: 'looking at', verify: 'checking', status: 'checking', generate: 'making images for', reference: 'setting up a reference for', new_character: 'starting', source: 'working on images for', project: 'changing the project settings', moodboard: 'putting pictures on the moodboard', assets: 'sorting the assets', scenario: 'editing the scenario', import: 'importing', export: 'exporting' };
 function agentWhat(l) {
   if (!l) return '';
   const name = l.character || l.target || '', who = name ? charLabel(name) : '';
@@ -51,9 +51,9 @@ function pointAt(l) {
   if (!t || l.tool === 'morshed_generate') return null; // pictures say more in their own change
   const who = () => charLabel(character || ''), file = (v) => String(v || '').split(/[\\/]/).pop().replace(/\.\w+$/, '');
   if (l.tool === 'morshed_new_character') return { tab: t, character, by: 'mcp', words: `making ${who()}`, args: a };
-  if (l.tool === 'morshed_source') return { tab: t, character, by: 'mcp', words: { import: `bringing in ${who()}\u2019s picture`, choose: `choosing a picture for ${who()}` }[l.step || a[0]] || `working on ${who()}\u2019s pictures`, args: a };
+  if (l.tool === 'morshed_source') return { tab: t, character, by: 'mcp', words: { import: `bringing in ${who()}\u2019s picture`, choose: `choosing a picture for ${who()}` }[l.step || a[0]] || `working on ${who()}\u2019s pictures`, step: l.step || a[0], args: a };
   if (l.tool === 'morshed_assets') return { tab: t, character: null, by: 'mcp', words: a[0] === 'add' ? `adding ${file(a[1]) || 'a picture'} to the assets` : 'sorting the assets', args: a };
-  return { tab: l.tool === 'morshed_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}), args: a };
+  return { tab: l.tool === 'morshed_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(l.view && t === 'parts' ? { inView: l.view } : {}), ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}), args: a };
 }
 async function agentLive(a) {
   const was = AGL;
@@ -99,13 +99,14 @@ $('agentBack').onclick = async () => {
   await agentShow(c ? { ...m, character: c.name } : m);
 };
 // Why the studio shouldn't move by itself just now: you're in the middle of something here.
+// (Talking to the assistant isn't that: it's what it's waiting for.)
 let TOUCHED = 0, LOOKED = 0; // LOOKED: when you last went to a tab or character yourself
 {
-  const mark = (w) => { for (const e of ['pointerdown', 'keydown', 'wheel']) w.addEventListener(e, (ev) => { if (!ev.isTrusted || (ev.target.closest && ev.target.closest('#goOn, #agentBack, #agentPause'))) return; TOUCHED = Date.now(); if (ev.type !== 'wheel' && ev.target.closest && ev.target.closest('[data-tab], #char')) LOOKED = TOUCHED; }, { capture: true, passive: true }); };
+  const mark = (w) => { for (const e of ['pointerdown', 'keydown', 'wheel']) w.addEventListener(e, (ev) => { if (!ev.isTrusted || (ev.target.closest && ev.target.closest('#goOn, #agentBack, #agentPause, #asst, #askCard'))) return; TOUCHED = Date.now(); if (ev.type !== 'wheel' && ev.target.closest && ev.target.closest('[data-tab], #char')) LOOKED = TOUCHED; }, { capture: true, passive: true }); };
   mark(window);
   // You went to another tab or character: the agent waits there and then.
   for (const e of ['click', 'keydown', 'change']) window.addEventListener(e, (ev) => {
-    if (!ev.isTrusted || (ev.target.closest && ev.target.closest('#goOn, #agentBack, #agentPause'))) return;
+    if (!ev.isTrusted || (ev.target.closest && ev.target.closest('#goOn, #agentBack, #agentPause, #asst, #askCard'))) return;
     const was = tab + '|' + (cur && cur.dir);
     setTimeout(() => { if (tab + '|' + (cur && cur.dir) !== was) { TOUCHED = LOOKED = Date.now(); holdAgent(); } }, 60);
   }, { capture: true });

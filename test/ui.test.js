@@ -61,12 +61,10 @@ const uijs = read('ui.js');
 assert.ok(/function trap\(e, root\)/.test(uijs) && /e\.key === 'Tab'\) trap\(e, d\)/.test(uijs), 'UI.win keeps the focus inside');
 assert.ok(!studio.includes('id="dlg"') && !studio.includes('id="aForm"') && !studio.includes('showModal'), 'the studio has no windows of its own');
 assert.ok(/UI\.form\(\{\s*title: 'New animation'/.test(studio) && /UI\.form\(\{\s*title: 'New character'/.test(studio) && /UI\.menu\(x, y,/.test(studio), 'New state, New character and the keyframe menu are the shared ones');
-// One assistant, opened from the header on every tab: a docked window with an
-// area for each step, and the header names the AI once (no other AI labels).
+// One assistant with one conversation, opened from the header on every tab (no other chats, areas or AI labels).
 assert.ok(/<aside id="asst" class="dock"[^>]*>\s*<div class="wbar">/.test(studio), 'the assistant: a docked window');
 assert.ok(/<button[^>]*id="asstBtn"[^>]*aria-controls="asst"/.test(studio.split('<main>')[0]), 'the assistant opens from the header');
-for (const a of ['generate', 'parts', 'animate', 'behavior', 'any']) assert.ok(studio.includes(`data-area="${a}"`) && studio.includes(`data-pane="${a}"`), `assistant area ${a}`);
-for (const id of ['chatIn', 'pChatIn', 'bChatIn', 'gChatIn', 'xChatIn']) assert.ok(new RegExp(`<aside id="asst"[\\s\\S]*id="${id}"[\\s\\S]*</aside>`).test(studio), `${id} is in the assistant`);
+assert.ok(/<aside id="asst"[\s\S]*id="xChatIn"[\s\S]*<\/aside>/.test(studio) && !/data-area=|id="(chatIn|pChatIn|bChatIn|gChatIn|pPreview)"/.test(studio), 'one conversation');
 assert.ok(!/id="(chatOpen|bChatOpen|aiWho|agentWho|chat|pchat|bchat)"/.test(studio), 'no per-tab assistants or extra AI labels');
 assert.ok(studio.includes('<div class="wbar"><span class="wtitle">Timing table'), 'the timing table has the title bar');
 

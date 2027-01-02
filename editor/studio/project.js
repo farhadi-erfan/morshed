@@ -265,7 +265,7 @@ function unplannedSection() {
     try {
       await load({ method: 'POST', body: JSON.stringify({ id: e.id, state: b.dataset.set }) });
       // The assistant that asked carries on with your answer.
-      if (b.dataset.set === 'once' && AI && AI.chat && AI.chat.kind === 'agent') { await asstOpen('any'); $('xChatIn').value = `Yes, do this by hand, this once: ${e.need}`; $('xChatSend').click(); }
+      if (b.dataset.set === 'once' && AI && AI.chat && AI.chat.kind === 'agent') { await asstOpen(); $('xChatIn').value = `Yes, do this by hand, this once: ${e.need}`; $('xChatSend').click(); }
     } catch (x) { toast(x.message); }
   });
   sec.innerHTML = '<p class="hint">Loading\u2026</p>';
@@ -454,7 +454,7 @@ async function approvedPicture({ from, src, dir = null }) {
   await pickByName(j.name, 'generate'); say('');
   try { await frameReady($('genFrame'), cur.dir); $('genFrame').contentWindow.setView('chosen'); } catch (e) { /* it opens on the gallery */ }
   // It starts as the starter figure: drawing it from the picture is the next thing to ask for.
-  if (AI && AI.chat && AI.chat.ready) { await asstOpen('any'); $('xChatIn').value = `Draw ${charLabel(j.name)} from the chosen picture.`; $('xChatIn').focus(); toast(`${charLabel(j.name)} is made. Send the message to have it drawn from the picture.`); }
+  if (AI && AI.chat && AI.chat.ready) { await asstOpen(); $('xChatIn').value = `Draw ${charLabel(j.name)} from the chosen picture.`; $('xChatIn').focus(); toast(`${charLabel(j.name)} is made. Send the message to have it drawn from the picture.`); }
   else toast(`${charLabel(j.name)} is made. Draw it over the picture in Parts.`);
   return 'new';
 }

@@ -146,7 +146,7 @@ addEventListener('DOMContentLoaded', boot);
 addEventListener('DOMContentLoaded', () => {
   const b = $('asstEffort'); if (!b) return;
   effortShow();
-  b.onclick = () => { const all = ['low', 'medium', 'high'], n = all[(all.indexOf(effortOf(AREA)) + 1) % 3]; try { localStorage.setItem('rk-effort-' + AREA, n); } catch (e) { /* private mode */ } effortShow(); };
+  b.onclick = () => { const all = ['low', 'medium', 'high'], n = all[(all.indexOf(effortOf()) + 1) % 3]; try { localStorage.setItem('rk-effort', n); } catch (e) { /* private mode */ } effortShow(); };
 });
 
 // ---- the header's undo and redo work on the open tab; panels resize ------------------

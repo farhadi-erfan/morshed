@@ -16,15 +16,13 @@ const BV = {
   sel: null, // {node} | {edge: index}
   view: { x: 0, y: 0, k: 1 },
   connecting: false,
-  prop: null, // the assistant's proposal being shown
   run: null, // the preview runner
   live: null, fired: null,
   arts: {}, // actor -> art (for the preview)
-  chats: {},
 };
 const NW = 150, NH = 48;
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const shown = () => BV.prop || BV.doc;
+const shown = () => BV.doc;
 
 async function behaviorTab() {
   say('');
@@ -67,7 +65,7 @@ async function bOpen(id) {
   if (!f) return;
   BV.id = id; $('bFile').value = id;
   BV.doc = clone(f.doc || { 'morshed-behavior': 1, actors: f.actors.slice(0, 1), nodes: {}, edges: [] });
-  BV.past = []; BV.future = []; BV.sel = null; BV.prop = null;
+  BV.past = []; BV.future = []; BV.sel = null;
   layout(BV.doc, false);
   BV.saved = JSON.stringify(BV.doc); // laid out: positions alone don't count as a change; nor does an untouched new file
   BV.empty = !f.exists; // a file that doesn't exist yet: offer to create it instead of an empty graph
@@ -93,21 +91,19 @@ function bEmptyState(f) {
   }
 }
 $('bFile').onchange = async () => { await bOpen($('bFile').value); bRender(); };
-// Describe it: the same assistant as the drawer's Behavior area; its proposal shows in the graph to Apply or Discard.
+// Describe it: a message to the assistant, about this behavior.
 $('bDescGo').onclick = async () => {
   const t = $('bDescIn').value.trim();
   if (!t) return $('bDescIn').focus();
   const f = bFileInfo();
-  if (BV.empty && f) { BV.empty = false; BV.saved = ''; bEmptyState(f); fit(); bRender(); }
-  if (window.asstOpen) await window.asstOpen('behavior', { focus: false });
-  $('bChatIn').value = t; $('bDescIn').value = '';
-  await $('bChatSend').onclick();
+  if (bDirty()) return say('Save or undo your changes here first: the assistant works on the saved behavior.', true);
+  $('bDescIn').value = '';
+  await asstSend(`${f ? f.name : 'This'}\u2019s behavior: ${t}`);
 };
 $('bDescIn').onkeydown = (e) => { if (e.key === 'Enter') $('bDescGo').click(); };
 
 // ---- editing, undo ------------------------------------------------------------------
 function edit(fn, { keepSel = true } = {}) {
-  if (BV.prop) return say('Apply or Discard the assistant\'s proposal first.', true);
   BV.past.push(JSON.stringify(BV.doc)); if (BV.past.length > 300) BV.past.shift();
   BV.future = [];
   fn(BV.doc);
@@ -124,7 +120,6 @@ function bUndo(redo) {
   bRender();
 }
 async function bSave() {
-  if (BV.prop) return say('Apply or Discard the assistant\'s proposal first.', true);
   const r = await fetch(U('/studio/behavior/save'), { method: 'POST', body: JSON.stringify({ id: BV.id, doc: BV.doc }) });
   if (!r.ok) return say(await r.text(), true);
   const a = await r.json();
@@ -259,7 +254,7 @@ function bRender() {
   const pr = problemsOf(d);
   const badNodes = new Set();
   for (const m of pr.errors) { const x = m.match(/^node (\S+)/); if (x) badNodes.add(x[1]); }
-  const changed = new Set(BV.prop ? Object.keys(d.nodes).filter((k) => JSON.stringify({ ...d.nodes[k], pos: 0 }) !== JSON.stringify({ ...(BV.doc.nodes[k] || {}), pos: 0 })) : []);
+  const changed = new Set();
   const anyPos = (d.layout || {})['*'] || [60, -40];
   const going = BV.at, posOf = (n) => (going && going.pos[n] ? going.pos[n] : n === '*' ? anyPos : (d.nodes[n] && d.nodes[n].pos) || [0, 0]);
   const center = (n) => { const p = posOf(n); return n === '*' ? [p[0] + 40, p[1] + 16] : [p[0] + NW / 2, p[1] + NH / 2]; };
@@ -295,7 +290,7 @@ function bRender() {
     eg.innerHTML = `<path class="hit" d="${dPath}"/><path class="l" d="${dPath}" marker-end="url(#${BV.sel && BV.sel.edge === i ? 'bArrS' : 'bArr'})"/>`;
     if (going && going.edges.has(i)) { const l = eg.lastChild; l.setAttribute('pathLength', 1); l.style.strokeDasharray = `${going.k} 2`; if (going.k < 0.98) l.removeAttribute('marker-end'); }
     labels.push({ i, x: lx, y: ly, text: trig(e), cls: eg.getAttribute('class') });
-    eg.onpointerdown = (ev) => { ev.stopPropagation(); if (BV.prop) return; BV.sel = { edge: i }; BV.connecting = false; bRender(); };
+    eg.onpointerdown = (ev) => { ev.stopPropagation(); BV.sel = { edge: i }; BV.connecting = false; bRender(); };
     g.append(eg);
   });
   // An edge back (to what an interruption interrupted): a short arrow down to a
@@ -310,7 +305,7 @@ function bRender() {
     eg.innerHTML = `<path class="hit" d="${dPath}"/><path class="l" d="${dPath}" marker-end="url(#${BV.sel && BV.sel.edge === i ? 'bArrS' : 'bArr'})"/>` +
       `<rect class="bk" x="${x - 28}" y="${y1}" width="56" height="18" rx="9"/><text x="${x}" y="${y1 + 13}" text-anchor="middle">↩ back</text>` +
       `<text x="${x + 6}" y="${y0 + 15}">${esc(trig(e))}</text><title>Back to the node an interruption interrupted (or the start node)</title>`;
-    eg.onpointerdown = (ev) => { ev.stopPropagation(); if (BV.prop) return; BV.sel = { edge: i }; BV.connecting = false; bRender(); };
+    eg.onpointerdown = (ev) => { ev.stopPropagation(); BV.sel = { edge: i }; BV.connecting = false; bRender(); };
     g.append(eg);
   }
   edgeLabels(g, labels, d, posOf);
@@ -335,8 +330,8 @@ function bRender() {
   if (going && going.k > 0) return; // a change on its way: only the graph moves
   // Banner, inspector, problems, preview controls.
   const ban = $('bBanner');
-  ban.hidden = !BV.prop && !BV.connecting;
-  ban.textContent = BV.prop ? 'The assistant\'s proposal (changed nodes are tinted): Apply or Discard it in the assistant panel.' : 'Click the node to connect to (Esc cancels).';
+  ban.hidden = !BV.connecting;
+  ban.textContent = 'Click the node to connect to (Esc cancels).';
   const dirty = bDirty();
   $('bSave').textContent = dirty ? 'Save •' : 'Save';
   inspector();
@@ -373,7 +368,7 @@ function edgeLabels(g, labels, d, posOf) {
     const lg = document.createElementNS(NS, 'g');
     lg.setAttribute('class', l.cls + ' blab'); lg.dataset.edge = l.i; if (BV.at && BV.at.edges.has(l.i)) lg.style.opacity = BV.at.k;
     lg.innerHTML = `${Math.abs(l.y - l.y0) > 2 ? `<path class="lead" d="M${l.x} ${l.y0} L${l.x} ${l.y + (l.y > l.y0 ? -H / 2 : H / 2)}"/>` : ''}<rect x="${l.x - l.w / 2}" y="${l.y - H / 2}" width="${l.w}" height="${H}" rx="${H / 2}"/><text x="${l.x}" y="${l.y + 4}" text-anchor="middle">${esc(l.text)}</text>`;
-    lg.onpointerdown = (ev) => { ev.stopPropagation(); if (BV.prop) return; BV.sel = { edge: l.i }; BV.connecting = false; bRender(); };
+    lg.onpointerdown = (ev) => { ev.stopPropagation(); BV.sel = { edge: l.i }; BV.connecting = false; bRender(); };
     layer.append(lg);
   }
   g.append(layer);
@@ -385,7 +380,6 @@ const toGraph = (ev) => { const r = $('bGraph').getBoundingClientRect(); return 
 let drag = null;
 function startDrag(ev, name) {
   ev.stopPropagation();
-  if (BV.prop) return;
   if (BV.connecting && name !== '*') {
     const from = BV.sel && BV.sel.node;
     BV.connecting = false;
@@ -400,7 +394,7 @@ function startDrag(ev, name) {
 }
 $('bGraph').addEventListener('pointerdown', (ev) => {
   if (BV.connecting) { BV.connecting = false; bRender(); return; }
-  if (!BV.prop && BV.sel) { BV.sel = null; bRender(); }
+  if (BV.sel) { BV.sel = null; bRender(); }
   drag = { pan: true, x: ev.clientX, y: ev.clientY, v: { ...BV.view } };
   $('bGraph').setPointerCapture(ev.pointerId);
 });
@@ -425,7 +419,7 @@ $('bGraph').addEventListener('wheel', (ev) => {
   BV.view.x = mx - (mx - BV.view.x) * (k / BV.view.k); BV.view.y = my - (my - BV.view.y) * (k / BV.view.k); BV.view.k = k;
   bRender();
 }, { passive: false });
-$('bGraph').addEventListener('dblclick', (ev) => { if (!BV.prop) addNode(toGraph(ev)); });
+$('bGraph').addEventListener('dblclick', (ev) => { addNode(toGraph(ev)); });
 
 // A node's label, else one made from its key ("lookAround" shows as "Look around").
 function madeLabel(k) { const w = String(k).replace(/[-_]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim().split(/\s+/); return w.map((x, i) => (/^([A-Z0-9]{2,}|[A-Z])$/.test(x) ? x : i ? x.toLowerCase() : x[0].toUpperCase() + x.slice(1).toLowerCase())).join(' '); }
@@ -474,7 +468,7 @@ const msInputs = (ms, set) => {
 
 function inspector() {
   const box = $('bIns'); box.innerHTML = '';
-  const d = shown(), ro = !!BV.prop;
+  const d = shown(), ro = false;
   if (BV.sel && BV.sel.node && d.nodes[BV.sel.node]) return nodeInspector(box, BV.sel.node, ro);
   if (BV.sel && BV.sel.edge != null && d.edges[BV.sel.edge]) return edgeInspector(box, BV.sel.edge, ro);
   // The behavior as a whole.
@@ -785,58 +779,24 @@ $('bRun').onclick = bRunStart;
 $('bStop').onclick = bStop;
 
 // ---- the assistant -----------------------------------------------------------------------------
-function bChatHeader() {
-  const c = AI && AI.chat;
-  $('bChatWho').innerHTML = !c ? 'The assistant needs a Morshed project.'
-    : c.kind === 'agent' ? `Sent to <b>${esc(c.label)}</b> as a task: no paid request. It shows in the header while your agent works on it; nothing changes until you Apply.`
-    : c.kind === 'command' ? 'Uses your project\'s chat command.'
-    : c.ready ? `${esc(c.label)}: it sees this behavior, the actors' states and the project's actions and events, and proposes a revised behavior. Each message is one paid request; nothing changes until you Apply.`
-    : `<b>No ${/GEMINI/.test(c.needs || '') ? 'Gemini' : 'OpenAI'} key yet.</b> Add one in the <a href="#" onclick="PROJECT_AT='assistant';show('project');return false">Project tab</a>.`;
-  $('bChatSend').disabled = !c || (c.kind === 'provider' && !c.ready);
-  const log = $('bChatLog'); log.innerHTML = '';
-  for (const m of BV.chats[BV.id] || []) {
-    const dv = el('div', { class: 'msg ' + m.role, text: m.text });
-    if (m.summary) dv.append(el('div', { class: 'prop', style: 'white-space:pre-wrap', text: m.summary.join('\n') + (m.notes && m.notes.length ? `\n(${m.notes.join('; ')})` : '') + (m.problems && m.problems.errors.length ? `\nProblems: ${m.problems.errors.join('; ')}` : '') }));
-    if (m.live) dv.append(el('div', { class: 'row' }, [el('button', { class: 'b primary', text: 'Apply', onclick: () => bApply(m) }), el('button', { class: 'b', text: 'Discard', onclick: () => bDiscard(m) })]));
-    else if (m.applied) dv.append(el('div', { class: 'row' }, [el('span', { class: 'hint', text: 'Applied (Undo takes it back; Save keeps it).' })]));
-    log.append(dv);
-  }
-  log.scrollTop = log.scrollHeight;
-}
-// The chat lives in the studio's assistant drawer (Behavior area); its proposals show in the graph here.
-$('bChatIn').onkeydown = (e) => sendKey(e, 'bChatSend');
-$('bChatSend').onclick = async (o) => {
-  const text = $('bChatIn').value.trim(); if (!text) return;
-  if (!(o && o.fromCoordinator) && window.inScope && !(await window.inScope('behavior', text))) return;
-  const c = AI.chat;
-  if ($('bChatAsk').checked && c.kind === 'provider' && !(await UI.confirm(`Send this to ${c.label}?`, `It's one paid request on your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account.`, { ok: 'Send' }))) return;
-  const log = (BV.chats[BV.id] = BV.chats[BV.id] || []);
-  const history = log.filter((m) => m.role !== 'err').map((m) => ({ role: m.role === 'you' ? 'user' : 'assistant', text: m.text })).slice(-8);
-  log.push({ role: 'you', text }); $('bChatIn').value = ''; bChatHeader();
-  $('bChatSend').disabled = true; say(`Asking ${c.label}…`);
-  try {
-    const a = await window.askServer(U('/studio/behavior/assist'), { id: BV.id, doc: BV.doc, message: text, history });
-    for (const m of log) m.live = false;
-    const msg = { role: 'ai', text: a.reply || '(no reply)', summary: a.doc ? (a.summary.length ? a.summary : ['no changes']) : null, notes: a.notes, problems: a.problems, live: !!a.doc, doc: a.doc };
-    log.push(msg);
-    bStop();
-    BV.prop = a.doc ? a.doc : null;
-    if (BV.prop) { layout(BV.prop, false); BV.sel = null; say('Showing the proposal: Apply or Discard it.'); } else say('');
-    bRender();
-  } catch (e) { log.push({ role: 'err', text: String(e.message || e) }); say('The assistant failed: see its panel.', true); }
-  $('bChatSend').disabled = false; bChatHeader();
+// A paid chat's change to the open behavior: made and saved at once. -> {reply, notes, changed, undo}
+window.behaviorAsk = async (text) => {
+  if (!BV.data || !BV.id) await behaviorTab();
+  if (bDirty()) throw new Error('the behavior has unsaved changes: save or undo them first');
+  const a = await window.askServer(U('/studio/behavior/assist'), { id: BV.id, doc: BV.doc, message: text, history: [] });
+  if (!a.doc) return { reply: a.reply, notes: a.notes, changed: false };
+  if (a.problems && a.problems.errors.length) throw new Error(`it came out with problems, so nothing was changed: ${a.problems.errors.join('; ')}`);
+  bStop(); const id = BV.id, was = clone(BV.doc), put = async (doc) => { edit((x) => { for (const k of Object.keys(x)) delete x[k]; Object.assign(x, clone(doc)); }); layout(BV.doc, false); BV.sel = null; bRender(); await bSave(); };
+  AgentPointer.before();
+  BV.empty = false; await put(a.doc); fit();
+  await AgentPointer.play({ tab: 'behavior', by: 'mcp', at: Date.now(), args: ['node', 'set'] });
+  return { reply: a.reply, notes: a.notes, changed: true, undo: async () => { if (BV.id === id) await put(was); else throw new Error('open that behavior first, then undo it there'); } };
 };
-function bApply(m) {
-  const doc = m.doc; m.live = false; m.applied = true; BV.prop = null;
-  edit((x) => { for (const k of Object.keys(x)) delete x[k]; Object.assign(x, clone(doc)); });
-  bChatHeader(); say('Applied: Save writes it to the behavior file.');
-}
-function bDiscard(m) { m.live = false; BV.prop = null; bRender(); bChatHeader(); say('Discarded.'); }
 addEventListener('resize', () => { if ($('tab-behavior').classList.contains('on')) bRender(); });
 window.behaviorTab = behaviorTab;
 // A live update to the open behavior file: reload it unless it has unsaved changes. -> reloaded?
 window.behaviorReload = () => {
-  if (bDirty() || BV.prop) return false;
+  if (bDirty()) return false;
   const id = BV.id, sel = BV.sel, view = { ...BV.view };
   BV.data = null; BV.doc = null;
   bLoad().then(async () => { if (!BV.data) return; BV.char = cur && cur.name; await bOpen(id); BV.sel = sel; requestAnimationFrame(() => { BV.view = view; bRender(); }); });
@@ -845,7 +805,7 @@ window.behaviorReload = () => {
 // The assistant's change to the open behavior, to be shown happening (agent-pointer.js): moved nodes slide,
 // new ones appear, new connections are drawn, and the one it's about is selected. old: {id: the saved behavior, as text}.
 window.behaviorMover = (old) => {
-  if (!BV.doc || !BV.data || BV.prop || BV.empty || bDirty()) return null;
+  if (!BV.doc || !BV.data || BV.empty || bDirty()) return null;
   const d = BV.doc, was = old[BV.id] ? JSON.parse(old[BV.id]) : { nodes: {}, edges: [] }; layout(was, false);
   const bare = (n) => JSON.stringify({ ...n, pos: 0 }), names = Object.keys(d.nodes || {}), left = (was.edges || []).map((e) => JSON.stringify(e));
   const nodes = new Set(names.filter((n) => !(was.nodes || {})[n])), edges = new Set();

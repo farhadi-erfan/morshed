@@ -1,5 +1,5 @@
 // An assistant's whole redraw comes through whole: every part, in every view, none cropped to the
-// old part's box; the preview has its own Apply and Discard; what you send after waking your agent
+// old part's box; what you send after waking your agent
 // wakes it again; and new characters and pictures are shown one by one.
 'use strict';
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
@@ -42,14 +42,9 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
   try {
     const g = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage(), errs = []; g.setDefaultTimeout(15000); g.on('pageerror', (x) => errs.push(x.message));
     await g.goto(url); await g.waitForFunction(() => typeof cur !== 'undefined' && cur && AgentPointer.ready);
-    // The proposal, on the stage: both views, and its own Apply.
-    await g.evaluate(() => asstOpen('parts')); await g.evaluate(async (a) => { await show('parts'); await pOpen(); PCHATS[cur.name] = [{ role: 'ai', text: 'all', summary: ['x'], live: true, prop: a }]; await pDraw(a); pLog(); }, { ...p, reply: 'all' });
-    assert.deepStrictEqual(await g.locator('#pPrevViews button').allTextContents(), ['Front', 'Side']); await g.click('#pPrevViews button:has-text("Side")'); await g.waitForFunction(() => /Side/.test($('pPrevTitle').textContent));
-    if (process.env.SHOTS) { await g.waitForTimeout(900); await g.screenshot({ path: path.join(process.env.SHOTS, 'whole-1.png') }); }
-    await g.click('#pPrevYes'); await until(() => PE.read(d).parts[t] && PE.read(d).parts[t].box, 'applied'); assert.ok(await g.locator('#pPreview').isHidden());
     // Work from before it was ever woken waits for the button; after that, sending wakes it.
     AG.enable(tmp); const ask = (w) => AG.submit(tmp, 'chat', { prompt: w, schema: {}, name: 'n' }, `coordinator: ${w}`); ask('one'); await g.waitForTimeout(3600); assert.strictEqual(woke(), 0, 'never by itself the first time');
-    await g.evaluate(() => asstOpen('any')); await g.click('#agentAsleep [data-k=wake]'); await until(() => woke() === 1, 'the button'); await g.waitForFunction(() => AGENT.wake.last && AGENT.wake.last.state === 'ended');
+    await g.evaluate(() => asstOpen()); await g.click('#agentAsleep [data-k=wake]'); await until(() => woke() === 1, 'the button'); await g.waitForFunction(() => AGENT.wake.last && AGENT.wake.last.state === 'ended');
     ask('two'); await until(() => woke() === 2, 'the next message'); await g.waitForTimeout(3600); assert.strictEqual(woke(), 2, 'once for each message');
     // Characters made in a row are each shown.
     const M = require('../js/lib/mcp'), c = M.core({ root: tmp, config: cf }), call = async (name, args) => { const r = (await M.handle(c, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).result; assert(!r.isError, r.content[0].text); };

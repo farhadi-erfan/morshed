@@ -103,6 +103,6 @@ const OPS = require(path.join(ROOT, 'js/lib/ops'));
   const src = fs.readFileSync(path.join(ROOT, 'editor/source.html'), 'utf8');
   assert.ok(src.includes('id="gallery"') && src.includes('id="vGallery"') && /morshed !== 'gen-run'/.test(src), 'the gallery, and Generate driven by the assistant');
   const studio = require('./page-text')();
-  assert.ok(/\/studio\/coordinate/.test(studio) && /gen-run/.test(studio) && /inScope\('parts'/.test(studio), 'the drawer: the coordinator, Generate, and areas that keep to their work');
+  assert.ok(/\/studio\/coordinate/.test(studio) && /gen-run/.test(studio) && /async function doAsk\(/.test(studio), 'the drawer: the coordinator, Generate, and changes made at once');
   console.log('assistant and gallery: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

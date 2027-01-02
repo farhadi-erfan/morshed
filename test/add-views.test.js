@@ -46,21 +46,22 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
     // The agent adds another view: the studio goes to the settings, then to the character, in that view.
     await g.evaluate(() => { window.WENT = []; setInterval(() => { const w = `${tab} ${tab === 'project' ? PROJECT_AT : ''}`; if (WENT[WENT.length - 1] !== w) WENT.push(w); }, 30); });
     await call('morshed_project', { action: 'set', settings: views('front', 'quarter', 'side', 'back'), confirm: true });
-    await g.waitForFunction(() => tab === 'parts' && $('partsFrame').contentWindow.eval('curView()') === 'back', null, { timeout: 15000 }).catch(async (e) => { throw new Error(JSON.stringify(await g.evaluate(() => [WENT, tab, cur.name, AGL, $('pView').textContent, $('partsFrame').contentDocument.body.innerText.slice(0, 300), $('say') && $('say').textContent]))); });
+    await g.waitForFunction(() => tab === 'parts' && $('partsFrame').contentWindow.eval('curView()') === 'back', null, { timeout: 15000 }).catch(async (e) => { throw new Error(JSON.stringify(await g.evaluate(() => [WENT, tab, cur.name, AGL, PARTS_VIEW, $('partsFrame').contentDocument.body.innerText.slice(0, 300), $('say') && $('say').textContent]))); });
     assert.ok((await g.evaluate(() => WENT)).includes('project views'), JSON.stringify(await g.evaluate(() => WENT)));
     if (process.env.SHOTS) { await g.waitForTimeout(1500); await g.screenshot({ path: path.join(process.env.SHOTS, 'addview.png') }); }
     // A picture of a view there is goes to it; one of a view there isn't asks you first, once for all the steps.
     const steps = (v, pick) => g.evaluate(([v, pick]) => { window.DONE = null; const m = { steps: [] }; runActions([...(pick ? [{ do: 'use', character: 'mobarak', view: v }] : []), { do: 'ask', area: 'parts', character: 'mobarak', view: v, message: 'draw it from the picture' }], m).then(() => { window.DONE = m.steps; }, (e) => { window.DONE = [String(e)]; }); }, [v, pick]);
-    const asked = async () => { const t = JSON.parse(await call('morshed_agent_wait', { seconds: 20 })).pop(); await call('morshed_agent_claim', { id: t.id }); await call('morshed_agent_fail', { id: t.id, error: 'enough' }); await g.waitForFunction(() => window.DONE); return t.input; };
-    await steps('quarter'); let t = await asked(); assert.match(t.prompt, /quarter_head/); assert.strictEqual(t.about.view, 'quarter');
+    // Your agent goes on with it itself, told the view.
+    const asked = async () => { await g.waitForFunction(() => window.DONE && GO_ON.length); return g.evaluate(() => GO_ON.splice(0).join()); };
+    await steps('quarter'); let t = await asked(); assert.match(t, /draw it from the picture \(mobarak, the quarter view\)/);
     await g.evaluate(async (b) => { const r = await fetch(U('/studio/project'), { method: 'POST', body: b }); if (!r.ok) throw new Error(await r.text()); }, JSON.stringify({ settings: views('front', 'side'), confirm: true }));
     const drawn = async () => (await g.evaluate(async () => (await (await fetch(U('/studio/project'))).json()).views.map((v) => v.name))).join();
     assert.ok((await g.evaluate(() => viewsIn('mobarak'))).includes('quarter')); await g.evaluate(() => { viewsIn = async () => ['front', 'side']; }); // (it keeps the one it was given)
     await steps('quarter'); await g.waitForSelector('dialog.win[open]'); assert.match(await g.textContent('dialog.win[open]'), /Add a three-quarter view\?/);
     if (process.env.SHOTS) await g.screenshot({ path: path.join(process.env.SHOTS, 'askview.png') });
     await g.click('dialog.win[open] .wx'); await g.waitForFunction(() => window.DONE); assert.match((await g.evaluate(() => DONE)).join(), /Nothing was drawn/); assert.strictEqual(await drawn(), 'front,side', 'not added without a yes');
-    await steps('quarter'); await g.click('dialog.win[open] >> text=Use it for Front'); t = await asked(); assert.strictEqual(t.about.view, 'front'); assert.match(t.prompt, /drawn as the front view/); assert.strictEqual(await drawn(), 'front,side');
-    await steps('quarter'); await g.click('dialog.win[open] >> text=Add the view'); t = await asked(); assert.strictEqual(t.about.view, 'quarter'); assert.strictEqual(await drawn(), 'front,quarter,side');
+    await steps('quarter'); await g.click('dialog.win[open] >> text=Use it for Front'); t = await asked(); assert.match(t, /the front view\)/); assert.match(t, /drawn as the front view/); assert.strictEqual(await drawn(), 'front,side');
+    await steps('quarter'); await g.click('dialog.win[open] >> text=Add the view'); t = await asked(); assert.match(t, /the quarter view\)/); assert.strictEqual(await drawn(), 'front,quarter,side');
     assert.match(await call('morshed_reference', { character: 'mobarak', view: 'upQuarter' }, true), /Ask the person/);
     assert.deepStrictEqual(errs, []);
   } finally { await browser.close(); ed.kill(); }

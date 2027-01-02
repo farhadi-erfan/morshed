@@ -116,7 +116,6 @@ async function show(name) {
   document.querySelectorAll('nav button').forEach((b) => { b.classList.toggle('on', b.dataset.tab === name); if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + name));
   // The assistant follows the tab (Rig works on parts).
-  if (!$('asst').hidden && AREA_OF[name] && AREA !== 'any' && AREA !== AREA_OF[name]) setArea(AREA_OF[name], { focus: false, follow: false });
   if (name === 'generate') return say('');
   if (name === 'project') { projectTab(); return say(''); }
   moodAbout();

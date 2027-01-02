@@ -193,7 +193,7 @@ $('libAgent').onclick = async () => {
   if (!agentOn()) { $('libInfo').textContent = 'Connect your agent first (Project settings, the assistant): it does the import with morshed\'s own tools, no paid request.'; return; }
   const live = LIB.live;
   XMOTION = live && live.id ? { id: live.id, label: live.label || live.id, state: live.name || null } : null;
-  await asstOpen('any', { focus: true });
+  await asstOpen();
   $('xChatIn').value = XMOTION
     ? `Import ${XMOTION.label} onto ${cur.name}${XMOTION.state ? ` as ${XMOTION.state}` : ''}. `
     : `Find motion for ${cur.name} in the motion library and import it: `;

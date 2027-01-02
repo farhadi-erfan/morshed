@@ -241,10 +241,6 @@ code { background: var(--field); border: 1px solid var(--line); border-radius: 4
 @media (max-width: 1380px) { #asst { position: absolute; right: 0; top: 0; bottom: 0; z-index: 30; box-shadow: 0 8px 30px var(--shadow-soft); } }
 #asst .wbar { gap: 6px; }
 #asstEffort { margin-left: auto; font-size: 11.5px; padding: 2px 8px; min-height: 26px; }
-#asst .asst-areas { display: flex; margin: 4px 0 2px; }
-#asst .asst-areas button { flex: 1 1 auto; padding: 5px 4px; font-size: 12px; white-space: nowrap; }
-#asst .asst-areas button[hidden] { display: none; }
-#asst .asst-areas button.touched::after { content: ' •'; color: var(--blue-ink); }
 #asst:not(.paid) .paidask { display: none; }
 #asst .pane > .hint { margin: 0; font-size: 12px; }
 #asst .pane > textarea { min-height: 64px; resize: vertical; border-radius: 10px; padding: 9px 11px; }
@@ -330,10 +326,6 @@ main { position: relative; }
 #hWork b { font-weight: 600; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 #hWork i { width: 11px; height: 11px; flex: none; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: hspin .8s linear infinite; }
 @keyframes hspin { to { transform: rotate(360deg); } }
-#pPreview { position: absolute; inset: 0; background: var(--overlay); border: 2px solid var(--warn); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
-#pPreview[hidden] { display: none; }
-#pPrevArt { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-#pPrevArt svg { max-width: 100%; max-height: 100%; background: var(--stage-bg); border-radius: 6px; }
 #chatLog, .chatlog { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; min-height: 120px; }
 .msg { border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; flex: none; }
 .msg.you { background: var(--you); align-self: flex-end; max-width: 90%; }
