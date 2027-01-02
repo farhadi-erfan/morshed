@@ -158,7 +158,7 @@ async function gemini({ prompt, count, reference, references, out, shape, model 
 
 async function placeholder({ prompt, count, reference, references, out }) {
   const { spawnSync } = require('child_process');
-  const r = spawnSync('python3', [path.join(__dirname, '..', '..', 'templates', 'generate-placeholder.py')], {
+  const r = spawnSync(require('./tools').python(), [path.join(__dirname, '..', '..', 'templates', 'generate-placeholder.py')], {
     encoding: 'utf8', env: require('./oldname').both({ ...process.env, MORSHED_PROMPT: prompt, MORSHED_COUNT: String(count), MORSHED_OUT: out, MORSHED_REFERENCE: reference || '', MORSHED_REFERENCES: (references || []).join('\n') }),
   });
   if (r.status !== 0) throw new Error('the placeholder generator failed (needs python3 with pillow): ' + (r.stderr || '').trim().slice(-300));

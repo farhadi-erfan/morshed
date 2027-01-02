@@ -65,7 +65,7 @@ const FOUND = {}; // looked up once a minute: the studio asks every few seconds
 const installed = (bin) => {
   const f = FOUND[bin];
   if (f && Date.now() - f.at < 60000) return f.ok;
-  let ok = false; try { ok = require('child_process').spawnSync('which', [bin], { env: process.env }).status === 0; } catch (e) { /* no `which` */ }
+  const ok = require('./tools').has(bin);
   FOUND[bin] = { ok, at: Date.now() };
   return ok;
 };

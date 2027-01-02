@@ -111,7 +111,7 @@ function renamed(ch, before, after, cfg = null) {
 }
 
 // Runs the drawing code (draw.py --parts). -> {ok, error, renamed}
-function redraw(ch, { python = 'python3', timeout = 180000, cfg = null } = {}) {
+function redraw(ch, { python = require('./tools').python(), timeout = 180000, cfg = null } = {}) {
   const draw = drawOf(ch);
   if (!fs.existsSync(draw)) return { ok: false, error: `${ch.name} has no drawing code` };
   const before = snapshot(ch);
@@ -124,7 +124,7 @@ function redraw(ch, { python = 'python3', timeout = 180000, cfg = null } = {}) {
   return { ok: true, renamed: renamed(ch, before, snapshot(ch), cfg) };
 }
 // The same, without blocking (the studio's server): -> Promise<{ok, error, renamed}>
-function redrawAsync(ch, { python = 'python3', timeout = 180000, cfg = null } = {}) {
+function redrawAsync(ch, { python = require('./tools').python(), timeout = 180000, cfg = null } = {}) {
   return new Promise((done) => {
     const draw = drawOf(ch);
     if (!fs.existsSync(draw)) return done({ ok: false, error: `${ch.name} has no drawing code` });

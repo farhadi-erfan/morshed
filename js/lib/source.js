@@ -504,7 +504,7 @@ bg = Image.new('RGBA', (w, h), 'white')
 bg.alpha_composite(im, ((w - im.width) // 2, round(h * (1 - m)) - im.height))
 bg.convert('RGB').save(out)
 `;
-  const r = spawnSync('python3', ['-c', py, path.join(dir, s.base.file), out, String(stage[0]), String(stage[1]), String(margin), trim ? '1' : '0', String(column ? column[0] : 1), String(column ? column[1] : 1), String(row ? row[0] : 1), String(row ? row[1] : 1), JSON.stringify(crop || null)], { encoding: 'utf8' });
+  const r = spawnSync(require('./tools').python(), ['-c', py, path.join(dir, s.base.file), out, String(stage[0]), String(stage[1]), String(margin), trim ? '1' : '0', String(column ? column[0] : 1), String(column ? column[1] : 1), String(row ? row[0] : 1), String(row ? row[1] : 1), JSON.stringify(crop || null)], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error('fitting the image failed (needs python3 with pillow): ' + (r.stderr || '').trim().slice(-300));
   s.uses = s.uses || {};
   s.uses[view] = { file: rel(dir, out), stage, trim, ...(column ? { column: column.join('/') } : {}), ...(row ? { row: row.join('/') } : {}), ...(crop ? { crop } : {}), base: s.base, at: new Date().toISOString() };

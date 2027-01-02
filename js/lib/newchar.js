@@ -89,7 +89,7 @@ function where(cfgFile, name) {
 function draw(root, py) {
   const log = [];
   for (const flags of [[], ['--parts']]) {
-    const r = spawnSync('python3', [py, ...flags], { cwd: root, encoding: 'utf8' });
+    const r = spawnSync(require('./tools').python(), [py, ...flags], { cwd: root, encoding: 'utf8' });
     log.push((r.stdout || '') + (r.stderr || ''));
     if (r.status !== 0) throw new Error(`draw.py failed: ${(r.stderr || r.error || '').toString().slice(-400)}`);
   }

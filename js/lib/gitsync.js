@@ -144,7 +144,7 @@ function gitForProjectFiles(dir) {
 
 function npmCi(dir, log) {
   log('morshed: npm ci --include=dev');
-  const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['ci', '--include=dev', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit', env: npmEnv() });
+  const r = require('./tools').npm(['ci', '--include=dev', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit', env: npmEnv() });
   if (r.error || r.status !== 0) log(`morshed: warning: npm ci failed in the working copy (${r.error ? r.error.message : `exit ${r.status}`}); the project's own packages may be missing`);
 }
 
@@ -202,7 +202,7 @@ function drawParts(dir, log, { redraw = [], only = null } = {}) {
   if (!missing.length) return { drawn: [], failed: [] };
   const changed = () => new Set(git(dir, ['diff', '--name-only'], { allowFail: true }).stdout.split('\n').filter(Boolean));
   const before = changed();
-  const python = process.env.MORSHED_PYTHON || 'python3';
+  const python = require('./tools').python();
   const drawn = [], failed = [];
   for (const py of missing) {
     const rel = path.relative(dir, py).split(path.sep).join('/');
