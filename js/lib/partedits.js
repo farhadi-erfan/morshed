@@ -539,9 +539,34 @@ function stackLike(rig, pe, artOf, unnamed, warn) {
     // As it is; else with each part's later layers as parts of their own (they hang
     // from it, so they still move with it), so that something can go between them.
     const a = solve(rig.views[view], view), b = a.done ? null : peeled(rig.views[view]), c = b && solve(b, view);
-    const done = a.done || (c && c.done);
+    const done = a.done || (c && c.done) || apart(rig.views[view]) || (b && apart(b));
     if (done) { rig.views[view] = done; continue; }
     warn(`edits/parts.json: ${a.names.join(', ')}: put between layers of another part, which moving art can't follow; drawn in ${a.names.length > 1 ? 'their' : 'its'} own place${Object.keys(rig.views).length > 1 ? ` (${view})` : ''}. morshed parts <char> order <part> --after <other part> puts it in front of the whole part`);
+  }
+  // Several limbs in each other's layers at once (both arms, each within a leg): every part keeps
+  // what's drawn next to it, and what isn't is drawn on its own there, still following its limb.
+  function apart(root) {
+    const copy = (n) => { const c = n.kind === 'part' ? { ...n, children: n.children.map(copy) } : { ...n }; if (artOf.has(n)) artOf.set(c, artOf.get(n)); return c; };
+    const top = copy(root), at = new Map(drawn(top).slice().sort((x, y) => rank.get(x.file) - rank.get(y.file)).map((x, i) => [x.file, i]));
+    const of = (n) => drawn(n).map((x) => at.get(x.file)).filter((i) => i != null);
+    const whole = (q) => q.every((i, k) => !k || i === q[k - 1] + 1), mid = (q) => q.reduce((x, y) => x + y, 0) / q.length;
+    const parts = (n) => n.children.filter((c) => c.kind === 'part' && !c.variant && of(c).length);
+    const units = []; // [{node, first}]
+    const wrap = (node, chain) => chain.reduceRight((inner, g) => ({ kind: 'part', name: `${g.name}-for-${node.name}`, pivot: g.pivot, follows: g.name, children: [inner], ...(g.opacity != null && g.opacity !== 1 ? { opacity: g.opacity } : {}) }), node);
+    const free = (n, chain) => {
+      const out = [], own = of({ ...n, children: n.children.filter((c) => !parts(n).includes(c)) }), home = own.length ? mid(own) : mid(of(n));
+      const without = (c) => of({ ...n, children: n.children.filter((x) => x !== c) });
+      while (!whole(of(n)) && parts(n).length) {
+        const kids = parts(n), c = kids.find((x) => whole(without(x))) || kids.sort((x, y) => Math.abs(mid(of(y)) - home) - Math.abs(mid(of(x)) - home))[0];
+        n.children = n.children.filter((x) => x !== c); out.push(c);
+      }
+      const q = of(n); units.push({ node: wrap(n, chain), first: q.length ? q[0] : home });
+      for (const c of out) free(c, [...chain, n]);
+    };
+    const kids = parts(top), rest = top.children.filter((c) => !kids.includes(c));
+    for (const c of kids) free(c, []);
+    top.children = [...rest, ...units.sort((x, y) => x.first - y.first).map((u) => u.node)];
+    return sorted(drawn(top)) ? top : null;
   }
   function peeled(root) {
     const taken = new Set(), again = new Map(); let any = false;
