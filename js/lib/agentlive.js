@@ -76,6 +76,7 @@ function setPaused(root, paused, config, { soft = false, cancelled = false } = {
   return status(root);
 }
 
+const pauseOf = (root) => { const c = control(root); return { paused: !!c.paused, pausedAt: c.pausedAt || null, resumedAt: c.resumedAt || null }; };
 function status(root) {
   let a = null; try { a = ST.get(root, LAST); } catch (e) { /* no state yet */ }
   const c = control(root);
@@ -92,7 +93,7 @@ function gate(root, config, tool, args) {
     return { cancelled: true, blocked: 'morshed: cancelled. The user stopped this work in the Morshed studio. Stop here: make no more edits and don\'t try again. Say what is done and what isn\'t, and wait for what they ask next.' };
   }
   if (c.paused && write) {
-    return { blocked: `morshed: paused. The user paused you in the Morshed studio ${ago(Date.now() - c.since)} ago to edit by hand, so edits wait until they're done or press resume there. Don't retry this edit now: tell the user you're waiting, or carry on with reading (show, list, status, render). When they resume, your next call says what they changed.` };
+    return { blocked: `morshed: paused. The user paused you in the Morshed studio ${ago(Date.now() - c.since)} ago to edit by hand, so edits wait until they're done or press Continue there. Don't retry this edit now: carry on with reading (show, list, status, render), or if nothing else is left, say with morshed_agent_progress that you're waiting for them to press Continue. When they do, your next call says what they changed; if you've ended your turn, the studio starts you again for what's left.` };
   }
   if (!c.paused && c.resumedAt && !c.told) {
     ST.set(root, CONTROL, { ...c, told: true });
@@ -172,4 +173,4 @@ function record(root, tool, args, ok) {
   } catch (e) { /* a read-only project: no live view */ }
 }
 
-module.exports = { pace, watched, watchedCommand, isWrite, watchedFiles, control, setPaused, status, gate, gateWait, gateCommand, record, recordCommand, ACTIVE_MS };
+module.exports = { pauseOf, pace, watched, watchedCommand, isWrite, watchedFiles, control, setPaused, status, gate, gateWait, gateCommand, record, recordCommand, ACTIVE_MS };
