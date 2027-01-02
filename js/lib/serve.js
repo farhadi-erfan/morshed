@@ -317,6 +317,14 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     // MCP for a remote harness (morshed editor --mcp): <base>/mcp, bearer token.
     if (p === '/mcp' && mcpHandler) return mcpHandler(req, res).catch((e) => send(res, 500, e.message, 'text/plain', true)); // checks its token before reading the body
     if (p === '/studio/events') return events(req, res);
+    // Its agent is started only from this computer, and only from the studio's own page.
+    const notOwnPage = () => {
+      const from = req.socket.remoteAddress || '', site = req.headers['sec-fetch-site'], origin = req.headers.origin;
+      if (trustProxy || !/^(::1|127\.|::ffff:127\.)/.test(from)) return 'only the computer the studio runs on can start its agent';
+      if ((site && site !== 'same-origin') || (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host)) return 'only the studio can start the agent';
+      return null;
+    };
+    const goOn = (asked) => { if (!notOwnPage()) try { require('./agentwake').goOn(projectRoot, { asked }); } catch (e) { /* it can't be started: the studio shows the work waiting */ } };
     // The connected agent and its tasks (the studio shows them).
     // Pause and resume the agent's edits (agentlive.js); the studio locks editing while it works.
     if (p === '/studio/agent/pause' && req.method === 'POST') return send(res, 200, JSON.stringify(require('./agentlive').setPaused(projectRoot, true, config, { soft: /[?&]soft=1/.test(req.url) })), 'application/json');
@@ -324,7 +332,14 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       for (const t of AG.list(projectRoot)) if (['open', 'claimed'].includes(t.state)) try { AG.stop(projectRoot, t.id); } catch (e) { /* done meanwhile */ }
       return send(res, 200, JSON.stringify(require('./agentlive').setPaused(projectRoot, true, config, { cancelled: true })), 'application/json');
     }
-    if (p === '/studio/agent/resume' && req.method === 'POST') return send(res, 200, JSON.stringify(require('./agentlive').setPaused(projectRoot, false, config)), 'application/json');
+    // Continue. An agent that ended its turn while it was paused is started again for what it left
+    // (not when the page only lets go of its pause as it closes).
+    if (p === '/studio/agent/resume' && req.method === 'POST') {
+      const now = require('./agentlive').setPaused(projectRoot, false, config);
+      if (!/[?&]leaving=1/.test(req.url)) goOn(false);
+      return send(res, 200, JSON.stringify(now), 'application/json');
+    }
+    if (p === '/studio/agent/go-on' && req.method === 'POST') { const no = notOwnPage(); if (no) return send(res, 403, no); try { return send(res, 200, JSON.stringify(require('./agentwake').goOn(projectRoot, { asked: true })), 'application/json'); } catch (e) { return send(res, 400, e.message); } }
     // The coordinator's import step: a style reference from a link.
     if (p === '/studio/import-ref' && req.method === 'POST') {
       try {
@@ -338,13 +353,10 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     if (p === '/studio/agent/stop' && req.method === 'POST') {
       try { const a = JSON.parse((await body(req)) || '{}'); AG.stop(projectRoot, String(a.id || '')); return send(res, 200, '{"stopped":true}', 'application/json'); } catch (e) { return send(res, 400, e.message); }
     }
-    // Start the person's own agent for the work that waits (agentwake.js): only from this
-    // computer, and only from the studio's own page.
+    // Start the person's own agent for the work that waits (agentwake.js).
     if (p === '/studio/agent/one-chat' && req.method === 'POST') { try { return send(res, 200, JSON.stringify(require('./agentwake').allowInApp(projectRoot)), 'application/json'); } catch (e) { return send(res, 400, e.message); } }
     if (p === '/studio/agent/wake' && req.method === 'POST') {
-      const from = req.socket.remoteAddress || '', site = req.headers['sec-fetch-site'], origin = req.headers.origin;
-      if (trustProxy || !/^(::1|127\.|::ffff:127\.)/.test(from)) return send(res, 403, 'only the computer the studio runs on can start its agent');
-      if ((site && site !== 'same-origin') || (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host)) return send(res, 403, 'only the studio can start the agent');
+      const no = notOwnPage(); if (no) return send(res, 403, no);
       try { return send(res, 200, JSON.stringify(require('./agentwake').wake(projectRoot)), 'application/json'); } catch (e) { return send(res, 400, e.message); }
     }
     // A message to the coordinator's running task (the chat stays open while it works).
@@ -353,9 +365,10 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
       const t = AG.list(projectRoot).filter((x) => x.kind === 'chat' && /^coordinator/.test(x.title || '')).pop();
       if (!t) return send(res, 200, JSON.stringify({ delivered: null }), 'application/json');
       AG.tell(projectRoot, t.id, String(a.text || ''));
+      goOn(true); // it had stopped: sending is asking it
       return send(res, 200, JSON.stringify({ delivered: t.id }), 'application/json');
     }
-    if (p === '/studio/agent') return send(res, 200, JSON.stringify({ live: require('./agentlive').status(projectRoot), connected: AG.connected(projectRoot), where: AG.whereIs(projectRoot).state, wake: (() => { try { const W = require('./agentwake'); return { can: W.can(projectRoot), last: W.last(projectRoot) }; } catch (e) { return null; } })(), harness: AG.harness(projectRoot), tasks: AG.list(projectRoot, { all: true }).slice(-8).map((t) => ({ id: t.id, kind: t.kind, title: t.title, state: t.state, created: t.created, claimedBy: t.claimedBy || null, progress: (t.progress[t.progress.length - 1] || {}).message || null, lastAt: (t.progress[t.progress.length - 1] || {}).at || t.created || null, error: t.error || null, created: t.created, unread: AG.unread(t), steps: t.state === 'claimed' ? t.progress.filter((x) => x.message !== 'claimed').map((x) => x.message).slice(-30) : [] })) }), 'application/json');
+    if (p === '/studio/agent') return send(res, 200, JSON.stringify({ live: require('./agentlive').status(projectRoot), connected: AG.connected(projectRoot), where: AG.whereIs(projectRoot).state, wake: (() => { try { const W = require('./agentwake'); return { can: W.can(projectRoot), last: W.last(projectRoot) }; } catch (e) { return null; } })(), harness: AG.harness(projectRoot), tasks: ((gone) => AG.list(projectRoot, { all: true }).slice(-8).map((t) => ({ id: t.id, left: gone.has(t.id), kind: t.kind, title: t.title, state: t.state, created: t.created, claimedBy: t.claimedBy || null, progress: (t.progress[t.progress.length - 1] || {}).message || null, lastAt: (t.progress[t.progress.length - 1] || {}).at || t.created || null, error: t.error || null, created: t.created, unread: AG.unread(t), steps: t.state === 'claimed' ? t.progress.filter((x) => x.message !== 'claimed').map((x) => x.message).slice(-30) : [] })))(new Set((() => { try { return require('./agentwake').left(projectRoot).map((t) => t.id); } catch (e) { return []; } })())) }), 'application/json');
     if (req.method === 'POST') {
       let m = p.match(/^\/save\/([^/]+)$/);
       if (m) {

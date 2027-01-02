@@ -134,6 +134,10 @@ function claim(root, id, client) {
     t.state = 'claimed'; t.claimedBy = client || 'an agent'; t.progress.push({ at: Date.now(), message: 'claimed' });
   });
 }
+const claimedAt = (t) => ([...t.progress].reverse().find((x) => x.message === 'claimed') || {}).at || 0;
+// It stopped in the middle of it: open again, for its next run to finish.
+const AGAIN = 'You took this before and stopped before it was finished (the person had you paused, or your turn ended). What you did then is still there: look at it first, then do what is left. Don\u2019t start over.';
+function reopen(root, id) { return update(root, id, (t) => { if (t.state !== 'claimed') throw new Error(`task ${id} is ${t.state}`); t.state = 'open'; t.again = Date.now(); }); }
 function progress(root, id, message) {
   if (typeof message !== 'string' || !message.trim()) throw new Error('progress needs a message (a short note for the studio)');
   return update(root, id, (t) => { if (t.state !== 'claimed') throw new Error(`task ${id} is ${t.state}`); t.progress.push({ at: Date.now(), message: String(message).slice(0, 300) }); });
@@ -207,16 +211,18 @@ function fail(root, id, error) {
 const harness = (root) => { try { return require('./project').aiOf(root).mode === 'harness'; } catch (e) { return false; } };
 function wait(root, id, { claimMs = harness(root) ? 30 * 60000 : 30000, timeoutMs = 10 * 60000, every = 300 } = {}) {
   const t0 = Date.now();
-  let since = null; // when it was claimed: the working time counts from there
+  let since = null, seen = Date.now(); // when it was claimed: the working time counts from there, without the time it's paused or has stopped
+  const held = () => { try { return require('./agentlive').pauseOf(root).paused || require('./agentwake').left(root).some((t) => t.id === id); } catch (e) { return false; } };
   return new Promise((ok, no) => {
     const tick = () => {
       let t;
       try { t = get(root, id); } catch (e) { return no(e); }
-      if (t.state !== 'open' && since == null) since = Date.now();
+      if (t.state === 'open') since = null; else if (since == null) since = Date.now();
+      if (Date.now() - seen > 2000) { if (since != null && held()) since += Date.now() - seen; seen = Date.now(); }
       if (t.state === 'done') return ok(t.result);
       if (t.state === 'failed' && /^use-provider\b/.test(t.error || '')) return no(Object.assign(new Error('your agent handed it to the project\u2019s image provider'), { useProvider: true }));
       if (t.state === 'failed') return no(new Error(`your agent couldn't do it: ${t.error || 'no reason given'}`));
-      if (t.state === 'open' && Date.now() - t0 > claimMs) {
+      if (t.state === 'open' && Date.now() - Math.max(t0, t.again || 0) > claimMs) {
         // Cancel only if it's still open under the lock (it may have just been claimed).
         let cancelled = false;
         try { update(root, id, (x) => { if (x.state === 'open') { x.state = 'cancelled'; cancelled = true; } }); } catch (e) { /* gone */ }
@@ -256,4 +262,4 @@ async function images(root, { prompt, count, reference, references, out }) {
   return { model: (r && r.model) || 'your agent' };
 }
 
-module.exports = { pictureFile, HARNESS, reachable, present, presence, whereIs, waitWork, harness, stop, checkResult, enable, enabledRoot, beat, connected, list, get, submit, claim, progress, tell, takeInbox, unread, complete, fail, wait, chat, images, FRESH_MS };
+module.exports = { AGAIN, claimedAt, reopen, pictureFile, HARNESS, reachable, present, presence, whereIs, waitWork, harness, stop, checkResult, enable, enabledRoot, beat, connected, list, get, submit, claim, progress, tell, takeInbox, unread, complete, fail, wait, chat, images, FRESH_MS };

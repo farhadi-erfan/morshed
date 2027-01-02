@@ -100,15 +100,21 @@ function agentAsleep(a) {
   oneChat(a);
   wakeForNew(a);
   let n = $('agentAsleep');
-  if (!n) { n = document.createElement('div'); n.id = 'agentAsleep'; n.className = 'hint'; n.setAttribute('role', 'status'); n.style.cssText = 'margin:6px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)'; const at = document.querySelector('#asst .pane:not([hidden])') || $('asst'); at.prepend(n); }
-  const open = (a.tasks || []).filter((t) => t.state === 'open' && Date.now() - (t.created || 0) > 4000);
+  if (!n) { n = document.createElement('div'); n.id = 'agentAsleep'; n.className = 'hint'; n.setAttribute('role', 'status'); n.style.cssText = 'margin:6px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)'; const at = document.querySelector('#asst .pane:not([hidden])') || $('asst'); at.insertBefore(n, at.querySelector(':scope > .composer')); }
+  const open = (a.tasks || []).filter((t) => (t.state === 'open' && Date.now() - (t.created || 0) > 4000) || (t.left && !(a.live && a.live.paused)));
   const t = open[open.length - 1];
-  n.hidden = !(t && a.harness && a.where !== 'active' && a.where !== 'oncall'); // on call: the work wakes it
+  n.hidden = !(t && a.harness && (t.left || (a.where !== 'active' && a.where !== 'oncall'))); // on call: the work wakes it
   if (n.hidden) return;
-  const at = document.querySelector('#asst .pane:not([hidden])'); if (at && n.parentNode !== at) at.prepend(n);
-  const wk = a.wake || {}, w = wk.last && wk.last.at > (t.created || 0) - 60000 ? wk.last : null, how = `${a.where}|${w ? w.state : ''}|${wk.can ? wk.can.label : ''}`;
+  const at = document.querySelector('#asst .pane:not([hidden])'); if (at && n.parentNode !== at) at.insertBefore(n, at.querySelector('.composer'));
+  const wk = a.wake || {}, w = wk.last && wk.last.at > (t.created || 0) - 60000 ? wk.last : null, how = `${t.left}|${a.where}|${w ? w.state : ''}|${wk.can ? wk.can.label : ''}`;
   if (n.dataset.task === t.id && n.dataset.where === how) return;
   n.dataset.task = t.id; n.dataset.where = how;
+  if (t.left) {
+    n.innerHTML = `<b>${esc((wk.last && wk.last.label) || 'Your agent')} stopped before it finished this.</b> What it did so far is kept. <div class="row" style="margin-top:6px"><button class="b primary" type="button" data-k="on">Go on</button><button class="b" type="button" data-k="stop">Stop waiting</button></div>`;
+    n.querySelector('[data-k=on]').onclick = async (e) => { e.target.disabled = true; const r = await fetch(U('/studio/agent/go-on'), { method: 'POST', body: '{}' }); if (!r.ok) toast(await r.text(), true); n.dataset.where = ''; agentWatch(); };
+    n.querySelector('[data-k=stop]').onclick = async () => { await fetch(U('/studio/agent/stop'), { method: 'POST', body: JSON.stringify({ id: t.id }) }); n.hidden = true; };
+    return;
+  }
   const keys = AI && AI.keys;
   const starting = w && w.state === 'running';
   const can = wk.can && !starting;
@@ -136,7 +142,7 @@ async function agentWatch() {
   assistantWho(t);
   const note = t && t.progress && t.progress !== 'claimed' ? t.progress : null;
   if (BUSY) { BUSY.task = t; if (a.live && a.live.last && a.live.last.write) BUSY.lastWrite = a.live.last.at; busyRender(); }
-  if (BUSY && t) { if (t.state === 'claimed') busyText(note || 'Your agent is thinking…'); for (const x of t.steps && t.steps.length ? t.steps : note ? [note] : []) if (!BUSY.steps.includes(x)) busyStep(x); }
+  if (BUSY && t) { if (a.live && a.live.paused) busyText('Paused. Press Continue and it goes on from here.'); else if (t.left) busyText('Stopped before it finished.'); else if (t.state === 'claimed') busyText(note || 'Your agent is thinking…'); for (const x of t.steps && t.steps.length ? t.steps : note ? [note] : []) if (!BUSY.steps.includes(x)) busyStep(x); }
   if (BUSY && a.live && a.live.last && a.live.last.write && a.live.last.at > (BUSY.since || 0)) { BUSY.since = a.live.last.at; busyStep(`${a.live.last.ok ? '✓' : '✗'} ${agentWhat(a.live.last)}`); }
   $('asstBtn').title = (a.connected ? `${a.connected.client} is connected: the assistant sends it the work; images come from your image provider.` : a.harness ? (a.where === 'oncall' ? 'Your agent is on call: work you send wakes it.' : a.where === 'idle' ? 'Your agent is between turns: the assistant\'s work waits for it. Send it a message in its own chat to wake it.' : 'Your agent isn\'t running: the assistant\'s work waits for it. Start it, or send it a message.') : 'No agent connected: the assistant uses the project\'s keys.') + (a.tasks.length ? '\nRecent tasks:\n' + a.tasks.slice().reverse().slice(0, 6).map((x) => `${x.title}: ${x.state}${x.error ? ' (' + x.error + ')' : ''}`).join('\n') : '');
 }

@@ -129,6 +129,21 @@ function allowInApp(root) {
   const tmp = `${c.file}.${process.pid}.new`; fs.writeFileSync(tmp, next, { mode }); fs.renameSync(tmp, fs.existsSync(c.file) ? fs.realpathSync(c.file) : c.file);
   return { ready: inApp(root) };
 }
+// Work it took and stopped in the middle of: it was started here, and that run is over.
+function left(root) {
+  const AG = require('./agent'), w = ST.get(root, 'agent.woken');
+  if (!w || !(w.ended || !running(w.pid))) return [];
+  return AG.list(root).filter((t) => t.state === 'claimed' && AG.claimedAt(t) >= w.at - 1000 && AG.claimedAt(t) <= (w.ended || Date.now()));
+}
+// Started again for what it left. By itself only when a pause was in the way: an agent that's paused
+// says it's waiting and ends its turn, so Continue alone would reach nobody. `asked`: the person
+// said so. Once for each run, so it never goes round by itself. -> as wake, or null
+function goOn(root, { asked = false } = {}) {
+  const c = require('./agentlive').pauseOf(root), w = ST.get(root, 'agent.woken'), work = c.paused ? [] : left(root);
+  if (!work.length || !(asked || w.paused || (c.pausedAt && c.pausedAt <= (w.ended || Date.now()) && c.resumedAt >= w.at))) return null;
+  for (const t of work) require('./agent').reopen(root, t.id);
+  return wake(root);
+}
 function wake(root) {
   const was = last(root);
   if (was && was.state === 'running') return was;
@@ -137,7 +152,7 @@ function wake(root) {
   if (!there(c.bin)) throw new Error(`${c.label} isn't installed on this computer`);
   if (c.bin === 'codex') { const apps = appCodex(); if (apps.length) c.bin = newest(['codex', ...apps]) || c.bin; }
   const rec = { at: Date.now(), pid: 0, label: c.label };
-  const end = (code, said) => { try { ST.set(root, 'agent.woken', { ...rec, ended: Date.now(), code: code || 0, said: why(said).slice(-600) }); } catch (e) { /* the project closed */ } };
+  const end = (code, said) => { try { ST.set(root, 'agent.woken', { ...rec, ended: Date.now(), code: code || 0, said: why(said).slice(-600), paused: require('./agentlive').pauseOf(root).paused }); if (!code) goOn(root); } catch (e) { /* the project closed, or it can't be started: the studio says so */ } };
   const p = require('./tools').start(c.bin, c.args, { cwd: c.cwd, env: cleanEnv(), stdio: [c.chat ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
   rec.pid = p.pid;
   ST.set(root, 'agent.woken', rec);
@@ -156,4 +171,4 @@ function wake(root) {
   return last(root) || { label: c.label, at: rec.at, state: 'running' };
 }
 
-module.exports = { inApp, allowInApp, newest, why, watch, onCall, wake, can, last, command, cleanEnv, SAY };
+module.exports = { left, goOn, inApp, allowInApp, newest, why, watch, onCall, wake, can, last, command, cleanEnv, SAY };

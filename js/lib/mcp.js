@@ -284,7 +284,7 @@ function core({ root, config }) {
         : name === 'morshed_agent_progress' ? AG.progress(root, a.id, a.message)
         : name === 'morshed_agent_complete' ? AG.complete(root, a.id, a.result !== undefined ? a.result : a.json !== undefined ? { json: a.json } : a.images !== undefined ? { images: a.images } : undefined)
         : AG.fail(root, a.id, a.error); } catch (e) { return { text: `morshed: ${e.message}`, isError: true }; }
-      const brief = (t) => ({ id: t.id, kind: t.kind, title: t.title, state: t.state, ...(t.state === 'open' || t.state === 'claimed' ? { input: t.input } : {}), ...(t.error ? { error: t.error } : {}) });
+      const brief = (t) => ({ id: t.id, kind: t.kind, title: t.title, state: t.state, ...(t.state === 'open' || t.state === 'claimed' ? { input: t.input, ...(t.again ? { note: AG.AGAIN } : {}) } : {}), ...(t.error ? { error: t.error } : {}) });
       const out = Array.isArray(r) ? r.map(brief) : brief(r);
       // The user's messages while you work: with each progress note (taken),
       // and, unread, on finishing (the studio then sends them as a new request).

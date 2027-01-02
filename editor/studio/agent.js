@@ -204,7 +204,7 @@ setInterval(() => {
   $('goText').textContent = `The assistant continues in ${Math.max(left, 1)} s. OK?`;
   if (left <= 0) agentAnswer('resume');
 }, 500);
-addEventListener('pagehide', () => { if (HOLDING) navigator.sendBeacon(U('/studio/agent/resume')); });
+addEventListener('pagehide', () => { if (HOLDING) navigator.sendBeacon(U('/studio/agent/resume?leaving=1')); });
 const TAB_WORDS = { animate: 'Animate', parts: 'Parts', rig: 'Rig', behavior: 'Behavior', scenarios: 'Scenarios', assets: 'Assets', moodboard: 'Moodboard', project: 'Project', generate: 'Generate', build: 'Build' };
 const placeWords = (c) => (c.scenario ? 'A scenario' : c.character ? charLabel(c.character) : 'The project');
 // The Generate tab with its latest pictures, a run of them opened big ('last': the newest).
