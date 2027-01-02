@@ -86,6 +86,14 @@ fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ 'morsh
     assert.strictEqual((await r.json()).label, 'Claude Code');
     await until(() => W.last(tmp).state !== 'running');
   } finally { app.kill(); }
+  // Of two Codexes the newest is started; one that doesn't answer is passed over.
+  if (process.platform !== 'win32') {
+    const fake = (n, v) => { const f = path.join(bin, n); fs.writeFileSync(f, `#!${process.execPath}\n${v ? `console.log('codex-cli ${v}')` : 'process.exit(1)'};\n`); fs.chmodSync(f, 0o755); return f; };
+    const old = fake('c1', '0.144.3'), now = fake('c2', '0.180.0-alpha.5.1'), bad = fake('c3', null);
+    assert.strictEqual(W.newest([old, now, bad]), now); assert.strictEqual(W.newest([now, old]), now); assert.strictEqual(W.newest([bad, path.join(bin, 'none')]), null);
+  }
+  assert.strictEqual(W.why('x\nERROR: {"type":"error","error":{"message":"The \'m\' model isn\'t supported.","code":"no"}}'), "The 'm' model isn't supported.");
+  assert.strictEqual(W.why(' no work found\n'), 'no work found');
   // Codex may use Morshed's tools without asking: nobody is there to answer.
   assert.ok(W.command(tmp, 'codex').args.includes('mcp_servers.morshed.default_tools_approval_mode="approve"'));
   await sleep(200);
