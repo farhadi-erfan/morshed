@@ -185,4 +185,85 @@ function diagonals(cfgFile, name, views) {
   fs.writeFileSync(f, JSON.stringify(entries, null, 2) + '\n');
 }
 
-module.exports = { refTo, LOOK, diagonals, writeStarter, addToConfig, create, start, where, draw, finish, NAME, KIT };
+// The project's views, for the characters it has already: each one a character lacks is added to its
+// drawing. It starts as a copy of the nearest view facing the same way (the same look, hand edits
+// included, and the same movements), to redraw as that view; with none, as the starter figure.
+// Nothing already drawn changes. Only for a drawing that lists its views (VIEWS, as morshed's starter
+// does) or runs as one of morshed's characters (ch.run()). -> [{character, view, from}]
+const LISTED = /^VIEWS = (\[.*\])$/m;
+const RUNS = /^(\w+)\.run\(\)[ \t]*$/m;
+const listed = (py) => { try { const m = fs.readFileSync(py, 'utf8').match(LISTED); return m ? JSON.parse(m[1].replace(/\(/g, '[').replace(/\)/g, ']').replace(/'/g, '"')) : null; } catch (e) { return null; } };
+function addViews(cfgFile) {
+  const VK = require('./viewkinds'), C = require('./config'), A = require('./assets');
+  const root = path.dirname(cfgFile);
+  try { delete require.cache[require.resolve(cfgFile)]; } catch (e) { /* not loaded */ }
+  const cfg = C.load(cfgFile), want = require('./project').viewsOf(cfgFile), said = A.read(cfgFile), out = [];
+  for (const ch of cfg.characters) {
+    if (!fs.existsSync(ch.rig) || A.kindOfChar(cfgFile, ch, said) === 'prop') continue;
+    const py = path.join(path.dirname(ch.rig), 'draw.py'), had = Object.keys(C.readRig(ch).views || {});
+    if (!fs.existsSync(py)) continue;
+    const own = listed(py), drawn = own || had.map((v) => [v, VK.kindOf(v)]), runs = fs.readFileSync(py, 'utf8').match(RUNS);
+    if (!own && !runs) continue;
+    const down = drawn.some(([, k]) => VK.TOPDOWN.includes(k));
+    const add = want.filter((v) => !had.includes(v.name) && VK.TOPDOWN.includes(v.kind) === down && !VK.CLONE_FROM[v.kind]);
+    if (!add.length || down) continue;
+    try { require('./versions').save(root, ch, { note: `before the ${add.map((v) => v.name).join(' and ')} view`, by: 'morshed', auto: true }); } catch (e) { /* nothing to keep */ }
+    const src = fs.readFileSync(py, 'utf8'), first = drawn.find(([, k]) => k !== 'side') || (own ? null : drawn[0]);
+    // After the views there are: the first that isn't a side view has the plain part names.
+    const list = [...drawn, ...add.map((v) => [v.name, v.kind])];
+    if (!own) fs.writeFileSync(py, src.replace(RUNS, (all, n) => `${add.map((v) => `${n}.copy_view(${JSON.stringify(first[0])}, ${JSON.stringify(v.name)})  # to redraw as the ${v.name} view\n`).join('')}${all}`));
+    else fs.writeFileSync(py, src.replace(LISTED, () => `VIEWS = [${list.map(([n, k]) => `(${JSON.stringify(n)}, ${JSON.stringify(k)})`).join(', ')}]`));
+    try { draw(root, py); } catch (e) { fs.writeFileSync(py, src); try { draw(root, py); } catch (x) { /* it didn't draw before either */ } out.push(...add.map((v) => ({ character: ch.name, view: v.name, failed: String(e.message || e).trim().split('\n').pop() }))); continue; } // the others still get theirs
+    require('./redraw').stamp(ch);
+    for (const v of add) { const from = first && (!own || v.kind !== 'side') ? first[0] : null; if (from) copyLook(ch, from, v.name); out.push({ character: ch.name, view: v.name, from }); }
+    finish(cfgFile, ch.name);
+  }
+  return out;
+}
+// What was changed by hand in view `from` (plain part names), made in view `to` (to_<part>) too.
+function copyLook(ch, from, to) {
+  const PE = require('./partedits'), E = require('./edits'), N = require('./names'), dir = path.dirname(ch.rig), pre = `${to}_`;
+  const layout = JSON.parse(fs.readFileSync(path.join(dir, 'parts', 'layout.json'), 'utf8'));
+  const pe = PE.read(dir), names = N.read(dir), mine = new Set();
+  const rowOf = {};
+  for (const r of layout) { const n = r[0], f = n.slice(n.lastIndexOf('|') + 1); rowOf[f] = n; if (r[6] === from || (!r[6] && n.split('|')[0] === from)) mine.add(f); } // an expression's row says its view
+  // Made by hand: on a part of this view, or split off one.
+  const on = (e) => (e.split ? mine.has(e.split) : e.add ? mine.has(e.add.parent) || mine.has(e.add.after) : false);
+  for (let n = -1; n !== mine.size;) { n = mine.size; for (const [f, e] of Object.entries(pe.parts)) if (on(e)) mine.add(f); }
+  const as = (f) => (mine.has(f) ? pre + f : f), entry = (n) => { const b = String(n).split('|'); return b.map((x, i) => (i === b.length - 1 ? as(x) : x === from ? to : x)).join('|'); };
+  let touched = false;
+  for (const [f, e] of Object.entries(pe.parts)) {
+    if (!mine.has(f) || e.variant || e.keyOf || pe.parts[pre + f]) continue;
+    const c = JSON.parse(JSON.stringify(e)); delete c.drawn;
+    if (c.view === from) c.view = to;
+    if (c.split) c.split = as(c.split);
+    if (c.entry) c.entry[0] = entry(c.entry[0]);
+    if (c.add) for (const k of ['parent', 'after', 'before']) if (c.add[k]) c.add[k] = as(c.add[k]);
+    if (c.shapes) { const a = PE.svgOf(dir, f); if (!fs.existsSync(a)) continue; fs.copyFileSync(a, PE.svgOf(dir, pre + f)); const h = PE.drawnHash(dir, pre + f); if (h) c.drawn = h; }
+    pe.parts[pre + f] = c; touched = true;
+  }
+  // (Drawn in one view until now, its rows had no view in their names.)
+  if (pe.order) pe.order = pe.order.map((n) => (layout.some((r) => r[0] === n) ? n : rowOf[n] || n));
+  const fileOf = (n) => String(n).slice(String(n).lastIndexOf('|') + 1), rows = (pe.order || []).filter((n) => mine.has(fileOf(n)));
+  if (rows.length) { pe.order.push(...rows.map(entry)); touched = true; }
+  const both = (o, val = (v) => v) => { for (const [k, v] of Object.entries(o || {})) if (mine.has(k) && !(pre + k in o)) { o[pre + k] = val(v); touched = true; } };
+  both(pe.drawRules, (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' ? as(v) : v])));
+  both(pe.parents, as);
+  if (pe.loose) { const l = pe.loose.filter((x) => mine.has(x)).map(as); if (l.length) { pe.loose.push(...l); touched = true; } }
+  if (touched) PE.write(dir, pe);
+  // Joints, colors and expressions go by the names the parts have now.
+  const now = new Set([...mine].map((f) => names[f] || f)), back = Object.fromEntries(Object.entries(names).map(([a, b]) => [b, a]));
+  for (const kind of ['pivots', 'paint']) {
+    const o = E.read(ch, kind); let hit = false;
+    const fill = (m) => { for (const [k, v] of Object.entries(m)) if (now.has(k) && !(pre + (back[k] || k) in m)) { m[pre + (back[k] || k)] = JSON.parse(JSON.stringify(v)); hit = true; } };
+    fill(o); if (kind === 'paint') for (const v of Object.values(o)) if (v && typeof v === 'object' && !Array.isArray(v)) fill(v);
+    if (hit) E.write(ch, kind, o);
+  }
+  const ex = E.read(ch, 'expressions'); let hit = false;
+  for (const g of Object.values(ex)) for (const l of Object.values((g && g.options) || {})) if (Array.isArray(l)) for (const p of [...l]) { const q = pre + (back[p] || p); if (now.has(p) && !l.includes(q)) { l.push(q); hit = true; } }
+  // Hands that turn: the new view's turn the same way.
+  for (const g of Object.values(ex)) if (g && Array.isArray(g.turn)) for (const t of [...g.turn]) if (now.has(t.part) && !g.turn.some((x) => x.part === pre + t.part)) { const n = (p) => (typeof p === 'string' && now.has(p) ? pre + (back[p] || p) : p); g.turn.push(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Array.isArray(v) ? v.map(n) : n(v)]))); hit = true; }
+  if (hit) E.write(ch, 'expressions', ex);
+}
+
+module.exports = { addViews, refTo, LOOK, diagonals, writeStarter, addToConfig, create, start, where, draw, finish, NAME, KIT };

@@ -95,12 +95,39 @@ function can(root) { const c = command(root, harnessOf(root)); return c && there
 function last(root) {
   const w = ST.get(root, 'agent.woken');
   if (!w) return null;
-  return { label: w.label, at: w.at, state: w.ended ? (w.code ? 'failed' : 'ended') : running(w.pid) ? 'running' : 'ended', ...(w.said ? { said: w.said } : {}) };
+  return { label: w.label, at: w.at, state: w.ended ? (w.code ? 'failed' : 'ended') : running(w.pid) ? 'running' : 'ended', ...(w.said ? { said: w.said } : {}), ...(w.copied ? { copied: true, inApp: inApp(root) } : {}) };
 }
 // What the chat is called in the agent's own list: the project, and what it's about.
 function chatName(root) {
   let l = []; try { l = require('./golzar').loadChats(root, null).coordinator; } catch (e) { /* none yet */ }
   return `Morshed: ${require('./chats').titleOf(l)}`.slice(0, 100);
+}
+// Codex's own settings: whether its app, with a chat of ours open, has this project's tools and may use them
+// without asking each time (nobody answers while it works for the studio). -> {file, text, at, ready}
+function codexSettings(root) {
+  const file = path.join(process.env.CODEX_HOME || path.join(require('os').homedir(), '.codex'), 'config.toml');
+  let text = ''; try { text = require('fs').readFileSync(file, 'utf8'); } catch (e) { /* none yet */ }
+  const dir = JSON.stringify(serverArgs(root).args[2]), heads = [...text.matchAll(/^[ \t]*\[.*$/gm)];
+  for (const [i, h] of heads.entries()) {
+    if (!/^\s*\[mcp_servers\.(?:"[^"]+"|[\w-]+)\]/.test(h[0])) continue;
+    const body = text.slice(h.index, heads[i + 1] ? heads[i + 1].index : undefined);
+    if (body.includes(dir) && /["']mcp["']/.test(body) && !/^\s*enabled\s*=\s*false/m.test(body)) return { file, text, at: h.index + h[0].length, mode: /^\s*default_tools_approval_mode\s*=.*$/m.exec(body), ready: /^\s*default_tools_approval_mode\s*=\s*["']approve["']/m.test(body) };
+  }
+  return { file, text, at: -1, ready: false };
+}
+const inApp = (root) => { try { return codexSettings(root).ready; } catch (e) { return false; } };
+// The person said yes: that one setting, for this project's tools only. The file as it was is kept beside it.
+function allowInApp(root) {
+  const c = codexSettings(root), fs = require('fs'); if (c.ready) return { ready: true };
+  const line = 'default_tools_approval_mode = "approve"', t = JSON.stringify;
+  let next;
+  if (c.at >= 0) { const head = c.text.slice(0, c.at), tail = c.text.slice(c.at); next = head + (c.mode ? tail.replace(c.mode[0], `\n${line}`) : `\n${line}${tail}`); }
+  else { const a = serverArgs(root), name = `morshed-${path.basename(a.args[2]).replace(/[^\w-]/g, '-')}`; next = `${c.text.replace(/\n*$/, c.text ? '\n\n' : '')}[mcp_servers.${name}]\ncommand = ${t(process.execPath)}\nargs = ${t(a.args)}\n${AS_NODE ? 'env = { ELECTRON_RUN_AS_NODE = "1" }\n' : ''}${line}\n`; }
+  fs.mkdirSync(path.dirname(c.file), { recursive: true });
+  const mode = c.text ? fs.statSync(c.file).mode & 0o777 : 0o600;
+  if (c.text) fs.writeFileSync(`${c.file}.before-morshed`, c.text, { mode });
+  const tmp = `${c.file}.${process.pid}.new`; fs.writeFileSync(tmp, next, { mode }); fs.renameSync(tmp, fs.existsSync(c.file) ? fs.realpathSync(c.file) : c.file);
+  return { ready: inApp(root) };
 }
 function wake(root) {
   const was = last(root);
@@ -117,8 +144,8 @@ function wake(root) {
   if (c.chat) { // Codex: an ordinary chat of its app's, the same one for the same chat here
     const CH = require('./chats'), here = CH.currentId(root), was = (ST.get(root, 'codex.chats') || {})[here];
     const keep = (id) => ST.change(root, 'codex.chats', (m) => ({ ...(m || {}), [here]: id }), {});
-    require('./codexrun').turn(p, { cwd: c.cwd, text: SAY, thread: was || null, name: chatName(root), onThread: keep, version: require('../../package.json').version })
-      .then((r) => end(0, r.said), (e) => end(1, e.message));
+    require('./codexrun').turn(p, { cwd: c.cwd, text: SAY, thread: was || null, name: chatName(root), inApp: inApp(root), onThread: keep, version: require('../../package.json').version })
+      .then((r) => { if (r.copied) rec.copied = true; end(0, r.said); }, (e) => end(1, e.message));
     return last(root) || { label: c.label, at: rec.at, state: 'running' };
   }
   let said = '';
@@ -129,4 +156,4 @@ function wake(root) {
   return last(root) || { label: c.label, at: rec.at, state: 'running' };
 }
 
-module.exports = { newest, why, watch, onCall, wake, can, last, command, cleanEnv, SAY };
+module.exports = { inApp, allowInApp, newest, why, watch, onCall, wake, can, last, command, cleanEnv, SAY };

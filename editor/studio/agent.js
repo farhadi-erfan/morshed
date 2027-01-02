@@ -31,12 +31,14 @@ function assistantWho(task) {
 let AGL = null, AGL_AT = null; // AGL_AT: the last call already seen (null before the first message)
 const TOOL_TAB = { morshed_anim: 'animate', morshed_parts: 'parts', morshed_rig: 'rig', morshed_behavior: 'behavior' }; // the rest follow their change (onChange)
 // What the agent is doing, in words: "animating cat" rather than its raw tool call.
-const TOOL_WORDS = { anim: 'animating', parts: 'editing parts of', rig: 'rigging', build: 'building', behavior: 'editing the behavior of', render_frame: 'looking at', verify: 'checking', status: 'checking', generate: 'making images for', reference: 'setting up a reference for', new_character: 'starting', source: 'working on images for', project: 'changing the project settings', import: 'importing', export: 'exporting' };
+const TOOL_WORDS = { anim: 'animating', parts: 'editing parts of', rig: 'rigging', build: 'building', behavior: 'editing the behavior of', render_frame: 'looking at', verify: 'checking', status: 'checking', generate: 'making images for', reference: 'setting up a reference for', new_character: 'starting', source: 'working on images for', project: 'changing the project settings', moodboard: 'putting pictures on the moodboard', assets: 'sorting the assets', scenario: 'editing the scenario', import: 'importing', export: 'exporting' };
 function agentWhat(l) {
   if (!l) return '';
-  const who = l.character || l.target || '';
+  const name = l.character || l.target || '', who = name ? charLabel(name) : '';
   const t = String(l.tool || '').replace(/^morshed_/, '');
-  const verb = TOOL_WORDS[t] || 'working on';
+  if (t === 'moodboard' && name) return `giving ${who} a picture from the moodboard`;
+  if (t === 'rig' && l.args && l.args[0] === 'view') return `adding a view to ${who}`;
+  const verb = who ? TOOL_WORDS[t] || 'working on' : { source: 'bringing in pictures' }[t] || String(TOOL_WORDS[t] || 'working').replace(/ (of|for|on)$/, '');
   const st = l.args && l.args.length > 1 && D && D.states && D.states.some((s) => s.name === l.args[1]) ? ` (${l.args[1]})` : '';
   return `${verb}${who ? ' ' + who : ''}${st}`;
 }
@@ -44,6 +46,8 @@ function agentWhat(l) {
 function pointAt(l) {
   const a = l.args || [], word = (v) => (v && !String(v).startsWith('-') ? v : null), character = l.character || l.target || null;
   const t = { ...TOOL_TAB, morshed_scenario: 'scenarios', morshed_assets: 'assets', morshed_moodboard: 'moodboard', morshed_project: 'project', morshed_generate: 'generate', morshed_source: 'generate', morshed_reference: 'parts', morshed_new_character: 'generate', morshed_import: 'parts' }[l.tool];
+  if (l.tool === 'morshed_project') { const k = a[1]; return { tab: 'project', character: null, by: 'mcp', pane: { views: 'views', rules: 'rules', ai: 'assistant', inputs: 'controls' }[k] || 'overview', words: { views: 'changing the project\u2019s views', rules: 'changing the rules', ai: 'changing who answers' }[k] || (a[0] === 'remove' ? 'taking a character out' : 'changing the project settings'), args: a }; }
+  if (l.tool === 'morshed_rig' && a[0] === 'view') return { tab: 'parts', character, by: 'mcp', view: a[1] === 'add' ? a[2] : null, words: a[1] === 'add' ? `adding the ${viewLabel(a[2])} view` : 'changing the views', args: a };
   if (!t || l.tool === 'morshed_generate') return null; // pictures say more in their own change
   const who = () => charLabel(character || ''), file = (v) => String(v || '').split(/[\\/]/).pop().replace(/\.\w+$/, '');
   if (l.tool === 'morshed_new_character') return { tab: t, character, by: 'mcp', words: `making ${who()}`, args: a };
@@ -205,9 +209,11 @@ async function genShow(run) {
   } catch (e) { /* not loaded */ }
 }
 // Go where the agent says: tab, character, state, view, part, or a scenario.
+let WANT_VIEW = null; // the view Parts was taken to, until you pick one
 async function agentShow(c) {
   const who0 = c.by === 'mcp' ? 'Your agent opened' : 'Following the latest edit:', tell = c.by === 'mcp' ? say : toast;
   if (c.tab === 'scenarios' || c.tab === 'assets' || c.tab === 'moodboard' || c.tab === 'project') {
+    if (c.pane) PROJECT_AT = c.pane;
     if (tab !== c.tab || c.tab === 'project') await show(c.tab);
     if (c.tab === 'scenarios' && c.scenario) {
       const f = $('scFrame');
@@ -227,6 +233,7 @@ async function agentShow(c) {
   if (c.tab === 'rig' && c.view) rigView(c.view);
   if (c.tab === 'parts' && (c.view || c.part)) {
     const f = $('partsFrame');
+    if (c.view) WANT_VIEW = { who: who.dir, view: c.view, until: Date.now() + 20000 }; // also when it loads again in between
     for (const ms of [400, 1500, 3500]) setTimeout(() => { try {
       if (c.view) f.contentWindow.postMessage({ morshed: 'show-view', view: c.view }, location.origin);
       if (c.part) f.contentWindow.postMessage({ morshed: 'select-part', part: c.part }, location.origin);

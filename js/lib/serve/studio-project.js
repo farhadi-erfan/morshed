@@ -217,9 +217,8 @@ async function projectRoute({ configFile, json, load, p, readBody, req }) {
   const next = P.validate({ ...(P.read(configFile) || {}), ...(a.settings || {}) });
   const warn = P.warnings(configFile, next);
   if (warn.length && !a.confirm) return json({ warnings: warn, saved: false });
-  const saved = P.write(configFile, next);
-  require('../actions').record(pr, { type: 'project', by: 'studio' });
-  return json({ saved: true, settings: saved, warnings: warn, check: P.check(configFile) });
+  const { settings: saved, added } = P.save(configFile, next, 'studio');
+  return json({ saved: true, added, settings: saved, warnings: warn, check: P.check(configFile) });
 }
 
 // Which AI the studio uses (never the keys).

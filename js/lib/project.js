@@ -137,13 +137,21 @@ function warnings(cfgFile, next) {
     const cfg = require('./config').load(cfgFile);
     const A = require('./assets'), said = A.read(cfgFile);
     const lack = cfg.characters.filter((c) => fs.existsSync(c.rig) && A.kindOfChar(cfgFile, c, said) !== 'prop').map((c) => { const have = Object.keys(rigOf(c).views || {}); const miss = names.filter((n) => !have.includes(n)); return miss.length ? `${c.name} (no ${miss.join(', ')})` : null; }).filter(Boolean);
-    out.push(`The project's views become ${names.join(', ')}. New characters are drawn in these.${lack.length ? ` Drawn already, without some of them: ${lack.join('; ')}. They keep their drawings; their animations play on the nearest view they have until those are drawn.` : ''}`);
+    out.push(`The project's views become ${names.join(', ')}. New characters are drawn in these.${lack.length ? ` Drawn already, without some of them: ${lack.join('; ')}. They get those too, each starting as a copy of the view nearest to it, to redraw in Parts. What they have drawn stays.` : ''}`);
   }
   const req = (p) => JSON.stringify(((p.views || {}).required) || []);
   if (next.views && req(next) !== req(was)) out.push('The required directions change: morshed project check reports which characters are missing them.');
   return out;
 }
 
+// The settings saved from the Project tab, a command or an agent: the characters get the project's views too.
+// -> {settings, added}
+function save(cfgFile, p, by) {
+  const settings = write(cfgFile, p), added = p.views && p.views.drawn ? require('./newchar').addViews(cfgFile) : [], A = require('./actions'), root = path.dirname(cfgFile);
+  A.record(root, { type: 'project', by });
+  return { settings, added };
+}
+const addedWords = (added) => added.map((a) => a.failed ? `${a.character} couldn't get the ${a.view} view: its drawing didn't run (${a.failed})` : `${a.character} has a ${a.view} view now: still ${a.from ? `a copy of ${a.from}` : 'the starter figure'}, to redraw in Parts`);
 function write(cfgFile, p) {
   validate(p);
   const f = fileOf(cfgFile);
@@ -504,4 +512,4 @@ function harnesses(root) {
   };
 }
 
-module.exports = { sizes, viewsOf, viewsOfRoot, viewsOfSettings, setOf, REPORT_ONLY, isAccepted, accept, setupOfProject, runMake, rigNote, KEY_NAMES, KEY_PAGES, keys, saveKey, harnesses, readRoot, aiOf, VERSION, PERSPECTIVES, AI_MODES, HARNESSES, IMAGES, fileOf, exists, read, write, validate, warnings, check, eyes, removeCharacter, setupOf };
+module.exports = { save, addedWords, sizes, viewsOf, viewsOfRoot, viewsOfSettings, setOf, REPORT_ONLY, isAccepted, accept, setupOfProject, runMake, rigNote, KEY_NAMES, KEY_PAGES, keys, saveKey, harnesses, readRoot, aiOf, VERSION, PERSPECTIVES, AI_MODES, HARNESSES, IMAGES, fileOf, exists, read, write, validate, warnings, check, eyes, removeCharacter, setupOf };

@@ -155,9 +155,10 @@ function recordCommand(root, cmd, at, args) {
 function record(root, tool, args, ok) {
   // Only edits: reads and the bridge's task polling don't count as working.
   if (!isWrite(tool, args)) return;
-  const a = (args && args.args) || [], at = Date.now();
+  const a = tool === 'morshed_project' ? [args.action, ...Object.keys(args.settings || {})] : (args && args.args) || [], at = Date.now();
   // Every edit, for the studio to play one after the other (agent.last is only the newest).
   if (ok && !/^morshed_(generate|agent_)/.test(tool)) try { ST.logAdd(root, { at, type: 'did', tool, character: typeof args.character === 'string' ? args.character : /_(new_character|import)$/.test(tool) && typeof args.name === 'string' ? args.name.toLowerCase() : null, ...(tool === 'morshed_source' && args.step ? { step: String(args.step) } : {}), target: typeof args.target === 'string' ? args.target : null, args: a.slice(0, 14).map((x) => String(x).slice(0, 80)), by: 'mcp' }); } catch (e) { /* read-only */ }
+  for (const v of (ok && args && Array.isArray(args.added) && args.added) || []) if (!v.failed) try { ST.logAdd(root, { at, type: 'did', tool: 'morshed_rig', character: v.character, args: ['view', 'add', v.view], by: 'mcp' }); } catch (e) { /* a read-only project */ }
   try {
     ST.set(root, LAST, {
       at, tool, write: isWrite(tool, args), ok,

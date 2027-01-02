@@ -32,7 +32,7 @@ async function projectForm({ first = false, focus = null } = {}) {
       <div id="pjKey"></div>
     </fieldset>
     <fieldset id="pjViews"><legend>Views</legend>
-      <p class="hint">The views every character is drawn in: new characters start with them and Generate asks for them. An animation made for a view a character lacks plays on the nearest one it has.</p>
+      <p class="hint">The views every character is drawn in: new characters start with them and Generate asks for them. Add one, and the characters you have get it too: a copy of their nearest view, to redraw in Parts.</p>
       <label>Start from <select id="pjSet">${Object.entries(j.viewSets || {}).map(([k, v]) => opt(k, j.viewSet, esc(v.label))).join('')}${opt('custom', j.viewSet, 'My own list')}</select></label>
       <table class="pjChars grid" id="pjViewRows"><thead><tr><th>Name</th><th>Kind</th><th></th></tr></thead><tbody></tbody></table>
       <div class="row" style="margin:4px 0 8px"><button class="b" type="button" id="pjAddView">+ Add a view</button></div>
@@ -164,7 +164,7 @@ async function projectTab() {
   const ver = versionLine(); IN.push([ver, 'overview']);
   q('#pjNameRow').after(chEl); chEl.after(ver);
   const bar = document.createElement('div'); bar.className = 'row pjBar'; bar.hidden = true;
-  bar.innerHTML = '<button class="b primary" type="button" data-v="save">Save views</button><button class="b" type="button" data-v="undo">Undo</button><span class="hint">New characters are drawn in these views. The ones you have stay as they are.</span>';
+  bar.innerHTML = '<button class="b primary" type="button" data-v="save">Save views</button><button class="b" type="button" data-v="undo">Undo</button><span class="hint">New characters are drawn in these views. The ones you have get the new ones too, as a copy to redraw.</span>';
   q('#pjViews').append(bar);
   main.append(head, el, rules, missing, vars);
   const open = (k) => {

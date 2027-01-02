@@ -30,15 +30,21 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
     const title = (re) => g.waitForFunction((x) => !$('pPreview').hidden && new RegExp(x).test($('pPrevTitle').textContent), re);
     await call('morshed_agent_progress', { id: t.id, message: 'the body', json: { shapes: [box('torso', 300, 480, 420, 400, '#3366aa')] } }); await title('Drawing \\(Front\\): 1 part so far');
     assert.ok(await g.locator('#pPrevYes').isHidden(), 'nothing to apply yet');
+    await g.waitForFunction(() => DRAWN.has('torso'));
     assert.deepStrictEqual(await g.evaluate(() => [$('pPrevArt').querySelector('[data-part="torso"]').style.opacity, $('pPrevArt').querySelector('[data-part="hat"]').style.opacity]), ['', '0.12'], 'the old look is faint');
     await call('morshed_agent_progress', { id: t.id, message: 'the hat', json: { shapes: [box('hat', 330, 40, 360, 120, '#cc9922')] } }); await title('2 parts so far');
     await g.waitForFunction(() => /the hat/.test((document.querySelector('#agentPointer.on .say') || {}).textContent));
     if (process.env.SHOTS) { await g.waitForTimeout(700); await g.screenshot({ path: path.join(process.env.SHOTS, 'bypart.png') }); }
     await call('morshed_agent_progress', { id: t.id, message: 'the side', json: { shapes: [box('sTorso', 320, 480, 380, 400, '#3366aa')] } }); await title('Drawing \\(Side\\): 3 parts');
+    // Sent all at once, they still come on one after the other, with the pointer on each.
+    await g.evaluate(() => { window.SEEN = []; new MutationObserver(() => { const d = document.querySelector('#agentPointer .say').textContent, n = [...$('pPrevArt').querySelectorAll('g.chg')].filter((x) => x.style.opacity === '0').length; if (d !== (SEEN[SEEN.length - 1] || [])[0]) SEEN.push([d, n]); }).observe(document.querySelector('#agentPointer .say'), { childList: true, characterData: true, subtree: true }); });
+    for (const [i, p] of ['nose', 'earL', 'earR', 'browL'].entries()) await call('morshed_agent_progress', { id: t.id, message: 'x', json: { shapes: [box(p, 340 + i * 60, 260, 50, 50, '#aa2266')] } });
+    await g.waitForFunction(() => $('pPrevArt').querySelectorAll('g.chg').length >= 6 && ![...$('pPrevArt').querySelectorAll('g.chg')].some((x) => x.style.opacity === '0' || x.style.clipPath), null, { timeout: 15000 });
+    const seen = await g.evaluate(() => SEEN); assert.ok(seen.length >= 4, JSON.stringify(seen)); assert.ok(seen.some(([, n]) => n >= 1), 'some are still to come while one is drawn');
     // The answer leaves out what was sent, and redraws one of them.
     await call('morshed_agent_complete', { id: t.id, json: { ...rest, shapes: [box('hat', 330, 40, 360, 120, '#118833'), box('head', 340, 160, 340, 300, '#eebb99')] } });
     await title("assistant's proposal \\(Front"); assert.ok(await g.locator('#pPrevYes').isVisible());
-    const prop = await g.evaluate(() => PPROP.summary); assert.strictEqual(prop.filter((x) => /^redraw/.test(x)).length, 4, prop.join());
+    const prop = await g.evaluate(() => PPROP.summary); assert.strictEqual(prop.filter((x) => /^redraw/.test(x)).length, 8, prop.join());
     assert.match(await g.evaluate(() => PPROP.set.svgs.hat), /#118833/); assert.deepStrictEqual(errs, []);
     // One that fails leaves no half drawing behind.
     await g.click('#pPrevNo'); await g.fill('#pChatIn', 'again'); await g.evaluate(() => { $('pChatSend').onclick(); });
