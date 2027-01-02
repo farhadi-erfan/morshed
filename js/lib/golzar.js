@@ -235,10 +235,10 @@ function importPackage(cfgFile, buf, { name: want } = {}) {
       if (hasDrawing) {
         // Its preview (every view side by side) as a reference, to look at.
         // --turn: preview-turn.png, every view side by side; else one preview per view.
-        let r = spawnSync('python3', [path.join(into, 'draw.py'), '--turn'], { cwd: into, encoding: 'utf8' });
+        let r = spawnSync(require('./tools').python(), [path.join(into, 'draw.py'), '--turn'], { cwd: into, encoding: 'utf8' });
         let shots = ['preview-turn.png'].map((q) => path.join(into, q)).filter((q) => fs.existsSync(q));
         if (!shots.length) {
-          r = spawnSync('python3', [path.join(into, 'draw.py'), '--preview'], { cwd: into, encoding: 'utf8' });
+          r = spawnSync(require('./tools').python(), [path.join(into, 'draw.py'), '--preview'], { cwd: into, encoding: 'utf8' });
           shots = fs.readdirSync(into).filter((q) => /^preview-.*\.png$/.test(q)).map((q) => path.join(into, q));
         }
         if (r.status === 0 && shots.length) {

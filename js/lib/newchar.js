@@ -33,8 +33,14 @@ function writeStarter(root, name, { topdown = false, dir = null, views = null } 
 function presetRef(root, preset) {
   const abs = path.join(KIT, 'js', 'presets', preset);
   for (const n of require('./oldname').PKG) if (path.relative(path.join(root, 'node_modules', n), KIT) === '') return `${n}/presets/${preset}`;
-  const rel = path.relative(root, abs).split(path.sep).join('/');
-  return rel.startsWith('../../..') ? abs : rel.startsWith('.') ? rel : './' + rel;
+  return refTo(root, abs);
+}
+// How code in a folder names a file of morshed's: relative when it's near, else its full
+// path (always, when it's on another drive), with / so it's right inside quotes on Windows.
+function refTo(root, abs) {
+  const { posix } = require('./tools'), rel = path.relative(root, abs);
+  if (path.isAbsolute(rel) || posix(rel).startsWith('../../..')) return posix(abs);
+  return rel.startsWith('.') ? posix(rel) : './' + posix(rel);
 }
 
 // The config line for it, at the end of `characters: [...]`. A config that
@@ -89,7 +95,7 @@ function where(cfgFile, name) {
 function draw(root, py) {
   const log = [];
   for (const flags of [[], ['--parts']]) {
-    const r = spawnSync('python3', [py, ...flags], { cwd: root, encoding: 'utf8' });
+    const r = spawnSync(require('./tools').python(), [py, ...flags], { cwd: root, encoding: 'utf8' });
     log.push((r.stdout || '') + (r.stderr || ''));
     if (r.status !== 0) throw new Error(`draw.py failed: ${(r.stderr || r.error || '').toString().slice(-400)}`);
   }
@@ -179,4 +185,4 @@ function diagonals(cfgFile, name, views) {
   fs.writeFileSync(f, JSON.stringify(entries, null, 2) + '\n');
 }
 
-module.exports = { LOOK, diagonals, writeStarter, addToConfig, create, start, where, draw, finish, NAME, KIT };
+module.exports = { refTo, LOOK, diagonals, writeStarter, addToConfig, create, start, where, draw, finish, NAME, KIT };

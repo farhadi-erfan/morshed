@@ -21,7 +21,7 @@ const num = (v) => String(+(+v).toFixed(3));
 function artOf(data, ext, box, { as = 'auto', colors = 8 } = {}) {
   if (!HOW.includes(as)) throw new Error(`a picture comes in as ${HOW.join(', ')}`);
   if (!(colors >= 2 && colors <= 32)) throw new Error('2 to 32 colours');
-  const r = spawnSync(process.env.MORSHED_PYTHON || 'python3', [path.join(__dirname, '..', '..', 'python', 'morshed', 'pictures.py'), '--as', as, '--ext', String(ext).replace(/^\./, ''), '--colors', String(Math.round(colors)), '--', ...box.map(String)], { input: data, maxBuffer: 256e6 });
+  const r = spawnSync(require('./tools').python(), [path.join(__dirname, '..', '..', 'python', 'morshed', 'pictures.py'), '--as', as, '--ext', String(ext).replace(/^\./, ''), '--colors', String(Math.round(colors)), '--', ...box.map(String)], { input: data, maxBuffer: 256e6 });
   if (r.error) throw new Error(`Python 3 is needed to read a picture (${r.error.code || r.error.message})`);
   if (r.status !== 0) throw new Error(String(r.stderr).trim().split('\n').pop() || 'that picture can\u2019t be read');
   return JSON.parse(String(r.stdout));

@@ -104,7 +104,7 @@ assert.strictEqual(JSON.parse(fs.readFileSync(rigF, 'utf8')).notes, 'theirs');
   const work = WC.workOf(file);
   const c = require(path.join(ROOT, 'js/lib/mcp')).core({ root: work, config: path.join(work, 'morshed.config.js') });
   const o = await c.call('morshed_files', { action: 'open', character: 'pip' });
-  assert.match(o.text, /Folder: .*\.morshed\/files\/pip/);
+  assert.match(o.text, /Folder: .*\.morshed[/\\]files[/\\]pip/);
   edit(rigF, (d) => { d.notes = 'by the agent'; });
   assert.match((await c.call('morshed_files', { action: 'status' })).text, /changed\s+pip\.rig\.json/);
   const sv = await c.call('morshed_files', { action: 'save', build: false });

@@ -87,7 +87,7 @@ async function runRoute({ cfg, configFile, json, req }) {
   else if (a.step === 'draw') {
     if (!char || !fs.existsSync(drawPy)) throw new Error('this character has no draw.py next to its rig.json');
     const flags = (a.flags || []).filter((f) => ['--parts', '--preview', '--turn'].includes(f));
-    cmd = 'python3'; args = [drawPy, ...flags]; label = flags.includes('--preview') || flags.includes('--turn') ? `Previews of ${char.name}` : flags.includes('--parts') ? `From drawing: ${char.name}` : `Draw ${char.name}`;
+    cmd = require('../tools').python(); args = [drawPy, ...flags]; label = flags.includes('--preview') || flags.includes('--turn') ? `Previews of ${char.name}` : flags.includes('--parts') ? `From drawing: ${char.name}` : `Draw ${char.name}`;
   } else if (a.step === 'init') {
     const name = String(a.name || '').toLowerCase();
     if (!/^[a-z][a-z0-9-]{0,40}$/.test(name)) throw new Error('a name of lowercase letters, digits and -');
@@ -113,7 +113,7 @@ async function runRoute({ cfg, configFile, json, req }) {
     // A new character gets its first rig, so the studio can show it.
     if (a.step === 'init' && code === 0) {
       const py = path.join(cfgDir, 'characters', String(a.name).toLowerCase(), 'draw.py');
-      const r = require('child_process').spawnSync('python3', [py, '--parts'], { cwd: cfgDir, encoding: 'utf8' });
+      const r = require('child_process').spawnSync(require('../tools').python(), [py, '--parts'], { cwd: cfgDir, encoding: 'utf8' });
       job.log.push(r.stdout || '', r.stderr || '');
     }
   });

@@ -14,7 +14,7 @@ rk('draw', 'pip');
 const cfgFile = path.join(tmp, 'morshed.config.js');
 const C = require('../js/lib/config'), S = require('../js/lib/states');
 const looks = (state) => { delete require.cache[cfgFile]; const cfg = C.load(cfgFile), ch = cfg.characters[0]; return S.resolve(C.readRig(ch), C.setupFor(cfg, ch), {}).states.find((s) => s.name === state); };
-const files = () => { const o = {}; const w = (d) => fs.existsSync(d) && fs.readdirSync(d, { withFileTypes: true }).forEach((e) => { const f = path.join(d, e.name); if (e.isDirectory()) w(f); else o[path.relative(tmp, f)] = fs.readFileSync(f, 'utf8'); }); w(path.join(tmp, 'characters/pip/edits')); return o; };
+const files = () => { const o = {}; const w = (d) => fs.existsSync(d) && fs.readdirSync(d, { withFileTypes: true }).forEach((e) => { const f = path.join(d, e.name); if (e.isDirectory()) w(f); else o[path.relative(tmp, f).split(path.sep).join('/')] = fs.readFileSync(f, 'utf8'); }); w(path.join(tmp, 'characters/pip/edits')); return o; };
 
 rk('anim', 'pip', 'new-state', 'hello', '--view', 'front', '--frames', '60');
 rk('anim', 'pip', 'key', 'hello', 'armL', '--at', '0', '--rot', '0');

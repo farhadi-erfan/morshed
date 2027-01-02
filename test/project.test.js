@@ -54,7 +54,7 @@ const saved = { ...process.env };
     const r = P.saveKey(A, 'openai', KEY);
     assert.ok(!JSON.stringify(r).includes(KEY), 'the reply never carries the key');
     assert.ok(fs.readFileSync(path.join(A, '.env'), 'utf8').includes(`OPENAI_API_KEY=${KEY}`));
-    assert.strictEqual(fs.statSync(path.join(A, '.env')).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.strictEqual(fs.statSync(path.join(A, '.env')).mode & 0o777, 0o600); // (Windows keeps a person's own folder private itself)
     assert.ok(/^\.env$/m.test(fs.readFileSync(path.join(A, '.gitignore'), 'utf8')));
     assert.strictEqual(P.keys().openai.set, true);
     P.saveKey(A, 'openai', KEY + 'y'); // replaced, not added twice

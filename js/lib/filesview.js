@@ -109,7 +109,7 @@ function parseCheck(dir, prefix, changed) {
     const text = () => fs.readFileSync(f, 'utf8');
     if (/\.json$/i.test(f)) { try { JSON.parse(text()); } catch (e) { bad.push(`${sub}: not valid JSON (${e.message})`); } }
     else if (/\.py$/i.test(f)) {
-      const r = spawnSync(process.env.MORSHED_PYTHON || 'python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])', f], { encoding: 'utf8' });
+      const r = spawnSync(require('./tools').python(), ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])', f], { encoding: 'utf8' });
       if (r.error) bad.push(`${sub}: Python isn't available to check it (${r.error.message})`);
       else if (r.status !== 0) bad.push(`${sub}: ${(r.stderr || '').trim().split('\n').slice(-2).join(' ')}`);
     } else if (/\.svg$/i.test(f) && !/<svg[\s>]/.test(text())) bad.push(`${sub}: not an SVG`);
@@ -128,7 +128,7 @@ function buildCheck(file, dir, prefix, character, drew) {
     // A changed drawing is run (building alone uses the parts already drawn).
     if (drew) {
       const py = path.join(into, 'draw.py');
-      const d = spawnSync(process.env.MORSHED_PYTHON || 'python3', [py, '--parts'], { cwd: tmp, encoding: 'utf8', timeout: 180000 });
+      const d = spawnSync(require('./tools').python(), [py, '--parts'], { cwd: tmp, encoding: 'utf8', timeout: 180000 });
       if (d.error || d.status !== 0) return `${character}'s drawing fails: ${(d.error ? d.error.message : (d.stderr || '').trim().split('\n').filter(Boolean).slice(-2).join(' ')) || `exit ${d.status}`}`;
     }
     // Builds land in the throwaway copy (its build folder was a link to the project's, left out above).
@@ -189,7 +189,7 @@ morshed files close [dir|character] [--force]     drop the folder`;
 function run(file, argv, { by = 'files', to, build = true, force = false } = {}) {
   if (!file) throw new Error('The files view is for a project saved as one project file; this project is kept in folders, so edit its files where they are.');
   const [what, arg] = argv;
-  const rel = (d) => path.relative(process.cwd(), d) || '.';
+  const rel = (d) => require('./tools').posix(path.relative(process.cwd(), d)) || '.';
   if (what === 'open') {
     if (!arg) throw new Error(USAGE);
     const r = open(file, arg, { to });

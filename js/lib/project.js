@@ -490,8 +490,7 @@ function saveKey(root, provider, value) {
 
 // The harnesses on this computer and how to connect each to this project.
 function harnesses(root) {
-  const { spawnSync } = require('child_process');
-  const on = (bin) => { try { return spawnSync('which', [bin], { encoding: 'utf8' }).status === 0; } catch (e) { return false; } };
+  const on = require('./tools').has;
   const AG = require('./agent');
   const live = AG.connected(root);
   const abs = root.replace(/"/g, '\\"');

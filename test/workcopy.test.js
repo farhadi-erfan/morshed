@@ -59,9 +59,10 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   // The morshed that laid the copy out is gone: its scripts lead to this one again, and nothing is saved.
   {
     const p = B.open(file), rel = 'morshed.config.js', f = path.join(WC.workOf(file), rel), right = fs.readFileSync(f, 'utf8');
-    assert.ok(right.includes(WC.KIT), 'the settings lead to morshed');
+    const kit = WC.KIT.split(path.sep).join('/'); // as it's written in scripts
+    assert.ok(right.includes(kit), 'the settings lead to morshed');
     const stale = (text) => { fs.writeFileSync(f, text); const w = WC.seen(p, WC.workOf(file)).get(rel); WC.mark(p, WC.workOf(file), rel, w.rev, B.hashOf(Buffer.from(text)), w.ehash); };
-    stale(right.split(WC.KIT).join(path.join(tmp, 'morshed-gone')));
+    stale(right.split(kit).join(path.join(tmp, 'morshed-gone').split(path.sep).join('/')));
     const got = WC.sync(file, { by: 'test' });
     assert.deepStrictEqual([got.saved, got.written], [[], [rel]]);
     assert.strictEqual(fs.readFileSync(f, 'utf8'), right);

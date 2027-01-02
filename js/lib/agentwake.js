@@ -65,7 +65,7 @@ const FOUND = {}; // looked up once a minute: the studio asks every few seconds
 const installed = (bin) => {
   const f = FOUND[bin];
   if (f && Date.now() - f.at < 60000) return f.ok;
-  let ok = false; try { ok = require('child_process').spawnSync('which', [bin], { env: process.env }).status === 0; } catch (e) { /* no `which` */ }
+  const ok = require('./tools').has(bin);
   FOUND[bin] = { ok, at: Date.now() };
   return ok;
 };
@@ -86,7 +86,7 @@ function wake(root) {
   const c = command(root, harnessOf(root));
   if (!c) throw new Error('morshed can start Claude Code or Codex; send yours a message in its own chat');
   if (!installed(c.bin)) throw new Error(`${c.label} isn't installed on this computer`);
-  const p = spawn(c.bin, c.args, { cwd: c.cwd, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = require('./tools').start(c.bin, c.args, { cwd: c.cwd, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
   const hear = (d) => { said = (said + d).slice(-600); };
   p.stdout.on('data', hear); p.stderr.on('data', hear);
