@@ -212,6 +212,18 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
   let verifyJob = null;
   const verifyDir = path.join(require('os').tmpdir(), `morshed-verify-${process.pid}`);
   const sendJson = (res, o) => send(res, 200, JSON.stringify(o), 'application/json');
+  // The Update button (selfupdate.js). A hosted studio is updated by whoever hosts it.
+  async function updateRoute(req, res, url) {
+    const SU = require('./selfupdate'), dir = require('./home').projectDirOf(projectRoot);
+    try {
+      if (git) return sendJson(res, { version: SU.about(dir).version, newest: null, can: false });
+      if (req.method !== 'POST') return sendJson(res, await SU.state(dir, { now: url.searchParams.has('now') }));
+      const again = !!process.env.MORSHED_HOME_URL, done = await SU.update(dir);
+      sendJson(res, { ...done, again });
+      // Opened from the home page or the app: it starts this studio again, on the new one.
+      if (again) setTimeout(() => process.exit(0), 300);
+    } catch (e) { send(res, 400, e.message); }
+  }
   async function gitRoutes(req, res, p) {
     const cfg = config && fs.existsSync(config) ? require('./config').load(config) : null;
     if (p === '/studio/git' ) return sendJson(res, git ? { enabled: true, ...git.status(), verifyWorkflow: (cfg && cfg.verify && cfg.verify.workflow) || 'verify.yml' } : { enabled: false });
@@ -373,6 +385,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
         } catch (e) { return send(res, 400, e.message); }
         return send(res, 200, JSON.stringify(PE.drawing(path.dirname(d))), 'application/json');
       }
+      if (p === '/studio/update') return updateRoute(req, res, url);
       if (p.startsWith('/studio/')) return studio(req, res, p, config, root).catch((e) => (e.status === 409 ? send(res, 409, JSON.stringify({ error: e.message, fallback: e.fallback, fallbackKind: e.fallbackKind }), 'application/json') : send(res, e.configError ? 422 : 400, e.message)));
       m = p.match(/^\/source\/([^/]+)\/(import|import-url|frame|generate|choose|use|mark)$/);
       if (m) {
@@ -417,6 +430,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     if (p === '/parts') return pageFile(res, path.join(KIT, 'editor', 'editor.html'), B);
     if (p === '/scenarios') return pageFile(res, path.join(KIT, 'editor', 'scenarios.html'), B);
     if (p === '/scenario-monitor') return pageFile(res, path.join(KIT, 'editor', 'scenario-monitor.html'), B);
+    if (p === '/studio/update') return updateRoute(req, res, url);
     if (p.startsWith('/studio/')) return studio(req, res, p, config, root).catch((e) => (e.status === 409 ? send(res, 409, JSON.stringify({ error: e.message, fallback: e.fallback, fallbackKind: e.fallbackKind }), 'application/json') : send(res, e.configError ? 422 : 400, e.message)));
     if (p === '/source-dirs') return send(res, 200, JSON.stringify(findSources(root)), 'application/json');
     let s = p.match(/^\/source\/([^/]+)$/);

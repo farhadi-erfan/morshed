@@ -48,6 +48,7 @@
   <button class="b" id="openBtn" title="Open a project folder on this computer">Open…</button>
   <button class="b" id="findBtn" title="Look for Morshed projects in a folder and the folders inside it, and add them here">Find projects…</button>
   <span class="grow"></span>
+  <button class="b primary" id="updBtn" hidden>Update</button>
   <input id="q" type="search" placeholder="Filter projects" aria-label="Filter projects">
 </header>
 <main>
@@ -136,6 +137,17 @@ $('findBtn').onclick = async () => {
   try { const r = await post({ find: v.dir }); UI.toast(r.found ? `Found ${r.found} project${r.found === 1 ? '' : 's'}.` : 'No Morshed projects there.'); load(); }
   catch (e) { UI.toast(e.message); }
 };
+// A newer Morshed is out than this app: the same Update button as in the studio.
+if (DESKTOP && DESKTOP.version) DESKTOP.version().then((v) => {
+  const b = $('updBtn'); b.hidden = !v.can; b.title = `Morshed ${v.newest} is out. Update to it.`;
+  b.onclick = async () => {
+    if (!(await UI.confirm(`Update Morshed to ${v.newest}?`, `The app has ${v.version}. It takes a few seconds, then the app opens again. A project with its own Morshed has its own Update button.`, { ok: 'Update', cancel: 'Not now' }))) return;
+    b.disabled = true; b.textContent = 'Updating\u2026';
+    const no = await DESKTOP.update();
+    if (no) UI.toast(no);
+    b.disabled = false; b.textContent = 'Update';
+  };
+});
 load();
 setInterval(load, 10000);
 </script>

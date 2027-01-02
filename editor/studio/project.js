@@ -161,7 +161,8 @@ async function projectTab() {
   const head = document.createElement('h2'), rules = rulesSection(), missing = unplannedSection(), vars = variablesSection(j);
   // Each piece of the form, in its section.
   const IN = [[q('#pjNameRow'), 'overview'], [q('#pjAdv'), 'overview'], [q('#pjViews'), 'views'], [q('#pjAI'), 'assistant'], [q('#pjImg'), 'assistant'], [chEl, 'overview'], [rules, 'rules'], [missing, 'unplanned'], [vars, 'controls']];
-  q('#pjNameRow').after(chEl);
+  const ver = versionLine(); IN.push([ver, 'overview']);
+  q('#pjNameRow').after(chEl); chEl.after(ver);
   const bar = document.createElement('div'); bar.className = 'row pjBar'; bar.hidden = true;
   bar.innerHTML = '<button class="b primary" type="button" data-v="save">Save views</button><button class="b" type="button" data-v="undo">Undo</button><span class="hint">New characters are drawn in these views. The ones you have stay as they are.</span>';
   q('#pjViews').append(bar);
