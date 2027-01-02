@@ -5,11 +5,11 @@ const fs = require('fs');
 const OPS = require('../ops');
 const N = require('../names');
 const PE = require('../partedits');
-const { farSide, coloursOf, colorSlots, paintParts, labelParts, expressionParts, variantPart } = require('./parts-look');
+const { farSide, coloursOf, colorSlots, paintParts, gradientFrom, labelParts, expressionParts, variantPart } = require('./parts-look');
 const { layoutParts, pathPart, keyPart, picturePart } = require('./parts-shapes');
 const { parseArgs, checkFlags, knownFlags, project, charOf, fileName, out, findPart, num, rel } = require('./common');
 
-const LOOK = { farSide, coloursOf, colorSlots, paintParts, labelParts, expressionParts, variantPart };
+const LOOK = { farSide, coloursOf, colorSlots, paintParts, gradientFrom, labelParts, expressionParts, variantPart };
 const SHAPES = { layoutParts, pathPart, keyPart, picturePart };
 function partsCmd(argv) {
   const { pos, opt } = parseArgs(argv);

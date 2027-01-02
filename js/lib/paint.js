@@ -32,12 +32,15 @@
 //
 // Paths are numbered per part run as `morshed parts <char> paths <part>` lists
 // them (a part whose art is split by its children has runs <part>, <part>-2, ...).
+// Instead of a fill, "gradient": a colour that changes across the shape
+// (editor/gradient.js); its first colour is then the fill, for what shows flat colours.
 // width is in rig units (the Properties panel's); "none" removes a fill or an
 // outline. was: the path's paint as drawn when it was edited. If draw.py has
 // changed that path since (or the numbering moved), the edit is reported and
 // skipped rather than painting another path.
 'use strict';
 
+const G = require('../../editor/gradient');
 const HEX = /^#[0-9a-f]{6}$/;
 // '#ABC' / '#aabbcc' / 'none' -> '#aabbcc' | 'none'; anything else throws.
 function color(c) {
@@ -74,6 +77,7 @@ function validate(data) {
         if (!/^\d+$/.test(i)) throw new Error(`paths.${file}: path numbers, not "${i}"`);
         const one = {};
         if (e.fill !== undefined) one.fill = color(e.fill);
+        if (e.gradient) { one.gradient = G.clean(e.gradient); delete one.fill; }
         if (e.stroke !== undefined) one.stroke = color(e.stroke);
         if (e.width !== undefined) { if (!(+e.width >= 0 && +e.width <= 200)) throw new Error(`paths.${file}.${i}: width 0 to 200`); one.width = +(+e.width).toFixed(3); }
         if (!Object.keys(one).length) continue;
@@ -129,8 +133,9 @@ function slotCss(prefix, slots, far = null) {
   const out = [];
   for (const [name, sl] of Object.entries(slots)) sl.colors.forEach((c, i) => {
     const v = `var(--rk-c-${name}-${i}, ${c})`;
-    out.push(`.${prefix} [fill="${c}" i]{fill:${v}}`, `.${prefix} [stroke="${c}" i]{stroke:${v}}`);
-    for (const f of farColors(sl, i, far)) out.push(`.${prefix} [fill="${f}" i]{fill:var(--rk-c-${name}-${i}-far, ${f})}`, `.${prefix} [stroke="${f}" i]{stroke:var(--rk-c-${name}-${i}-far, ${f})}`);
+    const stop = (d, to) => `.${prefix} [stop-color="${d}" i]{stop-color:${to}}`;
+    out.push(stop(c, v), `.${prefix} [fill="${c}" i]{fill:${v}}`, `.${prefix} [stroke="${c}" i]{stroke:${v}}`);
+    for (const f of farColors(sl, i, far)) out.push(stop(f, `var(--rk-c-${name}-${i}-far, ${f})`), `.${prefix} [fill="${f}" i]{fill:var(--rk-c-${name}-${i}-far, ${f})}`, `.${prefix} [stroke="${f}" i]{stroke:var(--rk-c-${name}-${i}-far, ${f})}`);
   });
   return out.join('\n');
 }
@@ -156,20 +161,22 @@ function shapeInfo(s) {
 function list(rig) {
   const out = {};
   for (const [file, run] of require('./partedits').runsOf(rig)) {
-    out[file] = run.node.children.slice(run.from, run.to).filter((s) => !s.maskName).map((s, i) => ({ i, part: run.node.variant && run.parent ? run.parent.name : run.node.name, ...(run.node.variant && run.node.variant.option !== 'drawn' ? { look: run.node.variant.option } : {}), fill: norm(s.paint && s.paint.fill), stroke: norm(s.paint && s.paint.stroke), width: (s.paint && s.paint.width) || 0, ...(s.paint && s.paint.alpha != null ? { alpha: s.paint.alpha } : {}), ...shapeInfo(s) }));
+    out[file] = run.node.children.slice(run.from, run.to).filter((s) => !s.maskName).map((s, i) => ({ i, part: run.node.variant && run.parent ? run.parent.name : run.node.name, ...(run.node.variant && run.node.variant.option !== 'drawn' ? { look: run.node.variant.option } : {}), fill: norm(s.paint && s.paint.fill), ...(s.paint && s.paint.gradient ? { gradient: s.paint.gradient } : {}), stroke: norm(s.paint && s.paint.stroke), width: (s.paint && s.paint.width) || 0, ...(s.paint && s.paint.alpha != null ? { alpha: s.paint.alpha } : {}), ...shapeInfo(s) }));
   }
   return out;
 }
 
 // Whether a path is still drawn as it was when it was painted.
 const stands = (e, p) => !e.was || (same(e.was.fill, p.fill) && same(e.was.stroke, p.stroke) && sameWidth(e.was.width, p.stroke ? p.width : 0));
+// A path's width and height (rig units): a gradient runs across them.
+const sizeOf = (run, i) => require('./svg').boxOf(run.node.children.slice(run.from, run.to).filter((s) => !s.maskName)[i]).slice(2);
 // The path edits that show, for the Parts stage: {run: {i: {fill, stroke, width (stage px)}}}.
 function shown(rig, paint) {
   const out = {}, drawn = Object.keys(paint.paths || {}).length ? list(rig) : {}, runs = drawn && require('./partedits').runsOf(rig);
   for (const [file, byI] of Object.entries(paint.paths || {})) for (const [i, e] of Object.entries(byI)) {
     const p = (drawn[file] || [])[+i]; if (!p || !stands(e, p)) continue;
-    const k = ((rig.views_meta || {})[runs.get(file).view] || {}).scale || 1, { fill, stroke, width } = e;
-    (out[file] = out[file] || {})[i] = { ...(fill ? { fill } : {}), ...(stroke ? { stroke } : {}), ...(width !== undefined ? { width: +(width / k).toFixed(3) } : stroke && stroke !== 'none' && !p.stroke ? { width: +(1 / k).toFixed(3) } : {}) };
+    const k = ((rig.views_meta || {})[runs.get(file).view] || {}).scale || 1, { fill, stroke, width, gradient } = e;
+    (out[file] = out[file] || {})[i] = { ...(gradient ? { gradient, box: sizeOf(runs.get(file), +i) } : fill ? { fill } : {}), ...(stroke ? { stroke } : {}), ...(width !== undefined ? { width: +(width / k).toFixed(3) } : stroke && stroke !== 'none' && !p.stroke ? { width: +(1 / k).toFixed(3) } : {}) };
   }
   return out;
 }
@@ -207,7 +214,8 @@ function apply(rig, paint, warn = () => {}, rules = null) {
   }
   for (const [s, e] of targets) {
     s.paint = { ...(s.paint || {}) };
-    if (e.fill) s.paint.fill = e.fill === 'none' ? null : e.fill;
+    if (e.fill) { s.paint.fill = e.fill === 'none' ? null : e.fill; delete s.paint.gradient; }
+    if (e.gradient) { s.paint.fill = e.gradient.stops[0].color; s.paint.gradient = e.gradient; }
     if (e.stroke) s.paint.stroke = e.stroke === 'none' ? null : e.stroke;
     if (e.width !== undefined) s.paint.width = e.width;
     if (s.paint.stroke && !s.paint.width) s.paint.width = 1; // a new outline needs a width
@@ -217,7 +225,7 @@ function apply(rig, paint, warn = () => {}, rules = null) {
   if (paint.far && paint.far.parts.length) {
     const want = new Set(paint.far.parts), seen = new Set();
     const walk = (n, inFar, on) => {
-      if (n.kind !== 'part') { if (inFar && on && !n.maskName && n.paint) for (const k of ['fill', 'stroke']) { const c = norm(n.paint[k]); if (c && HEX.test(c)) { n.paint = { ...n.paint, [k]: shadeIn(paint.far, c) }; } } return; }
+      if (n.kind !== 'part') { if (inFar && on && !n.maskName && n.paint) { if (n.paint.gradient) n.paint = { ...n.paint, gradient: G.map(n.paint.gradient, (c) => shadeIn(paint.far, c)) }; for (const k of ['fill', 'stroke']) { const c = norm(n.paint[k]); if (c && HEX.test(c)) { n.paint = { ...n.paint, [k]: shadeIn(paint.far, c) }; } } } return; }
       if (want.has(n.name)) seen.add(n.name);
       n.children.forEach((c) => walk(c, inFar || want.has(n.name) || want.has(n.follows), on));
     };

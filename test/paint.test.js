@@ -78,7 +78,7 @@ try {
   r = rk('parts', 'cat', 'paint', 'sTorso', '0', '--fill', 'red');
   assert.ok(!r.ok && /colour like/.test(r.out), r.out);
   r = rk('parts', 'cat', 'paint', 'sTorso', '1');
-  assert.ok(!r.ok && /--fill, --stroke or --width/.test(r.out), r.out);
+  assert.ok(!r.ok && /--fill, --gradient, --stroke or --width/.test(r.out), r.out);
 
   // A palette swap: every path with that colour, in fill or outline.
   const from = torso[1].fill;

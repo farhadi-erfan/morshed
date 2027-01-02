@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/morshed/editor/ui.css">
 <script src="/morshed/editor/ui.js"></script>
 <script src="/morshed/editor/shape-editor.js"></script>
+<script src="/morshed/editor/gradient.js"></script>
 <style>
   * { box-sizing: border-box; }
   /* Animate's layout: Layers on the left, the stage (a toolbar over the canvas), Properties on the right */
@@ -427,7 +428,7 @@ function showSel() {
     <div class="acts">${worn(n.expr) ? '' : `<button class="b primary" data-do="wear" title="Every animation that doesn't pick another shows it">Use this ${esc(groupWord(n.expr.group).toLowerCase())}</button>`}<button class="b" data-do="newlook" title="A new one, starting as a copy of this one in every view">New look…</button></div>` : ''}
     <div class="group">Shapes</div>
     <div class="prow"><span class="val${dr && dr.changed ? ' warn' : ''}">${esc(shapes)}</span></div>
-    <div class="acts"><button class="b" data-do="shapes" title="The part alone, to edit its shapes and points (E, or double-click it)">Edit shapes…</button><button class="b" data-do="split" title="Move some of its shapes into a new part (S)">Split…</button></div>`;
+    <div class="acts"><button class="b" data-do="shapes" title="The part alone, to edit its shapes and points (E, or double-click it)">Edit shapes…</button><button class="b" data-do="split" title="Move some of its shapes into a new part (S)">Split…</button>${n && parent !== window ? '<button class="b" data-do="paint" title="Each shape\u2019s colour or gradient, and its outline">Colours…</button>' : ''}</div>`;
   if (ro) box.querySelectorAll('.hot').forEach((h) => { h.classList.remove('hot'); h.removeAttribute('tabindex'); });
   const m = $('pMirror'); if (m) m.onchange = () => act('KeyF', false);
   if (n && n.expr) {
@@ -437,6 +438,7 @@ function showSel() {
     const pk = $('pLink'); if (pk) pk.onchange = () => setLink(n.expr, pk.checked);
   }
   box.querySelector('[data-do="shapes"]').onclick = () => openShapes();
+  const pc = box.querySelector('[data-do="paint"]'); if (pc) pc.onclick = () => parent.postMessage({ morshed: 'part-colours', file: file(e) }, '*');
   box.querySelector('[data-do="split"]').onclick = () => openShapes({ split: true });
 }
 // Transform's hot values: one undo step per drag or typed value.
@@ -1070,20 +1072,34 @@ let SE = null; // the open shape editor
 let tinted = {};
 const fartherOf = (c, far) => (far.colors || {})[c] || '#' + [1, 3, 5].map((k, i) => Math.round(parseInt(c.slice(k, k + 2), 16) * (1 - far.shade) + [26, 8, 6][i] * far.shade).toString(16).padStart(2, '0')).join('');
 function tintKey(f) { const t = LY.tree; if (!t || !t.far) return ''; const isFar = t.far.files.includes(f); const own = (t.paints || {})[f]; return isFar || own || Object.keys(t.colours).length ? JSON.stringify([t.colours, isFar && t.far.shade, isFar && t.far.colors, own]) : ''; }
+// A shape's gradient, as the build places it -> its fill. (By the size the studio says, not
+// measured here: a tab that isn't on screen measures nothing.)
+function gradientIn(g, [w, h], defs) {
+  if (!(w > 0 && h > 0)) return g.stops[0].color;
+  defs.push(morshedGradient.def(g, `fill${defs.length}`, [0, 0, w, h], true));
+  return `url(#fill${defs.length - 1})`;
+}
 async function shownImage(f) {
   const url = `${base()}/${f}.svg?t=${Date.now()}`, key = tintKey(f); tinted[f] = key;
   if (!key) return load(url);
   const { colours, far } = LY.tree, isFar = far.files.includes(f);
-  const own = (LY.tree.paints || {})[f] || {}, deeper = (n) => (isFar && /^#/.test(n) ? fartherOf(n, far) : n); let k = 0;
+  const own = (LY.tree.paints || {})[f] || {}, deeper = (n) => (isFar && /^#/.test(n) ? fartherOf(n, far) : n); let k = 0; const defs = [];
   const recolour = (s) => s.replace(/#[0-9a-f]{6}\b/gi, (c) => deeper(colours[c.toLowerCase()] || c.toLowerCase()));
   // One shape's own colour (set in Animate) goes before a colour swapped everywhere.
   const txt = (await (await fetch(url)).text()).replace(/<path\b[^>]*>/g, (tag) => {
     const e = own[k++]; let out = recolour(tag); if (!e) return out;
-    for (const [a, v] of [['fill', e.fill && deeper(e.fill)], ['stroke', e.stroke && deeper(e.stroke)], ['stroke-width', e.width]]) if (v != null) out = out.replace(new RegExp(`\\s${a}="[^"]*"`), '').replace('<path', `<path ${a}="${v}"`);
+    for (const [a, v] of [['fill', e.gradient ? gradientIn(morshedGradient.map(e.gradient, deeper), e.box, defs) : e.fill && deeper(e.fill)], ['stroke', e.stroke && deeper(e.stroke)], ['stroke-width', e.width]]) if (v != null) out = out.replace(new RegExp(`\\s${a}="[^"]*"`), '').replace('<path', `<path ${a}="${v}"`);
     return out;
-  });
+  }).replace(/<svg\b[^>]*>/, (m) => m + (defs.length ? `<defs>${defs.join('')}</defs>` : ''));
   const u = URL.createObjectURL(new Blob([txt], { type: 'image/svg+xml' }));
   try { return await load(u); } finally { URL.revokeObjectURL(u); }
+}
+// Colours changed in another tab: the parts take them, whatever isn't saved here stays.
+async function repaint() {
+  if (!LY.tree) return;
+  const r = await fetch(`${base()}/layers.json`).catch(() => null); if (!r || !r.ok) return;
+  const t = await r.json(); for (const k of ['colours', 'paints', 'far']) LY.tree[k] = t[k];
+  await tint(); draw();
 }
 async function tint() { await Promise.all(Object.keys(imgs).filter((f) => (tinted[f] || '') !== tintKey(f)).map((f) => loadImage(f).catch(() => {}))); }
 async function loadImage(f) {

@@ -69,6 +69,13 @@ function farSide({ ch, opt, pos, say }) {
 // Appearance: what's in the Colours window, in one answer.
 const coloursOf = ({ ch, opt }) => out(require('../shades').look(ch), opt.json, (d) => d.areas.map((a) => `${a.label}: ${a.colors.join(', ')}`).join('\n'));
 
+// --gradient "#ffcf5a,#c9813f" (or "#a 0,#b 30,#c 100": places in %), --angle 90 | --round [--at 50,40] [--size 100]
+function gradientFrom(opt) {
+  const stops = String(opt.gradient).split(',').map((x) => x.trim().split(/\s+/)).map(([color, at]) => ({ color, ...(at === undefined ? {} : { at: parseFloat(at) / 100 }) }));
+  const [x, y] = opt.at === undefined ? [] : String(opt.at).split(',').map((v) => parseFloat(v) / 100);
+  return require('../../../editor/gradient').clean(opt.round ? { type: 'radial', x, y, size: opt.size === undefined ? undefined : opt.size / 100, stops } : { type: 'linear', angle: opt.angle, stops });
+}
+const look = (e) => ['fill', 'gradient', 'stroke', 'width'].filter((k) => e[k] !== undefined).map((k) => (k === 'gradient' ? require('../../../editor/gradient').words(e.gradient) : `${k} ${e[k]}`)).join(', ');
 function paintParts({ ch, opt, pos, say, sub }) {
   const P = require('../paint');
   const drawn = P.list(readRig(ch, { paint: false }));
@@ -77,7 +84,7 @@ function paintParts({ ch, opt, pos, say, sub }) {
     const now = P.list(readRig(ch));
     return out({ palette: saved.palette || {}, paths: saved.paths || {}, now }, opt.json, () => {
       const lines = Object.entries(saved.palette || {}).map(([f, t]) => `palette ${f} -> ${t}`);
-      for (const [file, byI] of Object.entries(saved.paths || {})) for (const [i, e] of Object.entries(byI)) lines.push(`${file} path ${i}: ${['fill', 'stroke', 'width'].filter((k) => e[k] !== undefined).map((k) => `${k} ${e[k]}`).join(', ')}`);
+      for (const [file, byI] of Object.entries(saved.paths || {})) for (const [i, e] of Object.entries(byI)) lines.push(`${file} path ${i}: ${look(e)}`);
       return lines.length ? lines.join('\n') : `${ch.name} has no paint edits (morshed parts ${ch.name} paths <part> lists a part's paths)`;
     });
   }
@@ -105,13 +112,14 @@ function paintParts({ ch, opt, pos, say, sub }) {
     const mine = { ...(paths[file] || {}) };
     if (opt.clear) { delete mine[i]; said = `${file} path ${i} is back as drawn`; } else {
       const e = { ...(mine[i] || {}) };
-      if (opt.fill !== undefined) e.fill = P.color(opt.fill);
+      if (opt.fill !== undefined) { e.fill = P.color(opt.fill); delete e.gradient; }
+      if (opt.gradient !== undefined) { e.gradient = gradientFrom(opt); delete e.fill; }
       if (opt.stroke !== undefined) e.stroke = P.color(opt.stroke);
       if (opt.width !== undefined) e.width = num(opt.width, 'width');
-      if (!['fill', 'stroke', 'width'].some((k) => e[k] !== undefined)) throw new Error('paint: --fill, --stroke or --width (or --clear)');
+      if (!['fill', 'gradient', 'stroke', 'width'].some((k) => e[k] !== undefined)) throw new Error('paint: --fill, --gradient, --stroke or --width (or --clear)');
       e.was = { fill: p.fill, stroke: p.stroke, width: p.stroke ? p.width : 0 };
       mine[i] = e;
-      said = `${file} path ${i}: ${['fill', 'stroke', 'width'].filter((k) => e[k] !== undefined).map((k) => `${k} ${e[k]}`).join(', ')} (drawn: fill ${p.fill || 'none'}, outline ${p.stroke || 'none'}${p.stroke ? ' ' + p.width : ''})`;
+      said = `${file} path ${i}: ${look(e)} (drawn: fill ${p.fill || 'none'}, outline ${p.stroke || 'none'}${p.stroke ? ' ' + p.width : ''})`;
     }
     if (Object.keys(mine).length) paths[file] = mine; else delete paths[file];
     saved.paths = paths;
@@ -202,4 +210,4 @@ function expressionParts({ cfg, ch, opt, pos, say }) {
   throw new Error('expressions: list, new, add, set-default, detach or link');
 }
 
-module.exports = { farSide, coloursOf, colorSlots, paintParts, labelParts, expressionParts, variantPart };
+module.exports = { farSide, coloursOf, colorSlots, paintParts, gradientFrom, labelParts, expressionParts, variantPart };

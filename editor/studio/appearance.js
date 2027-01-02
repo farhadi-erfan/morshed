@@ -4,20 +4,22 @@
 // (edits/paint.json, js/lib/paint.js; morshed parts <char> paint | palette). The
 // same in every state; the build puts it in the SVG and the Rive file.
 const paintEd = () => D.edits.paint || {};
+const GR = window.morshedGradient;
 function pathPaint(file, i) {
   const d = D.paths[file][i], e = ((paintEd().paths || {})[file] || {})[i] || {}, pal = paintEd().palette || {};
   const swap = (c) => (c && pal[c] ? (pal[c] === 'none' ? null : pal[c]) : c);
-  const fill = e.fill ? (e.fill === 'none' ? null : e.fill) : swap(d.fill);
+  const gradient = e.gradient || null;
+  const fill = gradient ? gradient.stops[0].color : e.fill ? (e.fill === 'none' ? null : e.fill) : swap(d.fill);
   const stroke = e.stroke ? (e.stroke === 'none' ? null : e.stroke) : swap(d.stroke);
   const width = stroke ? (e.width !== undefined ? e.width : d.width || 1) : 0;
-  return { fill, stroke, width, edited: Object.keys(e).some((k) => k !== 'was'), drawn: d };
+  return { fill, gradient, stroke, width, edited: Object.keys(e).some((k) => k !== 'was'), drawn: d };
 }
 const runsOfPart = (p) => Object.keys(D.paths || {}).filter((f) => D.paths[f].length && D.paths[f][0].part === p);
 // The Properties row: a button with the part's colours as chips (the rows are in a window).
 function appearanceButton(p) {
   const files = baseRuns(p);
   if (!files.length) return '';
-  const cols = [...new Set(files.flatMap((f) => D.paths[f].map((_, i) => pathPaint(f, i))).flatMap((x) => [x.fill, x.stroke]).filter(Boolean))].slice(0, 8);
+  const cols = [...new Set(files.flatMap((f) => D.paths[f].map((_, i) => pathPaint(f, i))).flatMap((x) => [x.gradient ? GR.css(x.gradient) : x.fill, x.stroke]).filter(Boolean))].slice(0, 8);
   const edited = runsOfPart(p).some((f) => D.paths[f].some((_, i) => pathPaint(f, i).edited));
   return `<div class="group">Look</div><div class="prow"><button class="b" data-editshape="1" title="Edit ${esc(labelOf(p))}'s shape here, alone (or double-click it on the stage)">Edit shape…</button><button class="b" data-appearance="1" title="Fill, outline and width of each path of ${esc(labelOf(p))}, and colour swaps">Appearance…</button><span class="chips" aria-hidden="true">${cols.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span>${edited ? '<span class="hint" style="margin-left:auto">edited</span>' : ''}</div>`;
 }
@@ -31,7 +33,7 @@ function appearanceHtml(p, files = runsOfPart(p)) {
     D.paths[f].forEach((_, i) => {
       const now = pathPaint(f, i), nm = (files.length > 1 ? f + ' · ' : '') + names[i];
       const sw = (k, c, what) => `<button class="csw${c ? '' : ' none'}"${c ? ` style="background:${esc(c)}"` : ''} data-file="${esc(f)}" data-i="${i}" data-pk="${k}" data-c="${c || ''}" aria-label="${esc(names[i])} ${what}: ${c || 'none'}" title="${what}: ${c || 'none'} (click to change)"></button>`;
-      rows += `<div class="arow${now.edited ? ' ed' : ''}"><span class="pn" title="${esc(nm)}: shape ${i + 1}">${esc(nm)}</span>${sw('fill', now.fill, 'Fill')}${sw('stroke', now.stroke, 'Outline')}<span class="w">${now.stroke ? `<span class="hot" tabindex="0" role="spinbutton" data-file="${esc(f)}" data-pwidth="${i}" aria-label="${esc(names[i])} outline width" title="Outline width (drawing pixels): drag to change, click to type">${fmt(now.width)}</span>` : '—'}</span><span>${now.edited ? `<button class="nb" data-file="${esc(f)}" data-i="${i}" data-preset="1" title="Back to the colours it was drawn with">↺</button>` : ''}</span></div>`;
+      rows += `<div class="arow${now.edited ? ' ed' : ''}"><span class="pn" title="${esc(nm)}: shape ${i + 1}">${esc(nm)}</span>${now.gradient ? `<button class="csw" style="background:${GR.css(now.gradient)}" data-file="${esc(f)}" data-i="${i}" data-pk="fill" data-c="${now.fill}" aria-label="${esc(names[i])} Fill: gradient" title="Fill: a gradient (click to change)"></button>` : sw('fill', now.fill, 'Fill')}${sw('stroke', now.stroke, 'Outline')}<span class="w">${now.stroke ? `<span class="hot" tabindex="0" role="spinbutton" data-file="${esc(f)}" data-pwidth="${i}" aria-label="${esc(names[i])} outline width" title="Outline width (drawing pixels): drag to change, click to type">${fmt(now.width)}</span>` : '—'}</span><span>${now.edited ? `<button class="nb" data-file="${esc(f)}" data-i="${i}" data-preset="1" title="Back to the colours it was drawn with">↺</button>` : ''}</span></div>`;
     });
   }
   const pal = Object.entries(paintEd().palette || {});
@@ -44,6 +46,7 @@ function setPaint(file, i, change) {
   const mine = paint.paths[file] = paint.paths[file] || {};
   const d = D.paths[file][i];
   const e = mine[i] = { ...(mine[i] || {}), ...change };
+  if (change && change.gradient) delete e.fill; else if (change && change.fill) delete e.gradient;
   if (change === null) delete mine[i];
   else {
     e.was = { fill: d.fill, stroke: d.stroke, width: d.stroke ? d.width : 0 };
@@ -51,7 +54,7 @@ function setPaint(file, i, change) {
     if (e.fill && (e.fill === (d.fill || 'none'))) delete e.fill;
     if (e.stroke && (e.stroke === (d.stroke || 'none'))) delete e.stroke;
     if (e.width !== undefined && d.stroke && Math.abs(e.width - d.width) < 1e-3 && !e.stroke) delete e.width;
-    if (!['fill', 'stroke', 'width'].some((k) => e[k] !== undefined)) delete mine[i];
+    if (!['fill', 'gradient', 'stroke', 'width'].some((k) => e[k] !== undefined)) delete mine[i];
   }
   if (!Object.keys(mine).length) delete paint.paths[file];
   if (!Object.keys(paint.paths).length) delete paint.paths;
@@ -82,10 +85,17 @@ $('aProps').addEventListener('click', (ev) => { if (ev.target.closest('[data-ani
 // colour swaps. From Animate it asks what a change is for: this animation only
 // (a look of the part for this state, partedits.js variants) or every animation.
 let APP = null;
-async function openAppearance(part) {
+// From Parts: one part as drawn, for every animation.
+async function partColours(file) {
+  if (!D) await loadChar(); if (!D) return;
+  const f = (D.paths[file] || []).length ? file : null;
+  if (!f) return toast('Save the layout first: this part isn\u2019t in the character yet.');
+  return openAppearance(D.paths[f][0].part, f);
+}
+async function openAppearance(part, only = null) {
   const body = document.createElement('div'); body.className = 'props appwin';
   const look0 = baseRuns(part).map((f) => lookIn(f, A.state)).find(Boolean);
-  APP = { part, body, state: A.state, look: look0 || lookName(A.state), scope: look0 ? 'this' : 'this' };
+  APP = { part, body, state: A.state, look: look0 || lookName(A.state), scope: only ? 'all' : 'this', only };
   renderAppearance();
   body.addEventListener('change', async (ev) => {
     if (ev.target.id === 'appScope') { APP.scope = ev.target.value; return renderAppearance(); }
@@ -96,8 +106,8 @@ async function openAppearance(part) {
     if (d.pk) {
       return colourPop(b, d.c, async (c) => {
         const f = await appTarget(d.file); if (!f) return;
-        await setPaint(f, +d.i, { [d.pk]: c }); renderAppearance();
-      });
+        await setPaint(f, +d.i, typeof c === 'object' ? { gradient: c } : { [d.pk]: c }); renderAppearance();
+      }, d.pk === 'fill' ? { gradient: pathPaint(d.file, +d.i).gradient } : null);
     }
     if (d.preset) { await setPaint(d.file, +d.i, null); return renderAppearance(); }
     if (d.unswap) { await setSwap(d.unswap, null); return renderAppearance(); }
@@ -109,6 +119,7 @@ async function openAppearance(part) {
 }
 // The files the window shows: as drawn (every animation), or this state's look.
 function appFiles() {
+  if (APP.only) return [APP.only];
   return baseRuns(APP.part).map((f) => (APP.scope === 'this' && D.paths[`${f}_${APP.look}`] ? `${f}_${APP.look}` : f));
 }
 // Where a change goes: this state's look (made now, a copy, if new) or the part as drawn.
@@ -120,13 +131,15 @@ async function appTarget(file) {
   return (await r.json()).name;
 }
 // A colour popover by a swatch: the character's colours, a picker, hex, None.
-function colourPop(anchor, current, pick) {
+// grad: {gradient} where the shape can have one: pick then also gets a gradient.
+function colourPop(anchor, current, pick, grad = null) {
   document.querySelectorAll('.cpop').forEach((x) => x.remove());
   const pop = document.createElement('div'); pop.className = 'cpop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Colour');
   const cur0 = /^#[0-9a-f]{6}$/i.test(current || '') ? current.toLowerCase() : '';
   pop.innerHTML = `<div class="cchips">${usedColors().map((c) => `<button type="button" class="cchip${c === cur0 ? ' on' : ''}" data-cc="${esc(c)}" style="background:${esc(c)}" title="${esc(c)}" aria-label="${esc(c)}"></button>`).join('')}</div>
     <div class="crow"><input type="color" value="${cur0 || '#000000'}" aria-label="Pick any colour"><input type="text" class="hex" value="${cur0}" placeholder="#rrggbb" maxlength="7" aria-label="Hex colour" spellcheck="false"><span class="grow" style="flex:1"></span><button type="button" class="b mini" data-cnone title="No colour">None</button></div>`;
-  (anchor.closest('dialog') || document.body).append(pop);
+  const holder = anchor.closest('dialog') || document.body; holder.append(pop);
+  if (grad) gradientPane(pop, cur0, grad.gradient, pick);
   const r = anchor.getBoundingClientRect();
   pop.style.left = Math.min(r.left, innerWidth - 230) + 'px';
   pop.style.top = (r.bottom + 220 > innerHeight ? r.top - pop.offsetHeight - 4 : r.bottom + 4) + 'px';
@@ -136,7 +149,7 @@ function colourPop(anchor, current, pick) {
   addEventListener('pointerdown', away, true);
   const hex = pop.querySelector('.hex'), col = pop.querySelector('input[type=color]');
   const norm = (v) => { let t = v.trim().toLowerCase(); if (t && t[0] !== '#') t = '#' + t; if (/^#[0-9a-f]{3}$/.test(t)) t = '#' + [...t.slice(1)].map((x) => x + x).join(''); return /^#[0-9a-f]{6}$/.test(t) ? t : null; };
-  pop.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cc) go(b.dataset.cc); if ('cnone' in b.dataset) go('none'); });
+  pop.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cc && !b.closest('.gpane')) go(b.dataset.cc); if ('cnone' in b.dataset) go('none'); });
   col.addEventListener('input', () => { hex.value = col.value; hex.classList.remove('bad'); });
   col.addEventListener('change', () => go(col.value.toLowerCase()));
   hex.addEventListener('input', () => { const t = norm(hex.value); hex.classList.toggle('bad', !t && hex.value.trim() !== ''); if (t) col.value = t; });
@@ -146,10 +159,63 @@ function colourPop(anchor, current, pick) {
   });
   (pop.querySelector('.cchip.on') || hex).focus();
 }
+// The gradient side of the colour popover: Solid, Line or Round; its colours and where
+// they sit, and which way it goes. Apply keeps it open, to look and change again.
+function gradientPane(pop, colour, has, pick) {
+  const solid = document.createElement('div'), pane = document.createElement('div'), kinds = document.createElement('div');
+  pop.tabIndex = -1;
+  solid.append(...pop.childNodes); pane.className = 'gpane'; kinds.className = 'gkinds'; kinds.setAttribute('role', 'group'); kinds.setAttribute('aria-label', 'Kind of fill');
+  kinds.innerHTML = [['solid', 'Solid'], ['linear', 'Line'], ['radial', 'Round']].map(([k, l]) => `<button type="button" class="b mini" data-gk="${k}">${l}</button>`).join('');
+  pop.append(kinds, solid, pane);
+  const c0 = colour || '#c9813f', lighter = '#' + [1, 3, 5].map((k) => Math.round(parseInt(c0.slice(k, k + 2), 16) * 0.5 + 127.5).toString(16).padStart(2, '0')).join('');
+  let g = has ? JSON.parse(JSON.stringify(has)) : { type: 'linear', angle: 180, stops: [{ at: 0, color: lighter }, { at: 1, color: c0 }] }, on = 0, kind = has ? has.type : 'solid';
+  // The part's own colours first, the biggest shapes' before the rest.
+  const own = APP ? runsOfPart(APP.part).flatMap((f) => D.paths[f]).sort((a, b) => (b.area || 0) - (a.area || 0)).map((x) => x.fill) : [];
+  const near = [...new Set([...own, ...usedColors()].filter((c) => /^#[0-9a-f]{6}$/.test(c || '')))].slice(0, 16);
+  const pct = (v) => Math.round(v * 100);
+  const line = (k, label, min, max, v, unit) => `<label class="gline"><span>${label}</span><input type="range" data-gv="${k}" min="${min}" max="${max}" value="${v}"><output>${v}${unit}</output></label>`;
+  const swatch = () => { const s = pane.querySelector('.gshow'); if (s) s.style.background = GR.css({ ...g, stops: [...g.stops].sort((a, b) => a.at - b.at) }); };
+  const paint = () => {
+    for (const b of kinds.children) b.setAttribute('aria-pressed', String(b.dataset.gk === kind));
+    solid.hidden = kind !== 'solid'; pane.hidden = kind === 'solid'; if (kind === 'solid') return;
+    pane.innerHTML = `<div class="gshow" aria-hidden="true"></div>
+      ${g.stops.map((s, i) => `<div class="gstop${i === on ? ' on' : ''}" data-gs="${i}"><input type="color" value="${s.color}" aria-label="Colour ${i + 1}"><input type="range" min="0" max="100" value="${pct(s.at)}" aria-label="Where colour ${i + 1} sits" title="Where it sits along the gradient"><output>${pct(s.at)}%</output><button type="button" class="nb" data-gx="${i}"${g.stops.length < 3 ? ' disabled' : ''} title="Take this colour out" aria-label="Take colour ${i + 1} out">✕</button></div>`).join('')}
+      <div class="crow"><button type="button" class="b mini" data-gadd${g.stops.length >= GR.MAX ? ' disabled' : ''}>+ Colour</button><button type="button" class="b mini" data-gswap title="The other way round">Swap</button></div>
+      <div class="cchips" title="Use one of its colours for the picked row">${near.map((c) => `<button type="button" class="cchip" data-cc="${esc(c)}" style="background:${esc(c)}" title="${esc(c)}" aria-label="${esc(c)}"></button>`).join('')}</div>
+      ${g.type === 'linear' ? line('angle', 'Direction', 0, 360, Math.round(g.angle), '°') : line('x', 'Across', 0, 100, pct(g.x), '%') + line('y', 'Down', 0, 100, pct(g.y), '%') + line('size', 'Size', 10, 200, pct(g.size), '%')}
+      <div class="crow"><span class="grow" style="flex:1"></span><button type="button" class="b mini primary" data-gapply>Apply</button></div>`;
+    swatch();
+    if (pop.isConnected && !pop.contains(document.activeElement)) pop.focus({ preventScroll: true }); // the button pressed was drawn again: Esc still closes only this
+  };
+  kinds.onclick = (e) => {
+    const k = e.target.dataset.gk; if (!k) return; kind = k;
+    if (k !== 'solid' && g.type !== k) g = k === 'linear' ? { type: k, angle: 180, stops: g.stops } : { type: k, x: 0.5, y: 0.5, size: 1, stops: g.stops };
+    paint(); fit();
+  };
+  pane.addEventListener('input', (e) => {
+    const row = e.target.closest('.gstop'), v = e.target.value;
+    if (row) { on = +row.dataset.gs; const s = g.stops[on]; if (e.target.type === 'color') s.color = v.toLowerCase(); else { s.at = v / 100; row.querySelector('output').textContent = `${v}%`; } pane.querySelectorAll('.gstop').forEach((r, i) => r.classList.toggle('on', i === on)); }
+    else if (e.target.dataset.gv) { const k = e.target.dataset.gv; g[k] = k === 'angle' ? +v : v / 100; e.target.nextElementSibling.textContent = v + (k === 'angle' ? '°' : '%'); }
+    swatch();
+  });
+  pane.addEventListener('click', (e) => {
+    const row = e.target.closest('.gstop'), b = e.target.closest('button');
+    if (row && !b) { on = +row.dataset.gs; pane.querySelectorAll('.gstop').forEach((r, i) => r.classList.toggle('on', i === on)); return; }
+    if (!b) return; const d = b.dataset;
+    if (d.cc) g.stops[on].color = d.cc;
+    else if (d.gx) { g.stops.splice(+d.gx, 1); on = 0; }
+    else if ('gadd' in d) { const s = [...g.stops].sort((x, y) => x.at - y.at); let w = 0; for (let i = 1; i < s.length - 1; i++) if (s[i + 1].at - s[i].at > s[w + 1].at - s[w].at) w = i; s.splice(w + 1, 0, { at: Math.round((s[w].at + s[w + 1].at) * 50) / 100, color: s[w].color }); g.stops = s; on = w + 1; }
+    else if ('gswap' in d) g.stops = g.stops.map((s) => ({ ...s, at: Math.round((1 - s.at) * 100) / 100 })).reverse();
+    else if ('gapply' in d) { b.disabled = true; Promise.resolve(pick(GR.clean(g))).finally(() => { b.disabled = false; }); return; }
+    paint(); fit();
+  });
+  const fit = () => requestAnimationFrame(() => { const r = pop.getBoundingClientRect(); if (r.bottom > innerHeight - 8) pop.style.top = Math.max(8, innerHeight - r.height - 8) + 'px'; });
+  paint(); fit();
+}
 function renderAppearance() {
   if (!APP || !D) return;
   const lab = esc(labelOf(APP.part));
-  APP.body.innerHTML = `<label class="ascope" title="This animation only: a look of ${lab} for ${esc(APP.state)} (an expression option). All animations: ${lab} as drawn.">Changes <select id="appScope"><option value="this"${APP.scope === 'this' ? ' selected' : ''}>This animation only (${esc(APP.state)})</option><option value="all"${APP.scope === 'all' ? ' selected' : ''}>All animations</option></select></label>${appearanceHtml(APP.part, appFiles())}`;
+  APP.body.innerHTML = `${APP.only ? '<p class="hint">In every animation.</p>' : ''}<label class="ascope"${APP.only ? ' hidden' : ''} title="This animation only: a look of ${lab} for ${esc(APP.state)} (an expression option). All animations: ${lab} as drawn.">Changes <select id="appScope"><option value="this"${APP.scope === 'this' ? ' selected' : ''}>This animation only (${esc(APP.state)})</option><option value="all"${APP.scope === 'all' ? ' selected' : ''}>All animations</option></select></label>${appearanceHtml(APP.part, appFiles())}`;
 }
 function appearanceAct(b) {
   const d = b.dataset;
@@ -328,6 +394,7 @@ async function saveEdits(next, { record = true } = {}) {
     const r = await fetch(U(`/studio/${encodeURIComponent(cur.name)}/edits/${kind}`), { method: 'POST', body: JSON.stringify(data || {}) });
     if (!r.ok) { say(await r.text(), true); if (record) hist().past.pop(); await reloadAnim(); return false; }
   }
+  if (next.paint !== undefined) try { const f = $('partsFrame').contentWindow; if (f.repaint) f.repaint(); } catch (e) { /* Parts isn't open */ }
   await reloadAnim();
   say('Saved.'); refreshStatus();
   return true;
