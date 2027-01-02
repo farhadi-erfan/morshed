@@ -139,9 +139,11 @@ addEventListener('message', (ev) => {
 // The view Parts shows: the assistant works on the same one.
 addEventListener('message', (ev) => {
   if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'view-shown') return;
+  const w = WANT_VIEW;
+  if (w && cur && w.who === cur.dir && Date.now() < w.until && !ev.data.picked && ev.data.view !== w.view) { partsView(w.view); return; }
   const want = seenView(); // it just opened: on the view you were looking at
   if (!ev.data.picked && want && want !== ev.data.view) return partsView(want);
-  if (ev.data.picked) sawView(ev.data.view);
+  if (ev.data.picked) { if (w && ev.data.view !== w.view) WANT_VIEW = null; sawView(ev.data.view); }
   if ([...$('pView').options].some((o) => o.value === ev.data.view)) $('pView').value = ev.data.view;
 });
 addEventListener('message', async (ev) => {

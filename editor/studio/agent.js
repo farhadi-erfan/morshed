@@ -209,6 +209,7 @@ async function genShow(run) {
   } catch (e) { /* not loaded */ }
 }
 // Go where the agent says: tab, character, state, view, part, or a scenario.
+let WANT_VIEW = null; // the view Parts was taken to, until you pick one
 async function agentShow(c) {
   const who0 = c.by === 'mcp' ? 'Your agent opened' : 'Following the latest edit:', tell = c.by === 'mcp' ? say : toast;
   if (c.tab === 'scenarios' || c.tab === 'assets' || c.tab === 'moodboard' || c.tab === 'project') {
@@ -232,6 +233,7 @@ async function agentShow(c) {
   if (c.tab === 'rig' && c.view) rigView(c.view);
   if (c.tab === 'parts' && (c.view || c.part)) {
     const f = $('partsFrame');
+    if (c.view) WANT_VIEW = { who: who.dir, view: c.view, until: Date.now() + 20000 }; // also when it loads again in between
     for (const ms of [400, 1500, 3500]) setTimeout(() => { try {
       if (c.view) f.contentWindow.postMessage({ morshed: 'show-view', view: c.view }, location.origin);
       if (c.part) f.contentWindow.postMessage({ morshed: 'select-part', part: c.part }, location.origin);
