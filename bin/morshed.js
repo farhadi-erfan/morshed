@@ -556,7 +556,7 @@ function check() {
 }
 
 function init() {
-  const name = (positional()[0] || 'buddy').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const name = (positional()[0] || 'mobarak').toLowerCase().replace(/[^a-z0-9-]/g, '');
   const cfgFile = path.resolve(require('../js/lib/oldname').config('.'));
   const charDir = path.resolve('characters', name);
   // The project's views when it has settings (else front + side, or the top-down set with --topdown).

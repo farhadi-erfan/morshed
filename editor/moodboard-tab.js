@@ -106,12 +106,14 @@ function moodBar() {
   const who = MB.who && chars.some((c) => c.name === MB.who) ? MB.who : cur ? cur.name : (chars[0] || {}).name;
   bar.innerHTML = `<b>${l.length} picked</b><button class="b primary" type="button" data-k="ask">Ask the assistant</button>
     ${who ? `<span class="mbuse"><select aria-label="Which character">${chars.filter((c) => !c.noConfig).map((c) => `<option value="${esc(c.name)}"${c.name === who ? ' selected' : ''}>${esc(charLabel(c.name))}</option>`).join('')}</select>
+    <button class="b" type="button" data-k="new" ${l.length > 1 ? 'disabled title="Pick one picture for this"' : 'title="A new character, drawn from this picture"'}>New character</button>
     <button class="b" type="button" data-k="base" ${l.length > 1 ? 'disabled title="Pick one picture for this"' : 'title="The character is drawn from this picture"'}>Draw from it</button>
     <button class="b" type="button" data-k="gen" title="Opens Generate with these picked for the next pictures">Use in Generate</button></span>` : ''}
     <span class="grow"></span><button class="b" type="button" data-k="rm">Take out</button><button class="b" type="button" data-k="none">Clear</button>`;
   const on = (k, f) => { const b = bar.querySelector(`[data-k=${k}]`); if (b) b.onclick = f; }, sel = bar.querySelector('select');
   if (sel) sel.onchange = () => { MB.who = sel.value; };
   on('ask', () => asstOpen('any'));
+  on('new', () => moodTry(() => approvedPicture({ from: { board: l[0].id }, src: new URL(U('/' + l[0].id.split('/').map(encodeURIComponent).join('/')), location.href).href })));
   on('none', () => { MB.sel = []; moodPaint(); });
   on('base', () => moodTry(async () => {
     const c = sel.value; await moodCall({ act: 'use', id: l[0].id, character: c });

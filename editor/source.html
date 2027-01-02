@@ -212,6 +212,22 @@ async function call(step, body, raw) {
   S = await r.json(); say(''); render(); viewList(); return true;
 }
 
+// Choosing a picture approves it. In the studio that offers a new character made from it, unless
+// this one was just made and isn't drawn yet. A double-click looks closer, so a click waits for it.
+let APPROVING = null;
+async function approve(pick, f, viewer = false) {
+  const ask = parent !== window && parent.approvedPicture, b = S.base;
+  const same = b && b.file === f;
+  if (!ask || S.fresh || same) return same || call('choose', { pick });
+  if (APPROVING) return false;
+  const d = dir; APPROVING = true;
+  try {
+    if (!viewer) { await new Promise((ok) => setTimeout(ok, 280)); if (!$('lightbox').hidden || dir !== d) return false; }
+    const r = await ask({ from: { character: d, pick }, src: new URL(url(f), location.href).href, dir: d });
+    return r === 'here' && dir === d ? call('choose', { pick }) : false;
+  } finally { APPROVING = null; }
+}
+
 async function load(d) {
   dir = d; history.replaceState(null, '', '#' + d);
   ownViews(d);
@@ -241,7 +257,7 @@ function render(fresh) {
   const fr = S.frames || [];
   $('framesWrap').hidden = !fr.length;
   $('frames').innerHTML = '';
-  for (const f of fr) $('frames').append(thumb(f.file, `frame ${f.index} · ${f.time}s`, S.base && S.base.from === 'frame' && S.base.index === f.index, () => call('choose', { pick: `frame:${f.index}` })));
+  for (const f of fr) $('frames').append(thumb(f.file, `frame ${f.index} · ${f.time}s`, S.base && S.base.from === 'frame' && S.base.index === f.index, () => approve(`frame:${f.index}`, f.file)));
   // Generations
   providerPicker();
   const allGens = S.generations || [];
@@ -253,12 +269,12 @@ function render(fresh) {
     const about = `${g.id}${g.provider ? ` · ${PROVIDER_NAMES[g.provider] || g.provider}` : ''} · ${g.description || g.prompt}${g.turnaround ? ` (${turnWords(g.turnaround)})` : ''}${g.reference ? ' · started from an image' : ''}`;
     box.innerHTML = `<div class="gh" title="${esc(about)}"><b>${g.id}</b> ${esc(g.description || g.prompt)}</div>`;
     const t = document.createElement('div'); t.className = 'thumbs';
-    g.files.forEach((f, i) => t.append(thumb(f, `${g.id}:${i + 1}`, S.base && S.base.generation === g.id && S.base.n === i + 1, () => call('choose', { pick: `${g.id}:${i + 1}` }))));
+    g.files.forEach((f, i) => t.append(thumb(f, `${g.id}:${i + 1}`, S.base && S.base.generation === g.id && S.base.n === i + 1, () => approve(`${g.id}:${i + 1}`, f))));
     box.append(t); $('gens').append(box);
   }
   // Base
   if (m && m.kind === 'image') {
-    const t = thumb(m.file, 'the image', S.base && S.base.from === 'image', () => call('choose', { pick: 'image' }));
+    const t = thumb(m.file, 'the image', S.base && S.base.from === 'image', () => approve('image', m.file));
     $('frames').append(t); $('framesWrap').hidden = false; $('framesWrap').querySelector('h2').textContent = 'Imported image';
   } else $('framesWrap').querySelector('h2').textContent = 'Picked frames';
   // References: tick to send along with the next generation (in the order ticked).
@@ -338,7 +354,7 @@ $('lbStage').addEventListener('pointerdown', (e) => {
 $('lbStage').addEventListener('dblclick', (e) => { const r = $('lbStage').getBoundingClientRect(); LB.k < 1.5 ? lbZoom(2.5, e.clientX - r.left, e.clientY - r.top) : lbFit(); });
 $('lbPrev').onclick = () => lbStep(-1); $('lbNext').onclick = () => lbStep(1);
 $('lbIn').onclick = () => lbZoom(1.4); $('lbOut').onclick = () => lbZoom(1 / 1.4); $('lbFit').onclick = lbFit; $('lbOne').onclick = lbOne; $('lbClose').onclick = lbClose;
-$('lbChoose').onclick = async () => { const it = LB.list[LB.i]; if (it && it.pick && (await call('choose', { pick: it.pick }))) say(`Chose ${it.label}.`); };
+$('lbChoose').onclick = async () => { const it = LB.list[LB.i]; if (it && it.pick && (await approve(it.pick, it.file, true))) say(`Chose ${it.label}.`); };
 addEventListener('resize', () => { if (!$('lightbox').hidden) lbFit(); });
 if (parent !== window) try { parent.document.addEventListener('pointerdown', lbClose); } catch (e) { /* not in the studio */ }
 addEventListener('keydown', (e) => {
@@ -517,7 +533,7 @@ function gallery() {
       const n = i + 1, on = S.base && S.base.generation === g.id && S.base.n === n, picked = (g.picked || []).includes(n);
       const d = document.createElement('div'); d.className = 'gimg' + (on ? ' on' : ''); d.title = `Click: choose ${g.id}:${n} to draw from. Double-click or ⤢: look closer`;
       d.innerHTML = `<img src="${url(f)}" alt="${esc(g.id)}:${n}" loading="lazy"><button class="star${picked ? ' on' : ''}" title="${picked ? 'Picked: click to unpick' : 'Pick it (a favourite to build on)'}" aria-label="Pick ${esc(g.id)}:${n}">${picked ? '★' : '☆'}</button><button class="zoom2" title="Look closer" aria-label="Look closer at ${esc(g.id)}:${n}">⤢</button><span class="gn">${esc(g.id)}:${n}${on ? ' · chosen' : ''}</span>`;
-      d.onclick = () => call('choose', { pick: `${g.id}:${n}` });
+      d.onclick = () => approve(`${g.id}:${n}`, f);
       d.querySelector('.star').onclick = (e) => { e.stopPropagation(); const p = new Set(g.picked || []); p.has(n) ? p.delete(n) : p.add(n); call('mark', { id: g.id, picked: [...p] }); };
       const open = (e) => { e.stopPropagation(); const L = galleryList(); look(L, L.findIndex((x) => x.pick === `${g.id}:${n}`)); };
       d.querySelector('.zoom2').onclick = open; d.ondblclick = open;

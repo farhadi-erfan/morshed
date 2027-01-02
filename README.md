@@ -93,6 +93,8 @@ morshed moodboard use costume.jpg pip
 
 Agents use `morshed_moodboard` with the same words.
 
+**From a picture to a character.** Choosing a picture in Generate asks whether to make a new character from it. **Create character** makes one with that picture as its chosen image, and has the message to draw it ready in the assistant; **Use it for** the open character keeps to that one. A character you just made isn't asked about: its pictures are its own. On the moodboard, pick one picture and press **New character**.
+
 ## References: style images, photos, several at once
 
 **References** belong to the project: pictures every character can be drawn or generated from, kept once in `references/` with their link, licence and a note when known. **Add…** in Generate's References list takes several at once. Images imported into one character are listed for the others too. Click references in Generate's **References** list to send them with the next generation, in order, after the chosen image if **Start from** is ticked. Say in the prompt what each is for ("image 1 is the costume, image 2 the style"). OpenAI and Gemini get all of them.
@@ -1108,7 +1110,7 @@ When an agent is connected through `morshed mcp`, the studio sends it the AI wor
 - **How the agent works a task:** it polls `morshed_agent_tasks`, claims a task (`morshed_agent_claim`), reports progress (`morshed_agent_progress`), then completes it (`morshed_agent_complete`) or gives up (`morshed_agent_fail`).
 - **The chat stays open while it works.** What the user types while a coordinator task runs goes to that task. The agent gets it as `userSays` with its next `morshed_agent_progress`, once, and should act on it. Anything it didn't read is noted when it completes, and the studio sends it as the next request. Send a progress note for each step: the studio shows them as a live list.
 - **One conversation.** What is said in the studio, in another window and in your agent's own chat is the same conversation: the agent passes on what you tell it there, and a question answered in one place is answered everywhere. A waiting question stays in view even with the Assistant closed. `morshed_agent_chat` reads it.
-- **Edits are shown as they're made**, one at a time where they happen. The Assistant panel's Edits choice: Slowly, As it works, or At once.
+- **Edits are shown as they're made**, one at a time where they happen. The Assistant panel's Show edits choice: one by one, slowly; one by one; or all at once.
 - **The agent can write in the chat at any time** with `morshed_agent_say` (a message, optionally with up to 4 answer buttons). Use it when work started from the studio finishes after the task was answered: work started there always ends with a message there.
   - A `chat` task carries the assistant's prompt and JSON schema, and the agent answers `{"json": {...}}`. The studio then checks and previews the answer exactly as it would a provider's.
   - An `images` task asks for `count` images for a prompt, returned as base64 PNGs or written into `input.out`.

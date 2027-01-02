@@ -387,8 +387,8 @@ function generator(from) {
 }
 
 // Choose the base: 'image', 'frame:<index>', or '<generation id>:<n>' (n from 1).
-function choose(dir, pick) {
-  const s = read(dir);
+// The picture a pick means, not chosen yet.
+function picked(s, pick) {
   let base;
   if (pick === 'image') {
     if (!s.media || s.media.kind !== 'image') throw new Error('no imported image');
@@ -403,6 +403,14 @@ function choose(dir, pick) {
     if (!g || !g.files[+m[2] - 1]) throw new Error(`no such choice "${pick}": use image, frame:<index> or <generation>:<n>, e.g. g1:2`);
     base = { from: 'generation', generation: g.id, n: +m[2], file: g.files[+m[2] - 1] };
   }
+  return base;
+}
+// A character just made, until its drawing changes: a picture approved for it is its own.
+const drawing = (dir) => require('crypto').createHash('sha1').update(['draw.py', 'edits/parts.json'].map((f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch (e) { return ''; } }).join('\0')).digest('hex');
+const markFresh = (dir) => write(dir, { ...read(dir), fresh: drawing(dir) });
+const isFresh = (dir, s) => !!s.fresh && s.fresh === drawing(dir);
+function choose(dir, pick) {
+  const s = read(dir), base = picked(s, pick);
   s.base = { ...base, at: new Date().toISOString() }; // when: pictures made after it are still to be looked at
   write(dir, s);
   return base;
@@ -519,4 +527,4 @@ bg.convert('RGB').save(out)
   return { ...s.uses[view], view };
 }
 
-module.exports = { read, write, refFile, importMedia, importUrl, pickFrame, generate, record, mark, generator, choose, use, probe, parseTime, IMAGE, VIDEO };
+module.exports = { read, write, refFile, importMedia, importUrl, pickFrame, generate, record, mark, generator, choose, picked, markFresh, isFresh, use, probe, parseTime, IMAGE, VIDEO };
