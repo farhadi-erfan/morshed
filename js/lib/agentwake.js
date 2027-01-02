@@ -44,6 +44,22 @@ function serverArgs(root) {
   const file = process.env.MORSHED_PROJECT_FILE;
   return file ? { cwd: path.dirname(file), args: [KIT, 'mcp', path.dirname(file), '--project', file] } : { cwd: path.resolve(root), args: [KIT, 'mcp', path.resolve(root)] };
 }
+// A Mac can hold two Codexes: the command, and a newer one inside the ChatGPT app, whose settings
+// (the model) they share. An old one is refused the newer models, so the newest is started.
+const IN_APPS = process.platform === 'darwin' ? ['/Applications', path.join(require('os').homedir(), 'Applications')].flatMap((d) => ['ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex', 'ChatGPT.app/Contents/Resources/codex', 'Codex.app/Contents/Resources/codex'].map((f) => path.join(d, f))) : [];
+const versionOf = (bin) => { try { const r = require('child_process').spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 5000, windowsHide: true }); const m = r.status === 0 && /(\d+)\.(\d+)\.(\d+)/.exec(r.stdout || ''); return m ? m.slice(1).map(Number) : null; } catch (e) { return null; } };
+function newest(bins) {
+  let best = null;
+  for (const bin of bins) { const v = versionOf(bin); if (v && (!best || (v[0] - best.v[0] || v[1] - best.v[1] || v[2] - best.v[2]) > 0)) best = { bin, v }; }
+  return best && best.bin;
+}
+const appCodex = () => IN_APPS.filter((f) => require('fs').existsSync(f));
+// Why it stopped, in its own words, without the code around them.
+function why(said) {
+  const m = [...String(said).matchAll(/"message":\s*"((?:[^"\\]|\\.)*)"/g)].pop();
+  if (!m) return String(said).trim();
+  try { return JSON.parse(`"${m[1]}"`); } catch (e) { return m[1]; }
+}
 // The command for a harness, or null (one morshed can't start).
 function command(root, harness) {
   const s = serverArgs(root);
@@ -69,11 +85,12 @@ const installed = (bin) => {
   FOUND[bin] = { ok, at: Date.now() };
   return ok;
 };
+const there = (bin) => installed(bin) || (bin === 'codex' && appCodex().length > 0);
 const running = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return false; } };
 const harnessOf = (root) => { try { return require('./project').aiOf(root).harness || 'claude'; } catch (e) { return 'claude'; } };
 
 // Can the studio start it? -> {label} or null
-function can(root) { const c = command(root, harnessOf(root)); return c && installed(c.bin) ? { label: c.label } : null; }
+function can(root) { const c = command(root, harnessOf(root)); return c && there(c.bin) ? { label: c.label } : null; }
 // How the last start went: {label, state: 'running' | 'ended' | 'failed', at, said?}
 function last(root) {
   const w = ST.get(root, 'agent.woken');
@@ -85,17 +102,18 @@ function wake(root) {
   if (was && was.state === 'running') return was;
   const c = command(root, harnessOf(root));
   if (!c) throw new Error('morshed can start Claude Code or Codex; send yours a message in its own chat');
-  if (!installed(c.bin)) throw new Error(`${c.label} isn't installed on this computer`);
+  if (!there(c.bin)) throw new Error(`${c.label} isn't installed on this computer`);
+  if (c.bin === 'codex') { const apps = appCodex(); if (apps.length) c.bin = newest(['codex', ...apps]) || c.bin; }
   const p = require('./tools').start(c.bin, c.args, { cwd: c.cwd, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
-  const hear = (d) => { said = (said + d).slice(-600); };
+  const hear = (d) => { said = (said + d).slice(-2000); };
   p.stdout.on('data', hear); p.stderr.on('data', hear);
   const rec = { at: Date.now(), pid: p.pid, label: c.label };
   ST.set(root, 'agent.woken', rec);
-  const end = (code) => { try { ST.set(root, 'agent.woken', { ...rec, ended: Date.now(), code: code || 0, said: said.trim() }); } catch (e) { /* the project closed */ } };
+  const end = (code) => { try { ST.set(root, 'agent.woken', { ...rec, ended: Date.now(), code: code || 0, said: why(said).slice(-600) }); } catch (e) { /* the project closed */ } };
   p.on('error', (e) => { said = e.message; end(1); });
   p.on('close', (code) => end(code == null ? 1 : code));
   return last(root) || { label: c.label, at: rec.at, state: 'running' };
 }
 
-module.exports = { watch, onCall, wake, can, last, command, cleanEnv, SAY };
+module.exports = { newest, why, watch, onCall, wake, can, last, command, cleanEnv, SAY };
