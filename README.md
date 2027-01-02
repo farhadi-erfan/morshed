@@ -93,6 +93,8 @@ morshed moodboard use costume.jpg pip
 
 Agents use `morshed_moodboard` with the same words.
 
+**From a picture to a character.** Choosing a picture in Generate asks whether to make a new character from it. **Create character** makes one with that picture as its chosen image, and has the message to draw it ready in the assistant; **Use it for** the open character keeps to that one. A character you just made isn't asked about: its pictures are its own. On the moodboard, pick one picture and press **New character**.
+
 ## References: style images, photos, several at once
 
 **References** belong to the project: pictures every character can be drawn or generated from, kept once in `references/` with their link, licence and a note when known. **Add…** in Generate's References list takes several at once. Images imported into one character are listed for the others too. Click references in Generate's **References** list to send them with the next generation, in order, after the chosen image if **Start from** is ticked. Say in the prompt what each is for ("image 1 is the costume, image 2 the style"). OpenAI and Gemini get all of them.

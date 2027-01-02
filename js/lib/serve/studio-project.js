@@ -32,7 +32,7 @@ function statusRoute({ cfg, json, rel }) {
 async function coordinateRoute({ cfg, configFile, json, motionDir, p, req }) {
   if (req.method !== 'POST') throw new Error('POST it');
   const a = await new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(JSON.parse(Buffer.concat(c).toString('utf8') || '{}'))); });
-  if (p === '/studio/new-character') return json(require('../actions').newCharacter({ config: configFile, root: path.dirname(configFile), by: 'studio' }, { name: a.name, kind: a.kind }));
+  if (p === '/studio/new-character') return json(require('../actions').newCharacter({ config: configFile, root: path.dirname(configFile), by: 'studio' }, { name: a.name, kind: a.kind, from: a.from || null }));
   // Motion to import: a library clip, or a file uploaded to motion-upload (its path, for the agent's tools).
   let motion = null;
   if (a.motion && typeof a.motion.id === 'string') {

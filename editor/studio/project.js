@@ -434,6 +434,30 @@ async function versionsDialog(name) {
 }
 
 
+// A picture was approved: a new character from it, unless it's for the one that's open.
+// from: {character, pick} or {board}; `dir`: whose Generate it is. -> 'new', 'here' or null (neither).
+async function approvedPicture({ from, src, dir = null }) {
+  const who = (chars.find((c) => c.dir === dir) || {}).name || null;
+  const b = document.createElement('div'); b.className = 'apwin';
+  b.innerHTML = `<img src="${escH(src)}" alt="The picture"><div class="wform"><p>It gets its own drawing, parts and movements.${who ? ` ${escH(charLabel(who))} stays as it is.` : ''}</p><label class="wrow"><span>Name</span><input data-k="name" aria-label="Name" placeholder="Its name" spellcheck="false"></label></div>`;
+  const key = (d) => d.querySelector('[data-k=name]').value.trim().toLowerCase().replace(/\s+/g, '-');
+  const v = await UI.win({
+    title: 'Make a new character from this picture?', body: b,
+    buttons: [...(who ? [{ label: `Use it for ${charLabel(who)}`, value: 'here' }] : [{ label: 'Cancel', value: undefined }]), { label: 'Create character', primary: true, value: (d) => ({ name: key(d) }) }],
+    check: (_, d) => (!key(d) ? 'Give it a name.' : !/^[a-z][a-z0-9-]*$/.test(key(d)) ? 'Use letters, digits and -, starting with a letter.' : chars.some((c) => c.name === key(d)) ? 'There\u2019s a character with that name already.' : null),
+  });
+  if (!v || v === 'here') return v || null;
+  say('Creating\u2026');
+  const r = await fetch(U('/studio/new-character'), { method: 'POST', body: JSON.stringify({ name: v.name, from }) });
+  if (!r.ok) { say(await r.text(), true); return null; }
+  const j = await r.json();
+  await pickByName(j.name, 'generate'); say('');
+  try { await frameReady($('genFrame'), cur.dir); $('genFrame').contentWindow.setView('chosen'); } catch (e) { /* it opens on the gallery */ }
+  // It starts as the starter figure: drawing it from the picture is the next thing to ask for.
+  if (AI && AI.chat && AI.chat.ready) { await asstOpen('any'); $('xChatIn').value = `Draw ${charLabel(j.name)} from the chosen picture.`; $('xChatIn').focus(); toast(`${charLabel(j.name)} is made. Send the message to have it drawn from the picture.`); }
+  else toast(`${charLabel(j.name)} is made. Draw it over the picture in Parts.`);
+  return 'new';
+}
 async function newCharacter() {
   let pv = [];
   try { pv = (await (await fetch(U('/studio/project'))).json()).views || []; } catch (e) { /* older server */ }

@@ -42,7 +42,7 @@ const cli = (...a) => spawnSync('node', [path.join(P, 'bin/morshed.js'), ...a], 
 
     // Restore: what it replaces is saved first, so it can be undone.
     const rs = V.restore(P, cat(), v1.id, { by: 'test' });
-    assert.ok(rs.before && rs.before !== v1.id, 'the state before the restore is saved');
+    assert.ok(rs.before && rs.before !== v1.id, `the state before the restore is saved: ${JSON.stringify([rs, v1.id, V.list(P, cat(), { git: false }).map((x) => [x.id, x.at, x.note])])}`);
     assert.ok(!fs.existsSync(parts) || !JSON.stringify(JSON.parse(fs.readFileSync(parts, 'utf8'))).includes('earL'), 'the move is gone');
     list = V.list(P, cat(), { git: false });
     assert.strictEqual(list.length, 2);

@@ -45,8 +45,16 @@ function sourceDir(ctx, character) {
   }
 }
 
-function newCharacter(ctx, { name, kind = null } = {}) {
+// from: {character, pick} (a picture in its Generate) or {board} (one on the moodboard): the new one is drawn from it.
+function newCharacter(ctx, { name, kind = null, from = null } = {}) {
+  const S = require('./source');
+  let pic = null;
+  if (from && from.board) { const r = require('./moodboard').find(ctx.config, from.board); pic = { file: r.abs, name: path.basename(r.id), meta: { url: r.url, note: r.note, licence: r.licence } }; }
+  else if (from) { const c = sourceDir(ctx, from.character), b = S.picked(S.read(c.dir), from.pick); pic = { file: path.join(c.dir, b.file), name: b.from === 'generation' ? `${c.name}-${b.generation}-${b.n}${path.extname(b.file)}` : path.basename(b.file), meta: {} }; }
   const r = require('./newchar').create(ctx.config, { name, topdown: kind === 'topdown' }); // otherwise the project's views
+  const at = path.join(ctx.root, r.dir);
+  if (pic) S.importMedia(at, pic.file, pic.name, pic.meta);
+  S.markFresh(at);
   record(ctx.root, { type: 'character', character: r.name, dir: r.dir, kind, by: ctx.by });
   return r;
 }

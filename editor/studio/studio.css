@@ -514,6 +514,8 @@ main > .rz-left { margin: 0 -4px 0 -8px; }
 #asstEffort { white-space: nowrap; }
 #asst .wbar .wtitle { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
+.apwin { display: grid; grid-template-columns: 160px minmax(220px, 1fr); gap: 16px; align-items: start; } .apwin img { width: 160px; max-height: 240px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; background: var(--thumb); } .apwin p { margin: 0 0 10px; }
+@media (max-width: 560px) { .apwin { grid-template-columns: 1fr; } }
 /* the moodboard */
 #mbPage { padding: 16px 20px; overflow: auto; height: 100%; box-sizing: border-box; } #tab-moodboard.mbover { outline: 2px dashed var(--accent); outline-offset: -8px; }
 #mbLink { min-width: 240px; } .mbgrid { columns: 220px; column-gap: 14px; } .mbgrid .empty { column-span: all; max-width: 60ch; }

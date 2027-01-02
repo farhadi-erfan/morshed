@@ -206,7 +206,8 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     const agent = require('./agent').reachable(projectRootOf());
     // An agent that may have an image model of its own (Claude has none) comes before the paid key.
     const ai = require('./project').aiOf(conf.root || projectRootOf()), paints = !!agent && (ai.harness || 'claude') !== 'claude' && ai.images !== 'provider';
-    return { ...source.read(d), paints, generator: !!conf.command || !!agent, configured, agent, providers: G.available() };
+    const s = source.read(d);
+    return { ...s, fresh: source.isFresh(d, s), paints, generator: !!conf.command || !!agent, configured, agent, providers: G.available() };
   };
   const partsDir = (id) => {
     const d = inside(root, decodeURIComponent(id));
