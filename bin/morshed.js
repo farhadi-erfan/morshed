@@ -349,6 +349,8 @@ commands prints JSON, for scripts and agents. --config <file> for another config
                              morshed editor --mcp also answers MCP at <base>/mcp.
                              An open studio shows the edits as they land.
 
+  morshed rules [list] | <id> on|off|remove [--json]
+                             the project's rules in one list, each one to turn on or off
   morshed skill [dir]         install the Claude Code skill in <dir>/.claude/skills
                              (default: this project)
 
@@ -360,6 +362,25 @@ const flag = (name) => args.includes(name);
 const opt = (name, dflt) => (args.includes(name) ? args[args.indexOf(name) + 1] : dflt);
 const VALUED = ['--character', '--why', '--did', '--preset', '--limit', '--check', '--kind', '--access-token-env', '--repo', '--branch', '--draft-branch', '--workdir', '--base', '--host', '--token-file', '--allow-origin', '--env', '--chat-provider', '--chat-model', '--only', '--config', '--port', '--frame', '--time', '--prompt', '--count', '--reference', '--view', '--stage', '--provider', '--model', '--column', '--quality', '--shape', '--at', '--note', '--picked'];
 const positional = () => args.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && VALUED.includes(all[i - 1])) && !(i > 0 && all[i - 1] === '--turnaround' && ['project', 'biped', 'topdown'].includes(a)));
+
+// --help (or -h) on a command or subcommand prints its usage and changes nothing.
+// It runs before the working-copy setup and before any command, so `morshed init
+// --help` or `morshed editor --help` does not start anything.
+if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(HELP); process.exit(0); }
+if (args.slice(1).includes('--help') || args.slice(1).includes('-h')) {
+  const alias = { asset: 'assets', scenarios: 'scenario', labels: 'label' }[cmd] || cmd;
+  const lines = HELP.split('\n');
+  const starts = [];
+  lines.forEach((l, i) => { const m = /^ {2}morshed ([a-z-]+)\b/i.exec(l); if (m) starts.push([i, m[1].toLowerCase()]); });
+  const block = [];
+  starts.forEach(([i, name], k) => {
+    if (name !== alias) return;
+    block.push(...lines.slice(i, k + 1 < starts.length ? starts[k + 1][0] : lines.length));
+  });
+  const text = block.length ? block.join('\n').trimEnd() : lines.filter((l) => new RegExp(`\\bmorshed ${cmd}\\b`, 'i').test(l)).join('\n');
+  console.log(text || `morshed ${cmd}: see morshed help`);
+  process.exit(0);
+}
 
 function artModule(name, art) {
   return (
