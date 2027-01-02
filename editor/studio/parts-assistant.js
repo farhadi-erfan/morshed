@@ -36,10 +36,11 @@ function pLog() {
   log.scrollTop = log.scrollHeight;
 }
 // The proposal drawn as the parts editor places parts, over the reference.
-async function pDraw(prop, view = prop.view) {
+async function pDraw(prop, view = prop.view, drafting = null) {
   const shot = (prop.previews || {})[view] || prop.preview, vs = Object.keys(prop.previews || {});
-  $('pPrevViews').hidden = vs.length < 2; $('pPrevViews').innerHTML = '';
+  $('pPrevViews').style.display = vs.length < 2 ? 'none' : ''; $('pPrevViews').innerHTML = '';
   for (const v of vs) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (v === view ? ' on' : ''); b.textContent = viewLabel(v); b.setAttribute('aria-pressed', v === view); b.onclick = () => pDraw(prop, v); $('pPrevViews').append(b); }
+  for (const b of [$('pPrevYes'), $('pPrevNo')]) b.hidden = !!drafting; // it isn't finished
   const m = () => (PCHATS[cur.name] || []).find((x) => x.live && x.prop === prop);
   $('pPrevYes').onclick = () => { const x = m(); if (x) pApply(x); }; $('pPrevNo').onclick = () => { const x = m(); if (x) pDiscard(x); else $('pPreview').hidden = true; };
   const id = encodeURIComponent(cur.dir);
@@ -54,19 +55,32 @@ async function pDraw(prop, view = prop.view) {
     const [sx, sy] = Array.isArray(e[3]) ? e[3] : [e[3] ?? 1, e[3] ?? 1];
     const href = shot.svgs[f] ? 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(shot.svgs[f]))) : U(`/edit/${id}/${f}.svg?t=${Date.now()}`);
     const changed = !!shot.svgs[f] || prop.set.parts.parts[f];
-    svg += `<g${changed ? ' class="chg"' : ''} transform="translate(${e[1] + w / 2} ${e[2]}) scale(${sx} ${sy}) rotate(${e[4] || 0}) translate(${-w / 2} 0)"><image href="${href}" width="${w}" height="${h}"/>${changed ? `<rect width="${w}" height="${h}" fill="none" style="stroke:var(--accent)" stroke-dasharray="6 4" stroke-width="2"/>` : ''}</g>`;
+    svg += `<g data-part="${esc(f)}"${changed ? ' class="chg"' : drafting ? ' style="opacity:.12"' : ''} transform="translate(${e[1] + w / 2} ${e[2]}) scale(${sx} ${sy}) rotate(${e[4] || 0}) translate(${-w / 2} 0)"><image href="${href}" width="${w}" height="${h}"/>${changed && !drafting ? `<rect width="${w}" height="${h}" fill="none" style="stroke:var(--accent)" stroke-dasharray="6 4" stroke-width="2"/>` : ''}</g>`;
   }
   $('pPrevArt').innerHTML = svg + '</svg>';
-  $('pPrevTitle').textContent = `The assistant's proposal (${viewLabel(view)}; changed parts are outlined)`;
+  $('pPrevTitle').textContent = drafting ? `Drawing (${viewLabel(view)}): ${prop.count} part${prop.count === 1 ? '' : 's'} so far` : `The assistant's proposal (${viewLabel(view)}; changed parts are outlined)`;
   $('pPreview').hidden = false;
   // The first time, its parts come in one after the other, as they're stacked.
-  if (!DRAWN_IN.has(prop) && AgentPointer.pace() !== 'instant' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const gs = [...$('pPrevArt').querySelectorAll('g.chg')], step = Math.min(AgentPointer.pace() === 'slow' ? 420 : 220, 6000 / Math.max(1, gs.length));
+  const fresh = (g) => DRAWN.get(g.dataset.part) !== shot.svgs[g.dataset.part];
+  if (AgentPointer.pace() !== 'instant' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const gs = [...$('pPrevArt').querySelectorAll('g.chg')].filter(fresh), step = Math.min(AgentPointer.pace() === 'slow' ? 420 : 220, 6000 / Math.max(1, gs.length));
     gs.forEach((g, i) => g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: i * step, fill: 'backwards' }));
   }
-  DRAWN_IN.add(prop);
+  for (const [f, s] of Object.entries(shot.svgs)) DRAWN.set(f, s);
 }
-const DRAWN_IN = new WeakSet();
+const DRAWN = new Map(); // what of this request's drawing has been shown: only what's new comes in
+// Your agent sent parts as it draws: they join the ones on the stage, and the pointer goes to them.
+let ASKED_PARTS = 0;
+async function pDrafted(c) {
+  if (!ASKED_PARTS) return; // another window's
+  const r = await fetch(U(`/studio/${encodeURIComponent(cur.name)}/parts-draft?task=${encodeURIComponent(c.task)}`)); if (!r.ok) return;
+  const d = await r.json(); if (!d || !ASKED_PARTS) return;
+  const has = (v) => d.previews[v].entries.some((e) => c.parts.includes(e[0].split('|').pop())), at = Object.keys(d.previews);
+  await pDraw(d, at.filter(has).pop() || d.view, true);
+  const shown = c.parts.find((p) => $('pPrevArt').querySelector(`[data-part="${CSS.escape(p)}"]`));
+  AgentPointer.point({ tab: 'parts', character: cur.name, part: shown, words: c.words || null, by: 'mcp' });
+  if (AgentPointer.pace() !== 'instant') await new Promise((ok) => setTimeout(ok, AgentPointer.pace() === 'slow' ? 900 : 450));
+}
 // Open the Parts tab on a character, redrawn once it's visible (a hidden frame has no size).
 async function partsTo(dir) {
   D = null;
@@ -127,7 +141,7 @@ $('pChatSend').onclick = async (o) => {
   const log = (PCHATS[cur.name] = PCHATS[cur.name] || []);
   const history = log.filter((m) => m.role !== 'err').map((m) => ({ role: m.role === 'you' ? 'user' : 'assistant', text: m.text })).slice(-8);
   log.push({ role: 'you', text }); $('pChatIn').value = ''; pLog();
-  $('pChatSend').disabled = true; say(`Asking ${c.label}…`);
+  $('pChatSend').disabled = true; say(`Asking ${c.label}…`); DRAWN.clear(); ASKED_PARTS++;
   try {
     const a = await askServer(U(`/studio/${encodeURIComponent(cur.name)}/parts-assist`), { message: text, view: $('pView').value, history });
     for (const m of log) m.live = false;
@@ -135,9 +149,9 @@ $('pChatSend').onclick = async (o) => {
     const msg = { role: 'ai', text: withChanged(a), summary: has ? a.summary : null, notes: a.notes, live: !!has, prop: a };
     log.push(msg); PPROP = has ? a : null;
     if (a.changed && a.changed.length) await reloadChanged();
-    if (has) { await pDraw(a); say('Previewing the proposal: Apply or Discard it.'); } else say('');
-  } catch (e) { log.push({ role: 'err', text: String(e.message || e) }); say('The assistant failed: see the panel.', true); }
-  $('pChatSend').disabled = false; pLog();
+    if (has) { ASKED_PARTS = 0; await pDraw(a); say('Previewing the proposal: Apply or Discard it.'); } else { $('pPreview').hidden = true; say(''); }
+  } catch (e) { log.push({ role: 'err', text: String(e.message || e) }); say('The assistant failed: see the panel.', true); if (!PPROP) $('pPreview').hidden = true; }
+  ASKED_PARTS = 0; $('pChatSend').disabled = false; pLog();
 };
 async function pApply(m) {
   const id = encodeURIComponent(cur.name);

@@ -54,6 +54,7 @@ const AgentPointer = (() => {
   }
   const inTab = {
     parts() {
+      if (place.part && !$('pPreview').hidden) { const g = $('pPrevArt').querySelector(`[data-part="${CSS.escape(place.part)}"]`); if (g) return spot(g); } // drawn on the proposal
       const f = $('partsFrame'), w = f.contentWindow;
       const p = place.part && w.partPoint && w.partPoint(place.part);
       return p ? out(p, [f]) : spot(w.document.getElementById('cv'), [f]);

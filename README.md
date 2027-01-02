@@ -93,6 +93,8 @@ morshed moodboard use costume.jpg pip
 
 Agents use `morshed_moodboard` with the same words.
 
+**Watching it draw.** When your agent redraws a character, each part comes onto the stage as it finishes it, with the rest of the old look faint behind. When it's done, **Apply** or **Discard** the whole drawing there.
+
 **From a picture to a character.** Choosing a picture in Generate asks whether to make a new character from it. **Create character** makes one with that picture as its chosen image, and has the message to draw it ready in the assistant; **Use it for** the open character keeps to that one. A character you just made isn't asked about: its pictures are its own. On the moodboard, pick one picture and press **New character**.
 
 ## References: style images, photos, several at once
