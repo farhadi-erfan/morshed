@@ -70,7 +70,7 @@ node ../morshed/bin/morshed.js demo
 
 This opens http://127.0.0.1:8790, which plays every character in every state and input. Characters with a `.riv` also show it beside the SVG, and a red banner appears if one is stale.
 
-`npm install github:farhadi-erfan/morshed` also works. It puts `morshed` on your npm scripts' path and makes `require('morshed/presets/biped')` resolve. For the Python side, either `pip install -e path/to/morshed/python` or let the drawing script add Morshed to `sys.path`, as the starter does.
+`npm install morshed` also works, from [npm](https://www.npmjs.com/package/morshed) (or `npm install github:farhadi-erfan/morshed` for the newest, unreleased version). It puts `morshed` on your npm scripts' path and makes `require('morshed/presets/biped')` resolve. For the Python side, either `pip install -e path/to/morshed/python` or let the drawing script add Morshed to `sys.path`, as the starter does.
 
 To see the examples, run this in the Morshed folder:
 
