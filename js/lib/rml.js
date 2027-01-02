@@ -34,10 +34,15 @@ const svg = (paths, paint) => ({ kind: 'svg', paths, paint });
 const mask = (name, points) => ({ kind: 'poly', points, paint: {}, maskName: name });
 
 // paint: {fill, stroke, width, alpha}
-function paintRml(paint, pad) {
+// s: the shape it fills; origin: what its points are measured from (a gradient's line is too).
+function paintRml(paint, pad, s = null, origin = [0, 0]) {
   const color = (hex, alpha = 1) => Math.round(alpha * 255).toString(16).padStart(2, '0').toUpperCase() + hex.replace('#', '').toUpperCase();
   let out = '';
-  if (paint.fill) out += `${pad}<Fill name="Fill"><SolidColor colorValue="${color(paint.fill, paint.alpha)}" name="Color"/></Fill>\n`;
+  if (paint.fill && paint.gradient && s) {
+    const g = paint.gradient, p = require('../../editor/gradient').place(g, require('./svg').boxOf(s)), X = (v) => num(v - origin[0]), Y = (v) => num(v - origin[1]);
+    const line = g.type === 'linear' ? [p.x1, p.y1, p.x2, p.y2] : [p.cx, p.cy, p.cx + p.r, p.cy], tag = g.type === 'linear' ? 'LinearGradient' : 'RadialGradient';
+    out += `${pad}<Fill name="Fill"><${tag} startX="${X(line[0])}" startY="${Y(line[1])}" endX="${X(line[2])}" endY="${Y(line[3])}" name="Gradient">${g.stops.map((x) => `<GradientStop colorValue="${color(x.color, paint.alpha)}" position="${num(x.at)}"/>`).join('')}</${tag}></Fill>\n`;
+  } else if (paint.fill) out += `${pad}<Fill name="Fill"><SolidColor colorValue="${color(paint.fill, paint.alpha)}" name="Color"/></Fill>\n`;
   if (paint.stroke) {
     out += `${pad}<Stroke thickness="${num(paint.width || 1)}" cap="round" join="round" name="Stroke"><SolidColor colorValue="${color(paint.stroke, paint.alpha)}" name="Color"/></Stroke>\n`;
   }
@@ -131,13 +136,13 @@ class Build {
   shape(s, origin, pad) {
     const open = (x, y, name) => `${pad}<Shape x="${num(x - origin[0])}" y="${num(y - origin[1])}" name="${name}">\n`;
     if (s.kind === 'ellipse') {
-      return open(s.cx, s.cy, 'Ellipse') + `${pad}    <Ellipse originX="0.5" originY="0.5" width="${num(s.rx * 2)}" height="${num(s.ry * 2)}" name="Path"/>\n` + paintRml(s.paint, pad + '    ') + `${pad}</Shape>\n`;
+      return open(s.cx, s.cy, 'Ellipse') + `${pad}    <Ellipse originX="0.5" originY="0.5" width="${num(s.rx * 2)}" height="${num(s.ry * 2)}" name="Path"/>\n` + paintRml(s.paint, pad + '    ', s, [s.cx, s.cy]) + `${pad}</Shape>\n`;
     }
     if (s.kind === 'rect') {
       return (
         open(s.x + s.w / 2, s.y + s.h / 2, 'Rect') +
         `${pad}    <Rectangle originX="0.5" originY="0.5" width="${num(s.w)}" height="${num(s.h)}" cornerRadiusTL="${num(s.r)}" name="Path"/>\n` +
-        paintRml(s.paint, pad + '    ') +
+        paintRml(s.paint, pad + '    ', s, [s.x + s.w / 2, s.y + s.h / 2]) +
         `${pad}</Shape>\n`
       );
     }
@@ -151,17 +156,17 @@ class Build {
       const id = s.maskName ? ` id="${this.maskId(s.maskName)}"` : '';
       let out = `${pad}<Shape name="${s.maskName ? esc(s.maskName) : 'Poly'}"${id}>\n${pad}    <PointsPath isClosed="true" isClockwise="${area > 0}" name="Path">\n`;
       for (const [x, y] of s.points) out += `${pad}        <StraightVertex x="${num(x - origin[0])}" y="${num(y - origin[1])}"/>\n`;
-      return out + `${pad}    </PointsPath>\n` + paintRml(s.paint, pad + '    ') + `${pad}</Shape>\n`;
+      return out + `${pad}    </PointsPath>\n` + paintRml(s.paint, pad + '    ', s, origin) + `${pad}</Shape>\n`;
     }
     if (s.kind === 'strokes') {
       let out = `${pad}<Shape name="Lines">\n`;
       for (const p of s.paths) out += pathRml(p, origin, pad + '    ');
-      return out + paintRml(s.paint, pad + '    ') + `${pad}</Shape>\n`;
+      return out + paintRml(s.paint, pad + '    ', s, origin) + `${pad}</Shape>\n`;
     }
     if (s.kind === 'svg') {
       let out = `${pad}<Shape name="Drawn">\n`;
       for (const p of s.paths) out += drawnPathRml(p, origin, pad + '    ');
-      return out + paintRml(s.paint, pad + '    ') + `${pad}</Shape>\n`;
+      return out + paintRml(s.paint, pad + '    ', s, origin) + `${pad}</Shape>\n`;
     }
     throw new Error('unknown shape ' + s.kind);
   }

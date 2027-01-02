@@ -87,6 +87,7 @@
 
   // A near colour on the far side, darkened as the build does (js/lib/paint.js).
   const farther = (c, t) => (/^#[0-9a-f]{6}$/i.test(c) ? '#' + [1, 3, 5].map((k, i) => Math.round(parseInt(c.slice(k, k + 2), 16) * (1 - t) + [26, 8, 6][i] * t).toString(16).padStart(2, '0')).join('') : c);
+  let copies = 0;
   class SvgPuppet {
     constructor(el, art, opts = {}) {
       this.el = el;
@@ -94,7 +95,8 @@
       this.kind = 'svg';
       this.anchor = art.meta.anchor || 'bottom';
       addStyle(opts.styleRoot || el.getRootNode() || document, art);
-      el.insertAdjacentHTML('beforeend', art.svg);
+      // Gradients are named by id, one per copy on the page: each keeps its own colours.
+      el.insertAdjacentHTML('beforeend', /-fill\d+"/.test(art.svg) ? ((n) => art.svg.replace(/( id="|url\(#)([^")]*-fill\d+)(?=[")])/g, `$1$2-${n}`))(copies++) : art.svg);
       this.svg = el.lastElementChild;
       this.svg.style.cssText = 'display:block;width:100%;height:auto;overflow:visible';
       this.state = art.meta.states[0];

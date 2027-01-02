@@ -145,6 +145,19 @@ aside h2:first-child { margin-top: 0; }
 .cpop input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
 .cpop input.hex { width: 84px; font: 12px ui-monospace, monospace; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--field); color: var(--ink); }
 .cpop input.hex.bad { border-color: var(--err); }
+.ascope[hidden] { display: none; }
+.gkinds { display: flex; gap: 4px; margin-bottom: 8px; }
+.gkinds .b { flex: 1; }
+.gkinds .b[aria-pressed="true"] { border-color: var(--blue-ink); color: var(--blue-ink); font-weight: 600; }
+.gpane { display: grid; gap: 7px; }
+.gpane[hidden] { display: none; }
+.gpane .cchips { margin: 0; }
+.gshow { height: 44px; border: 1px solid var(--line); border-radius: 6px; }
+.gstop { display: grid; grid-template-columns: 30px 1fr 32px 20px; gap: 6px; align-items: center; padding: 2px; border-radius: 6px; }
+.gstop.on { background: var(--field); box-shadow: 0 0 0 1px var(--line); }
+.gline { display: grid; grid-template-columns: 56px 1fr 34px; gap: 6px; align-items: center; }
+.gpane input[type=range] { width: 100%; min-width: 0; margin: 0; }
+.gpane output { text-align: right; font-variant-numeric: tabular-nums; }
 .palrow { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 0; }
 .palrow i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line); }
 .tool.on { background: var(--sel); border-color: var(--sel-line); color: var(--ink); }

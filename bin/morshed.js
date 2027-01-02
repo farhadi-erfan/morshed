@@ -224,6 +224,9 @@ commands prints JSON, for scripts and agents. --config <file> for another config
       paths <part>               a part's paths by number (paint, box)
       paint <part> <path> --fill #hex --stroke #hex|none --width N | --clear
                                  one path's look, in every state (edits/paint.json;
+                                 --gradient "#a,#b" --angle 90, or --round --at 50,40
+                                 --size 100, instead of --fill: colours with their
+                                 places in %, "#a 0,#b 30,#c 100";
                                  width in rig units; none removes it)
       palette <from> <to> | palette <from> --clear
                                  one colour for another, on every path

@@ -24,6 +24,7 @@ addEventListener('message', (ev) => {
 addEventListener('message', (ev) => {
   if (ev.source === $('partsFrame').contentWindow && ev.data && ev.data.morshed === 'colors' && cur && !cur.noConfig) { colorsDialog(cur.name); return; }
   if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.morshed === 'from-drawing') { const why = unsavedHere(); if (why) return toast(`Save or undo first: ${why}.`); fromDrawing(); return; }
+  if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.morshed === 'part-colours') { partColours(ev.data.file); return; }
   if (ev.source === $('partsFrame').contentWindow && ev.data && cur && !cur.noConfig && ev.data.morshed === 'previews') { previews(); return; }
   if (ev.source === $('partsFrame').contentWindow && ev.data && ev.data.morshed === 'hands' && cur && !cur.noConfig) { handsDialog(); return; }
   if (ev.source !== $('partsFrame').contentWindow || !ev.data || ev.data.morshed !== 'parts-saved' || !cur || cur.noConfig) return;

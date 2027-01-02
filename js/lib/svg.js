@@ -13,15 +13,45 @@ const FPS = 60;
 
 // ---- shapes -----------------------------------------------------------------
 
-function paintAttrs(paint = {}) {
-  let a = ` fill="${paint.fill || 'none'}"`;
+// gid: the id of its gradient's definition (gradientOf).
+function paintAttrs(paint = {}, gid = null) {
+  let a = ` fill="${gid ? `url(#${gid}) ` : ''}${paint.fill || 'none'}"`;
   if (paint.stroke) a += ` stroke="${paint.stroke}" stroke-width="${n(paint.width || 1)}" stroke-linecap="round" stroke-linejoin="round"`;
   if (paint.alpha != null && paint.alpha !== 1) a += ` opacity="${n(paint.alpha)}"`;
   return a;
 }
 const pt = (p) => `${n(p[0])} ${n(p[1])}`;
 
-function shapeSvg(s) {
+// A shape's box.
+function boxOf(s) {
+  if (s.kind === 'ellipse') return [s.cx - s.rx, s.cy - s.ry, s.rx * 2, s.ry * 2];
+  if (s.kind === 'rect') return [s.x, s.y, s.w, s.h];
+  const xs = [], ys = [], see = (p) => { xs.push(p[0]); ys.push(p[1]); };
+  // A cubic's own extremes, not its handles': the box the browser gives.
+  const cubic = (a, b, c, d) => [0, 1].forEach((k) => {
+    const A = -a[k] + 3 * b[k] - 3 * c[k] + d[k], B = 2 * (a[k] - 2 * b[k] + c[k]), C = b[k] - a[k], D = B * B - 4 * A * C;
+    for (const t of Math.abs(A) < 1e-9 ? [-C / B] : D < 0 ? [] : [(-B + Math.sqrt(D)) / (2 * A), (-B - Math.sqrt(D)) / (2 * A)]) if (t > 0 && t < 1) (k ? ys : xs).push((1 - t) ** 3 * a[k] + 3 * (1 - t) ** 2 * t * b[k] + 3 * (1 - t) * t * t * c[k] + t ** 3 * d[k]);
+  });
+  if (s.kind === 'poly') s.points.forEach(see);
+  else for (const p of s.paths) {
+    let at = Array.isArray(p) ? p[0] : p.start; see(at);
+    for (const g of Array.isArray(p) ? p.slice(1) : p.segs) {
+      if (g.c1) cubic(at, g.c1, g.c2, g.p);
+      else if (g.q) cubic(at, [0, 1].map((k) => at[k] + (2 / 3) * (g.q[k] - at[k])), [0, 1].map((k) => g.p[k] + (2 / 3) * (g.q[k] - g.p[k])), g.p);
+      see(at = g.p);
+    }
+  }
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return [x, y, Math.max(...xs) - x, Math.max(...ys) - y];
+}
+// A shape filled with a gradient puts its definition in defs -> the definition's id, else null.
+function gradientOf(s, defs, prefix) {
+  const g = s.paint && s.paint.fill && s.paint.gradient; if (!g || s.image) return null;
+  const id = `${prefix}-fill${defs.length}`;
+  defs.push(require('../../editor/gradient').def(g, id, boxOf(s)));
+  return id;
+}
+function shapeSvg(s, gid = null) {
   if (s.kind === 'svg' && s.image && s.paths[0] && s.paths[0].segs.length >= 3) {
     // A picture: its box's corners (top left, top right, bottom right, bottom left) place it.
     const [a, b, , d] = [s.paths[0].start, ...s.paths[0].segs.map((g) => g.p)];
@@ -31,16 +61,16 @@ function shapeSvg(s) {
     const d = s.paths
       .map((p) => 'M' + pt(p.start) + p.segs.map((g) => (g.c1 ? `C${pt(g.c1)} ${pt(g.c2)} ${pt(g.p)}` : `L${pt(g.p)}`)).join('') + (p.closed ? 'Z' : ''))
       .join('');
-    return `<path d="${d}"${paintAttrs(s.paint)}/>`;
+    return `<path d="${d}"${paintAttrs(s.paint, gid)}/>`;
   }
-  if (s.kind === 'ellipse') return `<ellipse cx="${n(s.cx)}" cy="${n(s.cy)}" rx="${n(s.rx)}" ry="${n(s.ry)}"${paintAttrs(s.paint)}/>`;
-  if (s.kind === 'rect') return `<rect x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}" rx="${n(s.r)}"${paintAttrs(s.paint)}/>`;
-  if (s.kind === 'poly') return `<polygon points="${s.points.map(pt).join(' ')}"${paintAttrs(s.paint)}/>`;
+  if (s.kind === 'ellipse') return `<ellipse cx="${n(s.cx)}" cy="${n(s.cy)}" rx="${n(s.rx)}" ry="${n(s.ry)}"${paintAttrs(s.paint, gid)}/>`;
+  if (s.kind === 'rect') return `<rect x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}" rx="${n(s.r)}"${paintAttrs(s.paint, gid)}/>`;
+  if (s.kind === 'poly') return `<polygon points="${s.points.map(pt).join(' ')}"${paintAttrs(s.paint, gid)}/>`;
   if (s.kind === 'strokes') {
     const d = s.paths
       .map(([start, ...segs]) => 'M' + pt(start) + segs.map((g) => (g.c1 ? `C${pt(g.c1)} ${pt(g.c2)} ${pt(g.p)}` : g.q ? `Q${pt(g.q)} ${pt(g.p)}` : `L${pt(g.p)}`)).join(''))
       .join('');
-    return `<path d="${d}"${paintAttrs(s.paint)}/>`;
+    return `<path d="${d}"${paintAttrs(s.paint, gid)}/>`;
   }
   throw new Error('unknown shape ' + s.kind);
 }
@@ -56,13 +86,13 @@ function markup(rig, prefix, blendParts) {
   const node = (p) => {
     if (p.kind !== 'part') {
       if (p.maskName) return '';
-      return shapeSvg(p);
+      return shapeSvg(p, gradientOf(p, defs, prefix));
     }
     const masks = p.children.filter((c) => c.maskName);
     for (const m of masks) defs.push(`<clipPath id="${prefix}-${m.maskName}" clipPathUnits="userSpaceOnUse"><polygon class="p-${p.name}" points="${m.points.map(pt).join(' ')}"/></clipPath>`);
     // A dynamic layer's shapes carry data-rk-s="<part>:<i>" for the runtime to reshape.
     let k = 0;
-    let inner = p.children.map((c) => (c.kind !== 'part' && !c.maskName && c.keys ? shapeSvg(c).replace(/^<(\w+)/, `<$1 data-rk-s="${p.name}:${k++}"`) : node(c))).join('');
+    let inner = p.children.map((c) => (c.kind !== 'part' && !c.maskName && c.keys ? shapeSvg(c, gradientOf(c, defs, prefix)).replace(/^<(\w+)/, `<$1 data-rk-s="${p.name}:${k++}"`) : node(c))).join('');
     if (blendParts.has(p.name)) inner = `<g class="b-${p.name}">${inner}</g>`;
     let g = `<g class="p-${p.name}">${inner}</g>`;
     if (p.clipBy) g = `<g clip-path="url(#${prefix}-${p.clipBy})">${g}</g>`;
@@ -277,8 +307,9 @@ function poseFrame(rig, setup, ch, state, frame) {
     return w;
   };
   const shapeAt = (c, part) => {
-    if (!c.keys) return shapeSvg(c);
-    const m = shapeSvg(c);
+    const gid = gradientOf(c, defs, prefix);
+    if (!c.keys) return shapeSvg(c, gid);
+    const m = shapeSvg(c, gid);
     const keys = Object.fromEntries(Object.entries(c.keys).map(([k, ks]) => [k, SK.geometry(shapeSvg(ks))]));
     return SK.withAttrs(m, SK.blend(SK.geometry(m), keys, weightsOf(part)));
   };
@@ -350,4 +381,4 @@ function build(rig, setup, ch, frame, scene = null) {
   return { svg, css: css(rig, R, prefix, blendParts, meta.blendMs) + (extra ? '\n' + extra : ''), meta };
 }
 
-module.exports = { build, valueAt, poseFrame, shapeSvg };
+module.exports = { build, valueAt, poseFrame, shapeSvg, boxOf };
