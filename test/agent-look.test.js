@@ -71,6 +71,18 @@ if (!pw) { console.log('agent look: skipped (run `morshed render --setup` to tes
     const r1 = await over; assert.ok(r1.code !== 0 && /paused/.test(r1.text), r1.text);
     assert.strictEqual((await page.textContent('#agentPause')).trim(), '▶ Continue');
     await page.click('#agentPause'); await paused(false, 'Continue didn\'t let it go on');
+    // Continue holds: what you did before it (a tab you went to, work you haven't saved) doesn't pause the next edits again.
+    const edit = (tool, args, character) => { L.record(tmp, tool, { character, args }, true); };
+    const stays = async (what, tool = 'morshed_parts', args = ['label', 'head', 'Noggin'], who = 'pip') => { for (let i = 0; i < 4; i++) { edit(tool, args, who); await page.waitForTimeout(700); assert.strictEqual(L.status(tmp).paused, false, what); } };
+    works(); await page.waitForFunction(() => agentWorks());
+    await page.click('[data-tab="behavior"]'); await paused(true, 'going to another tab'); await page.click('#agentPause'); await paused(false, 'Continue');
+    await stays('an edit after Continue paused it again'); await stays('a picture for the moodboard paused it again', 'morshed_moodboard', ['add', 'x.png'], null);
+    await page.evaluate(() => { window.WAS_UNSAVED = unsavedHere; unsavedHere = () => 'the parts have unsaved changes'; TOUCHED = Date.now(); }); await paused(true, 'unsaved changes');
+    await page.click('#agentPause'); await paused(false, 'Continue, with unsaved changes'); await stays('the same unsaved changes paused it again');
+    await page.evaluate(() => { TOUCHED = Date.now(); }); await paused(true, 'changing more does pause it'); await page.evaluate(() => { unsavedHere = WAS_UNSAVED; }); await page.click('#agentPause'); await paused(false, 'Continue');
+    // Going to the tab it's working in is to watch it.
+    await page.evaluate(() => show('rig')); edit('morshed_moodboard', ['add', 'y.png'], null); await page.waitForFunction(() => AgentPointer.place && AgentPointer.place.tab === 'moodboard');
+    await page.evaluate(() => show('rig')); await page.click('[data-tab="moodboard"]'); await page.waitForTimeout(400); await stays('watching it paused it', 'morshed_moodboard', ['add', 'y.png'], null);
     // Cancel: the agent is told to stop, and its edits are refused.
     works(); await page.waitForFunction(() => agentWorks());
     await page.click('[data-tab="parts"]'); await paused(true, 'the third tab change');

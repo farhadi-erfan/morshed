@@ -64,6 +64,7 @@ async function agentLive(a) {
   $('agentPause').textContent = a.paused ? '▶ Continue' : '⏸';
   $('agentPause').setAttribute('aria-label', a.paused ? 'Resume the agent' : 'Pause the agent');
   $('agentPause').title = a.paused ? 'Let the agent carry on; it\'s told what you changed' : 'Pause the agent\'s edits to change things yourself';
+  if (was && was.paused && !a.paused) goesOn(); // also when it was another window that said so
   if (was && was.paused && !was.cancelled && !a.paused) toast('Resumed: the agent carries on, and its next answer says what you changed.');
   // Follow a new edit to its character, tab, state and part.
   const first = AGL_AT === null;
@@ -108,7 +109,7 @@ let TOUCHED = 0, LOOKED = 0; // LOOKED: when you last went to a tab or character
   for (const e of ['click', 'keydown', 'change']) window.addEventListener(e, (ev) => {
     if (!ev.isTrusted || (ev.target.closest && ev.target.closest('#goOn, #agentBack, #agentPause, #asst, #askCard'))) return;
     const was = tab + '|' + (cur && cur.dir);
-    setTimeout(() => { if (tab + '|' + (cur && cur.dir) !== was) { TOUCHED = LOOKED = Date.now(); holdAgent(); } }, 60);
+    setTimeout(() => { if (tab + '|' + (cur && cur.dir) !== was) { TOUCHED = Date.now(); if (withAgent()) return; LOOKED = Date.now(); holdAgent(); } }, 60);
   }, { capture: true });
   for (const f of document.querySelectorAll('iframe')) f.addEventListener('load', () => { try { mark(f.contentWindow); } catch (e) { /* not ours */ } });
 }
@@ -128,7 +129,7 @@ function unsavedHere() {
 let STAYED = 0;
 function stayHere(name, place) {
   const busy = busyHere();
-  if (busy && Date.now() - LOOKED < 60000) holdAgent(); // it started again after you'd gone to look
+  if (busy && Date.now() - LOOKED < 60000 && !withAgent(place)) holdAgent(); // it started again after you'd gone to look
   if (!busy) { STAYED = 0; MISSED = null; backButton(); return false; }
   missed(place);
   if (!STAYED) { STAYED = 1; toast(`Your agent carries on${name ? ` with ${charLabel(name)}` : ''}. Staying here, since ${busy}.`); }
@@ -138,6 +139,13 @@ function stayHere(name, place) {
 // character, the agent waits (before your change is saved). Once you're quiet, the studio says it's about to
 // go on: Yes now, Wait until you press Continue, or Cancel the work.
 let HOLDING = false;
+// Where it's working, and whether that's what you have open: going there is to watch it, not to take over.
+// (Its newest edit, or the one being shown.)
+const isOpen = (p) => !!p && p.tab === tab && (!p.character || !!(cur && (p.character === cur.name || p.character === cur.dir)));
+const withAgent = (p) => isOpen(p) || isOpen(AgentPointer.place) || !!(AGL && AGL.last && isOpen(pointAt(AGL.last)));
+// You said it may go on. What you did before that doesn't pause it again; something you do after may.
+let WENT_ON = 0;
+function goesOn() { HOLDING = false; TOUCHED = LOOKED = STAYED = 0; WENT_ON = Date.now(); }
 const EDITS = /\/(save|svg|drawing)\/|\/edits\/|\/(rename|variant|apply-anim|shapekey|partset)(\?|$)|\/studio\/(labels|relink|behavior\/save|scenario|project|project\/remove|project\/start|history|edit-cmd|import|import-ref|behavior-file|scenario-library)(\?|$)|\/source\/[^/]+\/(?!generate)[\w-]+(\?|$)/;
 const agentWorks = () => !!AGL && !AGL.paused && !!AGL.working;
 async function holdAgent() {
@@ -170,7 +178,7 @@ for (const f of document.querySelectorAll('iframe')) f.addEventListener('load', 
 const goOnCard = (up) => { ASKED = up ? Date.now() : 0; $('goOn').hidden = !up; };
 async function agentAnswer(how) { // 'resume' | 'pause' (until Continue) | 'cancel'
   goOnCard(false); HOLDING = false;
-  if (how === 'resume') { TOUCHED = LOOKED = 0; STAYED = 0; }
+  if (how === 'resume') goesOn();
   try {
     const r = await fetch(U('/studio/agent/' + how), { method: 'POST' });
     if (!r.ok) return say(await r.text(), true);
@@ -184,7 +192,7 @@ $('goWait').onclick = () => agentAnswer('pause');
 $('goCancel').onclick = () => agentAnswer('cancel');
 setInterval(() => {
   backButton();
-  if (agentWorks() && !HOLDING) { if (unsavedHere()) holdAgent(); return; }
+  if (agentWorks() && !HOLDING) { if (TOUCHED > WENT_ON && unsavedHere()) holdAgent(); return; }
   if (!HOLDING || !AGL || !AGL.paused) { if (ASKED) goOnCard(false); return; }
   const now = Date.now(), unsaved = unsavedHere();
   if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) { if (ASKED) goOnCard(false); return; }
@@ -243,7 +251,7 @@ async function agentShow(c) {
   tell(`${who0} ${TAB_WORDS[c.tab] || c.tab}${who ? ` (${charLabel(who.name)}${c.state ? ', ' + c.state : ''}${c.view ? ', ' + c.view + ' view' : ''})` : ''}.`);
 }
 async function agentToggle() {
-  HOLDING = false; // your own pause stays until you press ▶
+  if (AGL && AGL.paused) goesOn(); else HOLDING = false; // your own pause stays until you press ▶
   const r = await fetch(AGL && AGL.paused ? U('/studio/agent/resume') : U('/studio/agent/pause'), { method: 'POST' });
   if (!r.ok) return say(await r.text(), true);
   const st = await r.json();
