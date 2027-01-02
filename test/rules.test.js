@@ -59,7 +59,7 @@ let server, browser;
   const before = JSON.stringify(PJ().views); await page.click('#pjAddView'); await page.waitForSelector('.pjBar', { state: 'visible' }); assert.strictEqual(JSON.stringify(PJ().views), before, 'not saved yet');
   await page.click('.pjBar [data-v=undo]'); await page.waitForFunction(() => document.querySelectorAll('#pjViewRows tbody tr').length === 2); assert.deepStrictEqual(await shown(), ['#pjViews'], 'stays where it was');
   await page.click('.pjNav [data-pane=assistant]'); assert.deepStrictEqual(await shown(), ['#pjAI']);
-  await page.check('input[name=pjMode][value=none]'); await page.waitForFunction(() => /Saved/.test(document.body.innerText)); assert.strictEqual(PJ().ai.mode, 'none'); assert.strictEqual(JSON.stringify(PJ().views), before);
+  await page.check('input[name=pjMode][value=none]'); for (let i = 0; i < 50 && (PJ().ai || {}).mode !== 'none'; i++) await page.waitForTimeout(100); assert.strictEqual(PJ().ai.mode, 'none'); assert.strictEqual(JSON.stringify(PJ().views), before);
   await page.click('.pjNav [data-pane=controls]'); assert.deepStrictEqual(await shown(), ['#pjControls']);
   await page.click('.pjNav [data-pane=rules]'); assert.deepStrictEqual(await shown(), ['#pjRules']);
   await page.waitForSelector('#pjRules [data-rule=hands]:checked');

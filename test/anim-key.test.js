@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-key-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|\.env[^/\\]*|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 const CLI = require('../js/lib/cli');
 const cfg = ['--config', path.join(tmp, 'morshed.config.js')];
 const run = (...a) => { let out = ''; const log = console.log; console.log = (s) => { out += s + '\n'; }; try { CLI.animCmd(['scout', ...a, ...cfg]); } finally { console.log = log; } return out; };

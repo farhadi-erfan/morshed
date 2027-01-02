@@ -11,7 +11,7 @@ const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-fresh-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-render|parts)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|\.env[^/\\]*|dist|node_modules|\.morshed|morshed-verify|morshed-render|parts)([/\\]|$)/.test(f) });
 const rk = (...args) => {
   const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' });
   return { ok: r.status === 0, out: r.stdout || '', err: r.stderr || '' };

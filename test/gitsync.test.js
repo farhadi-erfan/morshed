@@ -18,7 +18,7 @@ const G = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: 
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-git-'));
 const seed = path.join(tmp, 'seed'), bare = path.join(tmp, 'remote.git');
-fs.cpSync(ROOT, seed, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-baseline|examples[/\\][a-z]+[/\\]edits)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, seed, { recursive: true, filter: (f) => !/[/\\](\.git|\.env[^/\\]*|dist|node_modules|\.morshed|morshed-verify|morshed-baseline|examples[/\\][a-z]+[/\\]edits)([/\\]|$)/.test(f) });
 G(tmp, 'init', '--quiet', '--bare', bare);
 G(seed, 'init', '--quiet', '-b', 'main'); G(seed, 'add', '-A');
 G(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '-m', 'seed');

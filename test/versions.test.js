@@ -13,7 +13,7 @@ const ROOT = path.join(__dirname, '..');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-versions-'));
 const P = path.join(tmp, 'p');
-fs.cpSync(ROOT, P, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|mocap|morshed-verify|morshed-render|morshed-versions|characters)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, P, { recursive: true, filter: (f) => !/[/\\](\.git|\.env[^/\\]*|dist|node_modules|\.morshed|mocap|morshed-verify|morshed-render|morshed-versions|characters)([/\\]|$)/.test(f) });
 fs.rmSync(path.join(P, '.env'), { force: true });
 const cfgFile = path.join(P, 'morshed.config.js');
 const V = require(path.join(P, 'js/lib/versions'));

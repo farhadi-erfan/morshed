@@ -160,13 +160,12 @@
     <div class="wbar"><span class="wtitle">✦ Assistant</span><button class="b" type="button" id="asstChats" aria-expanded="false" title="Your chats here: start a new one, go back to an earlier one, or archive">Chats</button><button class="wx" type="button" id="asstClose" aria-label="Close the assistant" title="Close (Esc)">×</button></div>
     <div class="asst-opts"><label class="asst-pace" title="How you see its edits: each one played where it happens, or everything already done">Show edits <select id="asstPace" aria-label="How the assistant's edits are shown"><option value="slow">one by one, slowly</option><option value="normal">one by one</option><option value="instant">all at once</option></select></label><button class="b sm" type="button" id="asstEffort"></button></div>
     <div id="chatList" hidden aria-label="Chats"></div>
-    <div id="asstBusy" hidden aria-live="polite"><div class="top"><span class="dot"></span><span id="asstBusyText"></span></div><ol id="asstBusySteps"></ol></div>
     <div class="pane" data-pane="any">
       <p class="hint" id="xChatWho"></p>
-      <div id="xChatLog" class="chatlog"></div>
-      <div id="xAbout" class="xabout" hidden></div>
-      <textarea id="xChatIn" rows="3" placeholder="Ask for anything in this project"></textarea>
-      <div class="row"><label class="tick paidask" title="Only when a paid chat provider answers"><input type="checkbox" id="xChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="xChatSend">Send</button></div>
+      <div id="xChatLog" class="chatlog" role="log" aria-label="Conversation"><div id="asstBusy" hidden><div class="top"><span class="dot"></span><span id="asstBusyText"></span></div></div></div>
+      <div class="composer"><div id="xAbout" class="xabout" hidden></div>
+      <textarea id="xChatIn" rows="2" aria-label="Your message" placeholder="Ask for anything in this project"></textarea>
+      <div class="row"><label class="tick paidask" title="Only when a paid chat provider answers"><input type="checkbox" id="xChatAsk" checked aria-label="Ask before each paid message"> ask before each paid message</label><span style="flex:1"></span><button class="b primary" id="xChatSend">Send</button></div></div>
     </div>
   </aside>
 </main>

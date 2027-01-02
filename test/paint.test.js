@@ -51,7 +51,7 @@ assert.ok(/drawn differently/.test(warns[0]) && /no path 5/.test(warns[1]) && /"
 
 // ---- 2. the CLI, the build and a rename, on a copy -------------------------------
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-paint-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|\.env[^/\\]*|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
 const rk = (...args) => { const r = spawnSync(process.execPath, [path.join(tmp, 'bin', 'morshed.js'), ...args], { cwd: tmp, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') }; };
 const paintFile = path.join(tmp, 'examples', 'cat', 'edits', 'parts.json'); // its "paint" section
