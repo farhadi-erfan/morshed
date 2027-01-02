@@ -20,6 +20,18 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
   const all = G.conversation(tmp, 99).messages, stale = { ...all[0] }; delete stale.answered;
   G.saveChats(tmp, null, { coordinator: [stale, { id: 'p1', role: 'you', text: 'hello', at: Date.now() + 5 }] });
   const now = G.conversation(tmp, 99); assert.deepStrictEqual(now.messages.map((m) => m.text), ['Round or pointed shoes?', 'Pointed', 'hello']); assert.strictEqual(now.open, null);
+  // The chats: a new one puts this one in the list; what a window still held for it goes there; opened again it's whole.
+  const C = require('../js/lib/chats'), one = C.currentId(tmp), said = () => G.conversation(tmp, 99).messages.map((m) => m.text);
+  let mv = G.moveChat(tmp, null, { act: 'new' }); assert.deepStrictEqual(said(), []); assert.notStrictEqual(C.currentId(tmp), one);
+  assert.strictEqual(mv.chats.length, 1); assert.strictEqual(mv.chats[0].title, 'Pointed'); assert.ok(!mv.chats[0].messages);
+  G.saveChats(tmp, null, { chat: one, coordinator: [{ id: 'late', role: 'ai', text: 'late answer', at: Date.now() + 9 }] }); assert.deepStrictEqual(said(), []);
+  await call('morshed_agent_say', { message: 'In the new one' });
+  mv = G.moveChat(tmp, null, { act: 'archive' }); assert.deepStrictEqual([mv.chats.length, mv.archived.length], [1, 1]); assert.deepStrictEqual(said(), []);
+  mv = G.moveChat(tmp, null, { act: 'open', id: one }); assert.deepStrictEqual(said(), ['Round or pointed shoes?', 'Pointed', 'hello', 'late answer']); assert.strictEqual(C.currentId(tmp), one); assert.deepStrictEqual([mv.chats.length, mv.archived.length], [0, 1]);
+  assert.throws(() => G.moveChat(tmp, null, { act: 'open', id: 'nope' }), /isn't in the list/);
+  const pd = path.join(tmp, 'characters/pip'); G.saveChats(tmp, pd, { areas: { parts: [{ role: 'you', text: 'a hat' }], animate: [{ role: 'you', text: 'hop' }] } });
+  mv = G.moveChat(tmp, pd, { act: 'archive', area: 'parts', character: 'pip' }); assert.strictEqual(mv.archived[0].title, 'a hat'); assert.deepStrictEqual(Object.keys(G.loadChats(tmp, pd).areas), ['animate']);
+  assert.deepStrictEqual(G.moveChat(tmp, pd, { act: 'open', area: 'parts', character: 'pip', id: mv.archived[0].id }).messages[0].text, 'a hat');
   const pw = R.find('playwright-core', KIT);
   if (!pw) { console.log('one conversation: the page part skipped (run `morshed render --setup` to test it)'); fs.rmSync(tmp, { recursive: true, force: true }); return; }
   const ed = cp.spawn(process.execPath, [BIN, 'editor', '--port', '0'], { cwd: tmp, env });
@@ -45,6 +57,13 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
     await a.waitForFunction(() => /Blue or green/.test(document.querySelector('#xChatLog .asks')?.textContent || ''), null, { timeout: 6000 }); assert(!(await a.$('#askCard')));
     await call('morshed_agent_say', { message: 'Green', from: 'you' }); await a.waitForFunction(() => /Answered: Green/.test(document.querySelector('#xChatLog').textContent), null, { timeout: 6000 });
     if (process.env.SHOTS) await a.screenshot({ path: path.join(process.env.SHOTS, 'chat.png') });
+    // New chat in one window: the other moves to it too; the list brings the first back.
+    await a.click('#asstChats'); await a.waitForSelector('#chatList .chatrow.on'); if (process.env.SHOTS) await a.screenshot({ path: path.join(process.env.SHOTS, 'chats.png') });
+    const many = await a.evaluate(() => XCHAT.length); await a.click('#chatList >> text=New chat');
+    await a.waitForFunction(() => XCHAT.length === 0 && document.querySelector('#chatList').hidden && !document.querySelector('.pane[data-pane=any]').hidden); await b.waitForFunction(() => XCHAT.length === 0, null, { timeout: 6000 });
+    await a.waitForTimeout(700); assert.strictEqual(G.conversation(tmp, 99).messages.length, 0);
+    await a.click('#asstChats'); await a.waitForSelector('#chatList .chatrow:not(.on) .chatopen'); if (process.env.SHOTS) await a.screenshot({ path: path.join(process.env.SHOTS, 'chats2.png') }); await a.click('#chatList > .chatrow:not(.on) .chatopen');
+    await a.waitForFunction((n) => XCHAT.length === n, many); await b.waitForFunction((n) => XCHAT.length === n, many, { timeout: 6000 });
     // Said while the live link was down: there when the window is looked at again.
     await b.evaluate(() => { window.onLive = onLive = async () => {}; }); await call('morshed_agent_say', { message: 'Done while you were away' }); await b.waitForTimeout(1300);
     await b.evaluate(() => window.dispatchEvent(new Event('focus'))); await b.waitForFunction(() => XCHAT.some((m) => m.text === 'Done while you were away'), null, { timeout: 4000 });

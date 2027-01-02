@@ -100,6 +100,22 @@ const dir = path.join(tmp, 'examples/cat');
       assert.ok(!fs.existsSync(path.join(tmp, 'references/style-2.png')) && fs.existsSync(path.join(tmp, 'references/style.png')));
       assert.strictEqual((await post('ref-remove', JSON.stringify({ file: '../../morshed.config.js' }))).status, 400); assert.ok(fs.existsSync(ctx.config));
       assert.strictEqual((await post('ref-add?name=a.html', 'x')).status, 400);
+      // An agent's own pictures: kept from wherever it saved them, never anything that isn't a picture.
+      const mineAt = path.join(os.tmpdir(), `own-${process.pid}.png`); fs.writeFileSync(mineAt, PNG);
+      const own = await call('morshed_generate', { character: 'mouse', prompt: 'a mouse in a hat', files: [mineAt], references: ['style.png'] });
+      assert.ok(!own.isError, own.content[0].text);
+      const og = S.read(path.join(tmp, 'examples/mouse')).generations.slice(-1)[0]; assert.strictEqual(og.provider, 'agent'); assert.strictEqual(og.reference, '../../references/style.png');
+      assert.ok((await call('morshed_generate', { character: 'mouse', prompt: 'x', files: [ctx.config] })).isError);
+      const AG = require(path.join(tmp, 'js/lib/agent')); AG.enable(tmp);
+      const out = fs.mkdtempSync(path.join(tmp, 'out-')), made = AG.images(tmp, { prompt: 'x', count: 1, out }); await new Promise((r) => setTimeout(r, 50));
+      const task = AG.list(tmp).find((x) => x.kind === 'images'); AG.claim(tmp, task.id, 'codex');
+      assert.throws(() => AG.complete(tmp, task.id, { images: [{ file: ctx.config }] }), /isn't a PNG/);
+      AG.complete(tmp, task.id, { images: [{ file: mineAt }] }); await made; assert.ok(fs.readFileSync(path.join(out, 'agent-1.png')).equals(PNG)); fs.rmSync(mineAt);
+      // One that can paint is told to, before the project's key is spent.
+      const M = require(path.join(tmp, 'js/lib/mcp')), core = M.core({ root: tmp, config: ctx.config });
+      await M.handle(core, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'codex-mcp-client', version: '1' } } });
+      const told = (await M.handle(core, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'morshed_generate', arguments: { character: 'mouse', prompt: 'x' } } })).result;
+      assert.ok(told.isError && /your own image generation first/.test(told.content[0].text), told.content[0].text);
     } finally { srv.close(); }
     console.log('references: ok');
   } finally { site.close(); fs.rmSync(tmp, { recursive: true, force: true }); }

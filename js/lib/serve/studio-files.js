@@ -20,12 +20,15 @@ async function shareRoute({ configFile, json, p, req, res }) {
   const G = require('../golzar');
   const dirFor = (name) => { if (!name) return null; try { return require('../actions').charOf(ctx, name).dir; } catch (e) { return null; } };
   if (req.method === 'POST') {
-    const a = JSON.parse((await raw()).toString('utf8') || '{}'), said = () => JSON.stringify(G.conversation(ctx.root, 200).messages), was = a.coordinator ? said() : null;
-    G.saveChats(ctx.root, dirFor(a.character), { areas: a.areas, coordinator: a.coordinator });
+    const a = JSON.parse((await raw()).toString('utf8') || '{}');
+    if (a.act) { const r = G.moveChat(ctx.root, dirFor(a.character), a); require('../actions').record(ctx.root, { type: 'chat', by: 'studio' }); return json(r); }
+    const said = () => JSON.stringify(G.conversation(ctx.root, 200).messages), was = a.coordinator ? said() : null;
+    G.saveChats(ctx.root, dirFor(a.character), { areas: a.areas, coordinator: a.coordinator, chat: a.chat });
     if (was !== null && said() !== was) require('../actions').record(ctx.root, { type: 'chat', by: 'studio' }); // the other windows show it too
     return json({ ok: true });
   }
-  return json(G.loadChats(ctx.root, dirFor(url.searchParams.get('character'))));
+  const who = url.searchParams.get('character'), area = url.searchParams.get('area');
+  return json({ ...G.loadChats(ctx.root, dirFor(who)), chat: require('../chats').currentId(ctx.root), ...(area ? require('../chats').list(ctx.root, { area, character: who }) : {}) });
 }
 
 // Copying a state to other characters, and colour slots: the CLI's own

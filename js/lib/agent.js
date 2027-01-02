@@ -159,11 +159,21 @@ function complete(root, id, result) {
     t.result = checkResult(t, result); t.state = 'done';
   });
 }
+// A picture the agent saved somewhere on this machine (its own image folder, say): read here,
+// since an agent may not be allowed to write into the project. It must be a picture.
+function pictureFile(f) {
+  const abs = path.resolve(String(f));
+  let b; try { b = fs.readFileSync(abs); } catch (e) { throw new Error(`no picture at ${f}`); }
+  const h = b.subarray(0, 12), mime = h.readUInt32BE(0) === 0x89504e47 ? 'image/png' : h[0] === 0xff && h[1] === 0xd8 ? 'image/jpeg' : h.toString('latin1', 0, 4) === 'RIFF' && h.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
+  if (!mime) throw new Error(`${path.basename(abs)} isn't a PNG, JPEG or WebP picture`);
+  return { data: b, mime };
+}
 // A result the studio can use, or an error back to the agent (the task stays
 // as it was, so the agent can send it again): a chat answer is a JSON object
 // (a string of one is parsed), under "json" or as the whole result.
 function checkResult(t, result) {
   if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('result must be an object: {"json": {...}} for a chat task, {"images": [...]} (or {}) for an images task');
+  if (t.kind === 'images') for (const im of result.images || []) if (im && im.file) pictureFile(im.file);
   if (t.kind !== 'chat') return result;
   let j = result.json !== undefined ? result.json : result;
   if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { throw new Error(`result.json isn't valid JSON (${e.message}); send the answer object itself: {"json": {...}}`); } }
@@ -235,6 +245,7 @@ async function images(root, { prompt, count, reference, references, out }) {
   const r = await wait(root, id);
   let n = 0;
   for (const im of (r && r.images) || []) {
+    if (im.file) { const f = pictureFile(im.file); Object.assign(im, { mime: f.mime, data: f.data.toString('base64') }); }
     const buf = Buffer.from(String(im.data || '').replace(/^data:[^,]*,/, ''), 'base64');
     if (buf.length < 8 || buf.length > 30e6) continue;
     const ext = /jpe?g/.test(im.mime || '') ? 'jpg' : /webp/.test(im.mime || '') ? 'webp' : 'png';
@@ -243,4 +254,4 @@ async function images(root, { prompt, count, reference, references, out }) {
   return { model: (r && r.model) || 'your agent' };
 }
 
-module.exports = { HARNESS, reachable, present, presence, whereIs, waitWork, harness, stop, checkResult, enable, enabledRoot, beat, connected, list, get, submit, claim, progress, tell, takeInbox, unread, complete, fail, wait, chat, images, FRESH_MS };
+module.exports = { pictureFile, HARNESS, reachable, present, presence, whereIs, waitWork, harness, stop, checkResult, enable, enabledRoot, beat, connected, list, get, submit, claim, progress, tell, takeInbox, unread, complete, fail, wait, chat, images, FRESH_MS };

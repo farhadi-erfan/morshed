@@ -68,7 +68,7 @@ function command(root, harness) {
   }
   if (harness === 'codex') {
     const set = (k, v) => ['-c', `mcp_servers.morshed.${k}=${JSON.stringify(v)}`];
-    return { bin: 'codex', cwd: s.cwd, label: 'Codex', args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', ...set('command', process.execPath), ...set('args', s.args), ...set('default_tools_approval_mode', 'approve'), ...(AS_NODE ? ['-c', 'mcp_servers.morshed.env={ELECTRON_RUN_AS_NODE="1"}'] : []), SAY] };
+    return { bin: 'codex', cwd: s.cwd, label: 'Codex', chat: true, args: ['app-server', ...set('command', process.execPath), ...set('args', s.args), ...set('default_tools_approval_mode', 'approve'), ...(AS_NODE ? ['-c', 'mcp_servers.morshed.env={ELECTRON_RUN_AS_NODE="1"}'] : [])] };
   }
   return null;
 }
@@ -97,6 +97,11 @@ function last(root) {
   if (!w) return null;
   return { label: w.label, at: w.at, state: w.ended ? (w.code ? 'failed' : 'ended') : running(w.pid) ? 'running' : 'ended', ...(w.said ? { said: w.said } : {}) };
 }
+// What the chat is called in the agent's own list: the project, and what it's about.
+function chatName(root) {
+  let l = []; try { l = require('./golzar').loadChats(root, null).coordinator; } catch (e) { /* none yet */ }
+  return `Morshed: ${require('./chats').titleOf(l)}`.slice(0, 100);
+}
 function wake(root) {
   const was = last(root);
   if (was && was.state === 'running') return was;
@@ -104,15 +109,23 @@ function wake(root) {
   if (!c) throw new Error('morshed can start Claude Code or Codex; send yours a message in its own chat');
   if (!there(c.bin)) throw new Error(`${c.label} isn't installed on this computer`);
   if (c.bin === 'codex') { const apps = appCodex(); if (apps.length) c.bin = newest(['codex', ...apps]) || c.bin; }
-  const p = require('./tools').start(c.bin, c.args, { cwd: c.cwd, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+  const rec = { at: Date.now(), pid: 0, label: c.label };
+  const end = (code, said) => { try { ST.set(root, 'agent.woken', { ...rec, ended: Date.now(), code: code || 0, said: why(said).slice(-600) }); } catch (e) { /* the project closed */ } };
+  const p = require('./tools').start(c.bin, c.args, { cwd: c.cwd, env: cleanEnv(), stdio: [c.chat ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+  rec.pid = p.pid;
+  ST.set(root, 'agent.woken', rec);
+  if (c.chat) { // Codex: an ordinary chat of its app's, the same one for the same chat here
+    const CH = require('./chats'), here = CH.currentId(root), was = (ST.get(root, 'codex.chats') || {})[here];
+    const keep = (id) => ST.change(root, 'codex.chats', (m) => ({ ...(m || {}), [here]: id }), {});
+    require('./codexrun').turn(p, { cwd: c.cwd, text: SAY, thread: was || null, name: chatName(root), onThread: keep, version: require('../../package.json').version })
+      .then((r) => end(0, r.said), (e) => end(1, e.message));
+    return last(root) || { label: c.label, at: rec.at, state: 'running' };
+  }
   let said = '';
   const hear = (d) => { said = (said + d).slice(-2000); };
   p.stdout.on('data', hear); p.stderr.on('data', hear);
-  const rec = { at: Date.now(), pid: p.pid, label: c.label };
-  ST.set(root, 'agent.woken', rec);
-  const end = (code) => { try { ST.set(root, 'agent.woken', { ...rec, ended: Date.now(), code: code || 0, said: why(said).slice(-600) }); } catch (e) { /* the project closed */ } };
-  p.on('error', (e) => { said = e.message; end(1); });
-  p.on('close', (code) => end(code == null ? 1 : code));
+  p.on('error', (e) => { said = e.message; end(1, said); });
+  p.on('close', (code) => end(code == null ? 1 : code, said));
   return last(root) || { label: c.label, at: rec.at, state: 'running' };
 }
 

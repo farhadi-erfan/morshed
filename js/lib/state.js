@@ -56,7 +56,7 @@ const fileOf = (root) => path.join(require('./oldname').state(path.resolve(root)
 // version is saved or a message is sent.
 // A hosted studio keeps these apart too (MORSHED_STATE_APART, bin/morshed.js):
 // git commits and replaces its project file, and they'd make a commit by themselves.
-const KEEP_KEYS = new Set(['coordinator', 'unplanned']);
+const KEEP_KEYS = new Set(['coordinator', 'chats', 'unplanned']);
 function projectFileOf(root) {
   if (process.env.MORSHED_STATE_APART) return null;
   if (path.basename(root) !== 'work' || !require('./oldname').isState(path.dirname(root))) return null;

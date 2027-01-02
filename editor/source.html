@@ -83,6 +83,7 @@
   .gimg.on { border-color: var(--blue-ink); }
   .zoom.out { top: 24px; cursor: pointer; }
   #refAdd { cursor: pointer; font-weight: 400; }
+  #refsWrap h2, #framesWrap h2 { font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
   .gimg .star, .gimg .zoom2 { position: absolute; top: 4px; border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: var(--muted); padding: 0 5px; font-size: 13px; cursor: pointer; }
   .gimg .star { left: 4px; }
   .gimg .star.on { color: var(--accent); }
@@ -429,7 +430,7 @@ function providerPicker() {
   for (const p of list) sel.add(new Option(p.label + (p.ready ? '' : ` (needs ${keyWords(p.needs)})`), p.name));
   if (S.agent) sel.add(new Option(`Your agent${S.agent.where === 'active' ? '' : S.agent.where === 'oncall' ? ' (on call)' : ' (between turns: it waits)'}`, 'agent'));
   sel.value = keep && [...sel.options].some((o) => o.value === keep) ? keep
-    : S.configured || (list.find((p) => p.ready && p.paid) || list.find((p) => p.ready) || {}).name || '';
+    : S.paints ? 'agent' : S.configured || (list.find((p) => p.ready && p.paid) || list.find((p) => p.ready) || {}).name || '';
   providerHint();
 }
 const keyWords = (n) => (/OPENAI/.test(n || '') ? 'an OpenAI key' : /GEMINI/.test(n || '') ? 'a Gemini key' : 'a key');

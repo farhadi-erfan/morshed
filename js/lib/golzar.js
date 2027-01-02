@@ -274,12 +274,14 @@ function importPackage(cfgFile, buf, { name: want } = {}) {
 // the project-wide coordinator in the project's state database (each message
 // names the character it was about).
 const tidy = (list) => (Array.isArray(list) ? list : []).slice(-200).map(({ live, ...m }) => m);
-function saveChats(root, charDir, { areas, coordinator } = {}) {
+function saveChats(root, charDir, { areas, coordinator, chat } = {}) {
   if (charDir && areas) {
     const f = path.join(charDir, 'source', 'chats.json');
     const keep = {}; for (const [k, v] of Object.entries(areas)) if (Array.isArray(v) && v.length) keep[k] = tidy(v);
     if (Object.keys(keep).length || fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ areas: keep }, null, 2)); }
   }
+  // A window may still be on a chat that was put aside meanwhile: what it holds belongs to that one.
+  if (Array.isArray(coordinator) && chat && chat !== require('./chats').currentId(root)) return require('./chats').addTo(root, chat, (had) => tidy(merged(had, coordinator)));
   if (Array.isArray(coordinator)) return talk(root, (had) => merged(had, coordinator));
 }
 // The conversation is one, whichever window or chat a message was written in: what a window
@@ -295,6 +297,15 @@ function merged(had, sent) {
   return all.map((m, i) => ({ m, i, at: (last = m.at || last) })).sort((x, y) => x.at - y.at || x.i - y.i).map((x) => x.m);
 }
 const waiting = (list) => [...(list || [])].reverse().find((m) => m && m.ask && !m.answered) || null;
+// New chat, open another, archive (chats.js): on the area's open chat.
+function moveChat(root, charDir, a) {
+  const area = a.area || 'any', sent = Array.isArray(a.messages) ? tidy(a.messages) : null;
+  if (area === 'any') return require('./chats').move(root, { ...a, area }, { get: () => loadChats(root, null).coordinator, set: (l) => require('./state').set(root, 'coordinator', tidy(l)) });
+  if (!charDir && area !== 'behavior') throw new Error('which character?'); // a behavior's open chat is the page's own
+  let now = sent || loadChats(root, charDir).areas[area] || [];
+  const set = (l) => { now = tidy(l); if (charDir && area !== 'behavior') saveChats(root, charDir, { areas: { ...loadChats(root, charDir).areas, [area]: now } }); };
+  return require('./chats').move(root, { ...a, area }, { get: () => now, set });
+}
 // What was said, newest last, and the question still open.
 function conversation(root, n = 20) { const l = loadChats(root, null).coordinator; return { messages: l.slice(-n), open: waiting(l) }; }
 const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -317,4 +328,4 @@ function loadChats(root, charDir) {
   return { areas: charDir ? read(path.join(charDir, 'source', 'chats.json'), { areas: {} }).areas || {} : {}, coordinator: (() => { try { return require('./state').get(root, 'coordinator', []) || []; } catch (e) { return []; } })() };
 }
 
-module.exports = { exportChar, importPackage, readPackage, pack, entries, zip, unzip, setupOf, saveChats, loadChats, conversation, say };
+module.exports = { moveChat, exportChar, importPackage, readPackage, pack, entries, zip, unzip, setupOf, saveChats, loadChats, conversation, say };

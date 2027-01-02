@@ -93,6 +93,14 @@ An agent or the coordinator can import a style reference from a link without cha
 
 When you name a style, a show or an artist, the coordinator looks it up first. A connected agent uses its own search. With only an OpenAI key, it uses OpenAI's web search, which is part of the paid request. It proposes references with where each is from, its size and its licence, and imports only the ones you pick. References are for learning a style, not for copying existing characters.
 
+**An agent with an image model of its own** (Codex, with its image generation) makes the pictures itself and hands them over from wherever it saved them (`morshed_generate` with `files`, or an images task answered with `{"images": [{"file": "…"}]}`); the project's paid key is used only when it has none. Turn that around with Images in the Project tab.
+
+## The assistant's chats
+
+**Chats** in the Assistant lists the chats of the area you're in: start a new one, go back to an earlier one, or archive one (it stays under Archived). Each area's are its character's; Everything's are the project's.
+
+**Wake** starts your own agent on the work that waits. Codex gets an ordinary chat, which its app lists under the project's folder as "Morshed: …"; waking it again in the same chat here goes on with the same one there. Claude Code's run is kept by the command line only, and isn't listed in its app.
+
 ## One motion on many characters, and colour variants
 
 ```

@@ -53,7 +53,7 @@ fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ 'morsh
   assert.strictEqual(got.args[got.args.indexOf('--allowedTools') + 1], 'mcp__morshed');
   assert.ok(got.args.includes('--strict-mcp-config') && !got.args.some((x) => /bypass|dangerously/.test(x)));
   assert.deepStrictEqual(JSON.parse(got.args[got.args.indexOf('--mcp-config') + 1]).mcpServers.morshed.args.slice(1), ['mcp', tmp]);
-  await until(() => W.last(tmp).state === 'ended'); assert.strictEqual(W.last(tmp).said, 'no work found');
+  await until(() => W.last(tmp).state === 'ended' && W.last(tmp).said); assert.strictEqual(W.last(tmp).said, 'no work found');
   // A project kept as one file: the server is given that file.
   process.env.MORSHED_PROJECT_FILE = path.join(tmp, 'p.barare');
   assert.deepStrictEqual(JSON.parse(W.command(tmp, 'claude').args[4]).mcpServers.morshed.args.slice(1), ['mcp', tmp, '--project', path.join(tmp, 'p.barare')]);
@@ -94,6 +94,24 @@ fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ 'morsh
   }
   assert.strictEqual(W.why('x\nERROR: {"type":"error","error":{"message":"The \'m\' model isn\'t supported.","code":"no"}}'), "The 'm' model isn't supported.");
   assert.strictEqual(W.why(' no work found\n'), 'no work found');
+  // Codex is started as an ordinary chat (a stand-in here that talks as its app-server does), and the same one goes on for the same chat.
+  if (process.platform !== 'win32') {
+    const log = path.join(tmp, 'codex.log');
+    fs.writeFileSync(path.join(bin, 'codexfake'), `#!${process.execPath}
+const fs = require('fs'); let b = ''; const out = (m) => process.stdout.write(JSON.stringify(m) + '\\n');
+process.stdin.on('data', (d) => { b += d; const l = b.split('\\n'); b = l.pop(); for (const x of l) { const m = JSON.parse(x); fs.appendFileSync(${JSON.stringify(log)}, x + '\\n');
+  if (m.method === 'initialize') out({ id: m.id, result: {} });
+  if (m.method === 'thread/start') out({ id: m.id, result: { thread: { id: 't1' } } });
+  if (m.method === 'thread/resume') m.params.threadId === 't1' ? out({ id: m.id, result: { thread: { id: 't1' } } }) : out({ id: m.id, error: { message: 'gone' } });
+  if (m.method === 'turn/start') { out({ id: m.id, result: {} }); out({ id: 90, method: 'item/commandExecution/requestApproval', params: {} }); out({ method: 'item/completed', params: { threadId: 't1', item: { type: 'agentMessage', text: 'all done' } } }); setTimeout(() => out({ method: 'turn/completed', params: { threadId: 't1', turn: process.argv[2] === 'bad' ? { status: 'failed', error: { message: 'no such model' } } : { status: 'completed' } } }), 50); }
+} });`); fs.chmodSync(path.join(bin, 'codexfake'), 0o755);
+    const X = require('../js/lib/codexrun'), run = (o = {}, a = []) => X.turn(spawn(path.join(bin, 'codexfake'), a, { stdio: ['pipe', 'pipe', 'pipe'] }), { cwd: tmp, text: 'work', name: 'Morshed: hats', ...o });
+    assert.deepStrictEqual(await run(), { thread: 't1', said: 'all done' });
+    let l = fs.readFileSync(log, 'utf8'); assert.match(l, /"thread\/name\/set".*hats/); assert.match(l, /"sandbox":"read-only"/); assert.match(l, /"id":90,"result":\{"decision":"decline"\}/, 'nothing is approved for the person');
+    fs.rmSync(log); await run({ thread: 't1' }); l = fs.readFileSync(log, 'utf8'); assert.ok(/thread\/resume/.test(l) && !/thread\/start|name\/set/.test(l));
+    fs.rmSync(log); await run({ thread: 'deleted' }); assert.match(fs.readFileSync(log, 'utf8'), /thread\/start/, 'a chat deleted there: a new one');
+    await assert.rejects(run({}, ['bad']), /no such model/);
+  }
   // Codex may use Morshed's tools without asking: nobody is there to answer.
   assert.ok(W.command(tmp, 'codex').args.includes('mcp_servers.morshed.default_tools_approval_mode="approve"'));
   await sleep(200);
