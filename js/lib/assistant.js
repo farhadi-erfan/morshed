@@ -321,7 +321,9 @@ Palette in use: ${ctx.palette.join(', ')}.
 
 Parts, back to front (box = x y width height; a part's paths are listed by index, back to front, with their data when short):
 ${lines.join('\n')}
-
+${(ctx.others || []).length ? `
+The other views' parts (only when the request is about them or about the whole character; they can be in the same answer):\n${ctx.others.map((p) => `- ${p.name} (${p.view} view) on ${p.parent || '(root)'}: box ${p.box.map((v) => Math.round(v)).join(' ')}`).join('\n')}
+` : ''}
 Expression groups (a state shows one option): ${ctx.groups.map((g) => `${g.name}: ${g.options.join(', ')}`).join('; ') || 'none'}.
 Dynamic layers (key shapes a part blends into): ${Object.entries(ctx.keys || {}).map(([p, ks]) => `${p}: ${ks.join(', ')}`).join('; ') || 'none'}.
 
@@ -333,7 +335,7 @@ Answer with changes only:
 - shapes: redraw an existing part (new false, all its paths), or add a new part (new true) with a short camelCase name, the part it hangs on (parent), and for an expression option its group and option. A new option of an existing group (a frowning mouth) goes on the same parent as the group's other options and sits where they sit. For a NEW group (e.g. eyes: open / wink) give base_part (the existing part that is the default) and base_option.
 - key_shapes: make a part a dynamic layer whose shape animations blend smoothly (not swap): for each key shape, the part's paths again in the same order with the same commands and number of points, only the points moved. A mouth that should lip sync gets ah (open), ee (wide), oo (small round), oh (round), m (closed, lips pressed) and f (lower lip tucked), each in the same paths as the mouth at rest; draw it so every shape is made of the same points (a closed outline of the lips, plus its inside if any), e.g. a mouth of 8 cubic segments in one path. Draw a new mouth in shapes and its key shapes here in the same answer when asked for a mouth that can talk or lip sync. Prefer key shapes to expression options when the user wants smooth movement, talking or lip sync. If the part's drawing uses commands you may not write (arcs, relative ones) or has too few points to bend, redraw it in shapes in the same answer (the same look, in M/L/C/Q/Z with enough points) and match the key shapes to that.
 - splits: when things drawn together in one part should move apart (a brow and whiskers inside the head), move their paths (by index) into a new part, exactly as drawn: give the part, the path indices and a new name. Prefer this to redrawing when the user asks to separate or break out a piece. To split several pieces out, give one split per piece (a path goes to one new part only).
-Paths: absolute M, L, C, Q and Z only, at most 200 points per path, inside the stage. Fill "none" for an open stroke.
+Paths: absolute M, L, C, Q and Z only, at most 200 points per path, inside the stage. Draw each part where it belongs on the stage, as big as it should be: its box grows to fit. Any number of parts can be in one answer, and a part you leave out keeps its old look, so for a whole new character redraw or cover every one. Fill "none" for an open stroke.
 If the request is unclear, change nothing and ask in "reply".`;
 }
 
@@ -359,15 +361,16 @@ const changedOf = (raw) => (Array.isArray(raw && raw.changed) ? raw.changed : []
 // The answer -> {reply, transforms, restyles, shapes (checked), notes}
 function partsNormalize(raw, ctx) {
   const notes = [];
-  const have = new Set(ctx.parts.map((p) => p.name));
+  const have = new Set([...ctx.parts, ...(ctx.others || [])].map((p) => p.name)); // the other views' too
+  const some = (l, n, what) => { l = Array.isArray(l) ? l : []; if (l.length > n) notes.push(`only the first ${n} of ${l.length} ${what} were taken; ask for the rest`); return l.slice(0, n); };
   const allNames = new Set(ctx.allParts);
   const transforms = [];
-  for (const t of (raw.transforms || []).slice(0, 30)) {
+  for (const t of some(raw.transforms, 200, 'moves')) {
     if (!have.has(t.part)) { notes.push(`no part "${t.part}" in this view; skipped`); continue; }
     transforms.push({ part: t.part, dx: num(t.dx, -ctx.stage[0] / 2, ctx.stage[0] / 2, 0), dy: num(t.dy, -ctx.stage[1] / 2, ctx.stage[1] / 2, 0), sx: num(t.scale_x, 0.2, 4, 1) || 1, sy: num(t.scale_y, 0.2, 4, 1) || 1, rot: num(t.rotate, -180, 180, 0) });
   }
   const restyles = [];
-  for (const r of (raw.restyles || []).slice(0, 30)) {
+  for (const r of some(raw.restyles, 200, 'recolours')) {
     if (!have.has(r.part)) { notes.push(`no part "${r.part}" to restyle; skipped`); continue; }
     const to = HEX.test(r.fill_to || '') ? r.fill_to : '';
     const from = HEX.test(r.fill_from || '') ? r.fill_from : '';
@@ -376,7 +379,7 @@ function partsNormalize(raw, ctx) {
     restyles.push({ part: r.part, from, to, width: w });
   }
   const shapes = [];
-  for (const s of (raw.shapes || []).slice(0, 8)) {
+  for (const s of some(raw.shapes, 200, 'drawn parts')) {
     const name = String(s.part || '');
     const isNew = !!s.new;
     if (isNew) {
@@ -384,7 +387,7 @@ function partsNormalize(raw, ctx) {
       if (!allNames.has(s.parent)) { notes.push(`new part "${name}": no parent "${s.parent}"; skipped`); continue; }
     } else if (!have.has(name)) { notes.push(`no part "${name}" to redraw; skipped`); continue; }
     const paths = [];
-    for (const p of (s.paths || []).slice(0, 24)) {
+    for (const p of some(s.paths, 200, `shapes of ${name}`)) {
       const bad = checkPath(p.d, ctx.stage);
       if (bad) { notes.push(`${name}: a path skipped (${bad})`); continue; }
       const fill = p.fill === 'none' || HEX.test(p.fill || '') ? p.fill : 'none';
@@ -405,7 +408,7 @@ function partsNormalize(raw, ctx) {
   const splits = [];
   const taken = new Set([...allNames, ...shapes.filter((x) => x.new).map((x) => x.part)]);
   const used = {}; // part -> path indices already split off
-  for (const sp of (raw.splits || []).slice(0, 12)) {
+  for (const sp of some(raw.splits, 60, 'splits')) {
     const p = ctx.parts.find((x) => x.name === sp.part);
     const name = String(sp.name || '');
     if (!p) { notes.push(`no part "${sp.part}" to split; skipped`); continue; }
@@ -422,13 +425,13 @@ function partsNormalize(raw, ctx) {
   // Key shapes: paths like a shape's, checked; whether they match the drawing is checked on proposing.
   const keyShapes = [];
   const newParts = new Set(shapes.filter((x) => x.new).map((x) => x.part));
-  for (const k of (raw.key_shapes || []).slice(0, 12)) {
+  for (const k of some(raw.key_shapes, 60, 'key shapes')) {
     const part = String(k.part || ''), key = String(k.key || '');
     if (!have.has(part) && !newParts.has(part)) { notes.push(`key shape ${key} of "${part}": no such part in this view; skipped`); continue; }
     if (!/^[a-zA-Z][a-zA-Z0-9-]{0,20}$/.test(key)) { notes.push(`key shape "${key}" of ${part}: a name of letters, digits and -; skipped`); continue; }
     if (keyShapes.some((x) => x.part === part && x.key === key)) continue;
     const paths = [];
-    for (const p of (k.paths || []).slice(0, 24)) {
+    for (const p of some(k.paths, 200, `shapes of ${k.part}`)) {
       const bad = checkPath(p.d, ctx.stage);
       if (bad) { paths.length = 0; notes.push(`${part}'s key shape ${key}: a path is unusable (${bad}); skipped`); break; }
       const fill = p.fill === 'none' || HEX.test(p.fill || '') ? p.fill : 'none';

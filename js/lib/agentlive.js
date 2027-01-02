@@ -119,8 +119,11 @@ async function gateWait(root, config, tool, args, ms = 45000) {
 const PLAY_MS = 7000;
 // Only edits with a movement to show are waited for; in a long run of them the waits get short,
 // then stop, and the studio catches up.
-const PLAYED = /_(parts|rig|anim|animate|behavior|scenario)$/, MANY = 8;
+// A new character, a picture brought in, an asset: each is shown before the next, however many
+// there are (they come from a script, a few a second, and would only look like tabs flickering).
+const PLAYED = /_(parts|rig|anim|animate|behavior|scenario|new_character|source|reference|assets|moodboard)$/, BRIEF = /_(new_character|source|reference|assets|moodboard)$/, MANY = 8;
 function patience(root) {
+  const last = ST.get(root, LAST); if (last && BRIEF.test(last.tool || '')) return Date.now() + 3000;
   let n = 0;
   try { ST.change(root, 'agent.run', (r) => { const now = Date.now(), l = (r || []).filter((t) => now - t < 60000); n = l.length; return [...l, now].slice(-20); }, []); } catch (e) { /* the usual wait */ }
   return Date.now() + (n > MANY * 1.5 ? 0 : n > MANY ? 900 : PLAY_MS);
@@ -154,7 +157,7 @@ function record(root, tool, args, ok) {
   if (!isWrite(tool, args)) return;
   const a = (args && args.args) || [], at = Date.now();
   // Every edit, for the studio to play one after the other (agent.last is only the newest).
-  if (ok && !/^morshed_(generate|agent_)/.test(tool)) try { ST.logAdd(root, { at, type: 'did', tool, character: typeof args.character === 'string' ? args.character : null, target: typeof args.target === 'string' ? args.target : null, args: a.slice(0, 14).map((x) => String(x).slice(0, 80)), by: 'mcp' }); } catch (e) { /* read-only */ }
+  if (ok && !/^morshed_(generate|agent_)/.test(tool)) try { ST.logAdd(root, { at, type: 'did', tool, character: typeof args.character === 'string' ? args.character : /_(new_character|import)$/.test(tool) && typeof args.name === 'string' ? args.name.toLowerCase() : null, ...(tool === 'morshed_source' && args.step ? { step: String(args.step) } : {}), target: typeof args.target === 'string' ? args.target : null, args: a.slice(0, 14).map((x) => String(x).slice(0, 80)), by: 'mcp' }); } catch (e) { /* read-only */ }
   try {
     ST.set(root, LAST, {
       at, tool, write: isWrite(tool, args), ok,

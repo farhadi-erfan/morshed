@@ -285,6 +285,7 @@ const AgentPointer = (() => {
       if (ready && p.tab === 'parts') { try { const w = $('partsFrame').contentWindow; ready = !!w.MORSHED_READY && !w.MORSHED_WAS; } catch (e) { ready = false; } if (!ready && Date.now() - t0 > 1400 && changedAt < from - 1500) ready = true; }
       // The studio goes there itself, a moment later; then the tab draws what it shows.
       if (ready && elsewhere() && Date.now() - t0 < 1400) ready = false;
+      if (ready && p.tab === 'generate' && p.tab === tab) { try { ready = !cur || $('genFrame').contentWindow.genDir === cur.dir; } catch (e) { ready = false; } } // its pictures are there
       if (ready && p.tab === tab && (tab === 'animate' || tab === 'rig')) ready = !!D && !!(tab === 'rig' ? $('jHold') : $('aHold')).querySelector('svg') && (tab === 'rig' || !!$('tlGrid').querySelector('[data-layer]'));
       if (ready && p.tab === tab && ['rig', 'behavior', 'scenarios'].includes(tab)) { try { M = mover(); } catch (e) { console.warn('playing an edit:', e); } ready = !!M || Date.now() - t0 > 1400; }
       if (ready) break; await wait(60);

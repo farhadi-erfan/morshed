@@ -36,25 +36,37 @@ function pLog() {
   log.scrollTop = log.scrollHeight;
 }
 // The proposal drawn as the parts editor places parts, over the reference.
-async function pDraw(prop) {
+async function pDraw(prop, view = prop.view) {
+  const shot = (prop.previews || {})[view] || prop.preview, vs = Object.keys(prop.previews || {});
+  $('pPrevViews').hidden = vs.length < 2; $('pPrevViews').innerHTML = '';
+  for (const v of vs) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (v === view ? ' on' : ''); b.textContent = viewLabel(v); b.setAttribute('aria-pressed', v === view); b.onclick = () => pDraw(prop, v); $('pPrevViews').append(b); }
+  const m = () => (PCHATS[cur.name] || []).find((x) => x.live && x.prop === prop);
+  $('pPrevYes').onclick = () => { const x = m(); if (x) pApply(x); }; $('pPrevNo').onclick = () => { const x = m(); if (x) pDiscard(x); else $('pPreview').hidden = true; };
   const id = encodeURIComponent(cur.dir);
   let ref = null;
   try { ref = await (await fetch(U(`/edit/${id}/reference.json`))).json(); } catch (e) { /* none */ }
   const [W, H] = (ref && ref.stage) || [700, 1000];
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
   if (ref && ref.image) svg += `<image href="${U(`/edit/${id}/${encodeURI(ref.image)}`)}" x="${(ref.offset || [0, 0])[0]}" y="${(ref.offset || [0, 0])[1]}" opacity="0.3"/>`;
-  for (const e of prop.preview.entries) {
-    const f = e[0].split('|').pop(), [w, h] = prop.preview.sizes[f] || [0, 0];
+  for (const e of shot.entries) {
+    const f = e[0].split('|').pop(), [w, h] = shot.sizes[f] || [0, 0];
     if (!w) continue;
     const [sx, sy] = Array.isArray(e[3]) ? e[3] : [e[3] ?? 1, e[3] ?? 1];
-    const href = prop.preview.svgs[f] ? 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(prop.preview.svgs[f]))) : U(`/edit/${id}/${f}.svg?t=${Date.now()}`);
-    const changed = !!prop.preview.svgs[f] || prop.set.parts.parts[f];
-    svg += `<g transform="translate(${e[1] + w / 2} ${e[2]}) scale(${sx} ${sy}) rotate(${e[4] || 0}) translate(${-w / 2} 0)"><image href="${href}" width="${w}" height="${h}"/>${changed ? `<rect width="${w}" height="${h}" fill="none" style="stroke:var(--accent)" stroke-dasharray="6 4" stroke-width="2"/>` : ''}</g>`;
+    const href = shot.svgs[f] ? 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(shot.svgs[f]))) : U(`/edit/${id}/${f}.svg?t=${Date.now()}`);
+    const changed = !!shot.svgs[f] || prop.set.parts.parts[f];
+    svg += `<g${changed ? ' class="chg"' : ''} transform="translate(${e[1] + w / 2} ${e[2]}) scale(${sx} ${sy}) rotate(${e[4] || 0}) translate(${-w / 2} 0)"><image href="${href}" width="${w}" height="${h}"/>${changed ? `<rect width="${w}" height="${h}" fill="none" style="stroke:var(--accent)" stroke-dasharray="6 4" stroke-width="2"/>` : ''}</g>`;
   }
   $('pPrevArt').innerHTML = svg + '</svg>';
-  $('pPrevTitle').textContent = `The assistant's proposal (${prop.view} view; changed parts are outlined)`;
+  $('pPrevTitle').textContent = `The assistant's proposal (${viewLabel(view)}; changed parts are outlined)`;
   $('pPreview').hidden = false;
+  // The first time, its parts come in one after the other, as they're stacked.
+  if (!DRAWN_IN.has(prop) && AgentPointer.pace() !== 'instant' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const gs = [...$('pPrevArt').querySelectorAll('g.chg')], step = Math.min(AgentPointer.pace() === 'slow' ? 420 : 220, 6000 / Math.max(1, gs.length));
+    gs.forEach((g, i) => g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: i * step, fill: 'backwards' }));
+  }
+  DRAWN_IN.add(prop);
 }
+const DRAWN_IN = new WeakSet();
 // Open the Parts tab on a character, redrawn once it's visible (a hidden frame has no size).
 async function partsTo(dir) {
   D = null;

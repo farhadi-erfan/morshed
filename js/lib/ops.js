@@ -60,6 +60,12 @@ function svgText(charDir, file) {
   const e = PE.svgOf(charDir, file), p = path.join(partsDirOf(charDir), file + '.svg');
   return fs.existsSync(e) ? fs.readFileSync(e, 'utf8') : fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
 }
+// Its shapes are the drawing's again: so is its box.
+function toDrawing(charDir, e, file) {
+  if (!e.box) return;
+  const d = partsDirOf(charDir), o = JSON.parse(fs.readFileSync(path.join(d, 'layout.json'), 'utf8')).find((x) => x[0].split('|').pop() === file);
+  if (o) PE.setBox(e, null, [o[1], o[2], ...sizeOf(d, file)]);
+}
 // The shape editor's Save: a part's edited shapes (and, with `from`, a part split off `from`).
 function saveSvg(charDir, file, svg, from = null) {
   if (!/^[a-zA-Z0-9_-]+$/.test(file)) throw new Error(`bad part name "${file}"`);
@@ -73,7 +79,7 @@ function saveSvg(charDir, file, svg, from = null) {
   const same = fs.existsSync(drawn) && norm(fs.readFileSync(drawn, 'utf8')) === norm(svg);
   if (same) {
     fs.rmSync(f, { force: true });
-    if (pe.parts[file]) { delete pe.parts[file].shapes; delete pe.parts[file].drawn; if (!pe.parts[file].layout && !pe.parts[file].split) delete pe.parts[file]; }
+    if (pe.parts[file]) { delete pe.parts[file].shapes; delete pe.parts[file].drawn; toDrawing(charDir, pe.parts[file], file); if (!pe.parts[file].layout && !pe.parts[file].split) delete pe.parts[file]; }
   } else {
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, svg);
@@ -89,7 +95,7 @@ function saveSvg(charDir, file, svg, from = null) {
       e.split = from;
       const piv = PE.pivotOfPaths(PE.pathTags(svg));
       if (piv) e.pivot = piv;
-      if (o) e.base = [o[1], o[2], ...sizeOf(d, from)];
+      if (o) e.base = (pe.parts[from] && pe.parts[from].box) || [o[1], o[2], ...sizeOf(d, from)];
     }
   }
   PE.write(charDir, pe);
@@ -102,7 +108,7 @@ function revertShapes(charDir, file) {
   if (e.split || e.add) throw new Error(`${file} was made in the studio: it has no drawing to go back to`);
   if (!fs.existsSync(path.join(partsDirOf(charDir), file + '.svg'))) throw new Error(`no drawing of ${file} in parts/ (run its draw.py --parts first)`);
   fs.rmSync(PE.svgOf(charDir, file), { force: true });
-  delete e.shapes; delete e.drawn;
+  delete e.shapes; delete e.drawn; toDrawing(charDir, e, file);
   if (!e.layout) delete pe.parts[file];
   return PE.write(charDir, pe);
 }
@@ -488,7 +494,7 @@ async function askParts(cfg, ch, message, { view, history = [], expect } = {}) {
   const answer = await A.ask(set, A.partsPrompt(ctx, String(message || '').slice(0, 2000), history.slice(-8)), A.partsSchema(), 'morshed_parts', image);
   const norm = A.partsNormalize(answer, ctx);
   const prop = PA.propose(norm, charDir, state, setupNow);
-  return { reply: norm.reply, changed: norm.changed, notes: norm.notes, summary: prop.summary, set: prop.set, preview: prop.preview, view: state.view, by: set.label, image: !!image };
+  return { reply: norm.reply, changed: norm.changed, notes: norm.notes, summary: prop.summary, set: prop.set, preview: prop.preview, previews: prop.previews, view: prop.view, by: set.label, image: !!image };
 }
 // Behavior: one file. -> {reply, doc (or null), notes, summary, problems, by}
 async function askBehavior(cfg, entry, doc, message, { history = [], expect } = {}) {

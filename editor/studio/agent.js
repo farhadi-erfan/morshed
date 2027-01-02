@@ -43,8 +43,12 @@ function agentWhat(l) {
 // Where the assistant's pointer goes for a tool call.
 function pointAt(l) {
   const a = l.args || [], word = (v) => (v && !String(v).startsWith('-') ? v : null), character = l.character || l.target || null;
-  const t = { ...TOOL_TAB, morshed_scenario: 'scenarios', morshed_assets: 'assets', morshed_moodboard: 'moodboard', morshed_project: 'project', morshed_generate: 'generate', morshed_source: 'generate', morshed_reference: 'parts', morshed_new_character: 'parts', morshed_import: 'parts' }[l.tool];
-  if (!t || t === 'generate') return null; // pictures say more in their own change
+  const t = { ...TOOL_TAB, morshed_scenario: 'scenarios', morshed_assets: 'assets', morshed_moodboard: 'moodboard', morshed_project: 'project', morshed_generate: 'generate', morshed_source: 'generate', morshed_reference: 'parts', morshed_new_character: 'generate', morshed_import: 'parts' }[l.tool];
+  if (!t || l.tool === 'morshed_generate') return null; // pictures say more in their own change
+  const who = () => charLabel(character || ''), file = (v) => String(v || '').split(/[\\/]/).pop().replace(/\.\w+$/, '');
+  if (l.tool === 'morshed_new_character') return { tab: t, character, by: 'mcp', words: `making ${who()}`, args: a };
+  if (l.tool === 'morshed_source') return { tab: t, character, by: 'mcp', words: { import: `bringing in ${who()}\u2019s picture`, choose: `choosing a picture for ${who()}` }[l.step || a[0]] || `working on ${who()}\u2019s pictures`, args: a };
+  if (l.tool === 'morshed_assets') return { tab: t, character: null, by: 'mcp', words: a[0] === 'add' ? `adding ${file(a[1]) || 'a picture'} to the assets` : 'sorting the assets', args: a };
   return { tab: l.tool === 'morshed_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}), args: a };
 }
 async function agentLive(a) {
