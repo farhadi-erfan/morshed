@@ -358,7 +358,7 @@ const args = process.argv.slice(2);
 const cmd = args[0];
 const flag = (name) => args.includes(name);
 const opt = (name, dflt) => (args.includes(name) ? args[args.indexOf(name) + 1] : dflt);
-const VALUED = ['--preset', '--limit', '--check', '--kind', '--access-token-env', '--repo', '--branch', '--draft-branch', '--workdir', '--base', '--host', '--token-file', '--allow-origin', '--env', '--chat-provider', '--chat-model', '--only', '--config', '--port', '--frame', '--time', '--prompt', '--count', '--reference', '--view', '--stage', '--provider', '--model', '--column', '--quality', '--shape', '--at', '--note', '--picked'];
+const VALUED = ['--character', '--why', '--did', '--preset', '--limit', '--check', '--kind', '--access-token-env', '--repo', '--branch', '--draft-branch', '--workdir', '--base', '--host', '--token-file', '--allow-origin', '--env', '--chat-provider', '--chat-model', '--only', '--config', '--port', '--frame', '--time', '--prompt', '--count', '--reference', '--view', '--stage', '--provider', '--model', '--column', '--quality', '--shape', '--at', '--note', '--picked'];
 const positional = () => args.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && VALUED.includes(all[i - 1])) && !(i > 0 && all[i - 1] === '--turnaround' && ['project', 'biped', 'topdown'].includes(a)));
 
 function artModule(name, art) {
@@ -675,7 +675,17 @@ function openProjectFile(file, { hosted = false } = {}) {
   process.env.PYTHONPATH = [path.join(KIT, 'python'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
   const WC = require('../js/lib/workcopy'), work = WC.workOf(file);
   const tell = (r) => { for (const c of r.clashes) console.error(`morshed: ${c.message} Your version is kept as ${path.relative(process.cwd(), path.join(work, c.path))}.mine.`); };
-  try { tell(WC.sync(file, { by: cmd })); } catch (e) { console.error('morshed:', e.message); process.exit(1); }
+  // Nothing was running to save these: with no studio open, they were changed by hand.
+  const U = require('../js/lib/unplanned');
+  const handed = (r) => {
+    try {
+      const l = [...r.saved, ...r.merged].filter(U.isSource);
+      if (!l.length || hosted || U.studioOpen(work)) return;
+      let cfg = null; try { cfg = require('../js/lib/config').load(require('../js/lib/oldname').config(work)); } catch (e) { /* that change broke it */ }
+      U.noticed(work, cfg, l);
+    } catch (e) { /* read-only */ }
+  };
+  try { const r = WC.sync(file, { by: cmd }); tell(r); handed(r); } catch (e) { console.error('morshed:', e.message); process.exit(1); }
   // Saving: the working copy's changes go into the file, and what changed in
   // the file elsewhere comes out (told to the studio's pages, follow.js).
   const F = require('../js/lib/follow'), B = require('../js/lib/barare');
@@ -738,7 +748,7 @@ if (cmd && !['migrate', 'barare', 'init', 'skill', 'help', '--help', '-h', 'home
 
 // Top-level commands: a flag this file never mentions is a mistake, not something
 // to ignore (the editing commands check their own flags in cli.js).
-if (['build', 'check', 'gait', 'capture', 'project', 'rules', 'export', 'import', 'init', 'skill', 'source', 'demo', 'editor', 'mcp', 'home', 'app', 'projects', 'history', 'files', 'agent'].includes(cmd)) {
+if (['build', 'check', 'gait', 'capture', 'project', 'rules', 'unplanned', 'export', 'import', 'init', 'skill', 'source', 'demo', 'editor', 'mcp', 'home', 'app', 'projects', 'history', 'files', 'agent'].includes(cmd)) {
   const src = fs.readFileSync(__filename, 'utf8');
   const known = new Set([...src.matchAll(/--([a-z][\w-]*)/g)].map((m) => m[1]).concat([...src.matchAll(/\bo(?:\.([a-z][\w$]*)|\[\s*'([^']+)'\s*\])/g)].map((m) => m[1] || m[2])));
   const given = args.slice(1).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')[0]);
@@ -755,6 +765,7 @@ else if (!process.env.MORSHED_INSIDE) {
   try {
     const P = require('../js/lib/place'), config = path.resolve(opt('--config') || require('../js/lib/oldname').config('.'));
     theirs = P.byAgent() && fs.existsSync(config) && P.edits(cmd, args.slice(1));
+    if (fs.existsSync(config) && P.edits(cmd, args.slice(1))) require('../js/lib/unplanned').commandStarts(path.dirname(config));
     if (theirs) {
       const g = require('../js/lib/agentlive').gateCommand(path.dirname(config), config);
       if (g.blocked) { console.error(g.blocked); process.exit(1); }
@@ -797,6 +808,13 @@ try {
   else if (cmd === 'mocap') {
     // The motion library (clips that ship with morshed, CMU's catalog, BVH folders).
     try { require('../js/lib/cli').mocapCmd(args.slice(1)); } catch (e) { console.error('morshed:', e.message); process.exit(1); }
+  }
+  else if (cmd === 'unplanned') {
+    // What the tools couldn't do, for the person to go through (js/lib/unplanned.js).
+    try {
+      const cfgFile = path.resolve(opt('--config') || require('../js/lib/oldname').config('.'));
+      console.log(require('../js/lib/unplanned').run(path.dirname(cfgFile), positional(), { json: flag('--json'), every: flag('--all'), character: opt('--character') || null, why: opt('--why'), did: opt('--did'), by: require('../js/lib/place').byAgent() ? 'agent' : 'command' }));
+    } catch (e) { console.error('morshed:', e.message); process.exit(1); }
   }
   else if (cmd === 'rules') {
     // The project's rules in one list, and turning them on or off (js/lib/rules.js).

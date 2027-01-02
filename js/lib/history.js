@@ -24,6 +24,7 @@ function who(by) {
   const b = String(by || '');
   if (b === 'studio' || b === 'you') return 'you, in the studio';
   if (b === 'agent' || b === 'mcp') return 'your agent';
+  if (b === 'hand') return 'by hand, outside the tools';
   if (b === 'undo') return 'undo';
   if (b === 'back') return 'going back';
   if (/migrate/.test(b)) return 'making the project file';

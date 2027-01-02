@@ -598,6 +598,7 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
     'After images are made, or when a step needs the user\'s say (paid images, which image or view to use), ask in the reply and give the answers as choices; act on the next message.',
     'A choice that costs or downloads says so in its words ("Make 2 more (2 paid images)", "Import the poster (48 KB, from Wikipedia)"). Before moving to the next stage (Generate to Parts, Parts to Animate), ask first and offer a way to look and change ("Change something"); the studio also adds one. Mention which images to check by id (g7:1) so the user can open them big.',
     agent ? 'You can also do work yourself with morshed\'s MCP tools on this project (morshed_new_character, morshed_generate: images from the project\'s image provider, which is paid; morshed_parts, morshed_rig, morshed_anim, morshed_behavior, morshed_source, morshed_build, morshed_render_frame). List what you did in "changed", and return actions only for what you leave to the studio. Never draw images yourself: use morshed_generate or a generate action.' : '',
+    agent ? require('./unplanned').RULE : '',
     past ? `The conversation so far:\n${past}` : '',
     motion && agent ? importBrief(motion, character) : '',
     `The user asks: ${text}`,

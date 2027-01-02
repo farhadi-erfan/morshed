@@ -282,6 +282,7 @@ One file beside `morshed.config.js`, shared by the studio (its **Project** tab, 
 ```bash
 morshed project check [--strict]     # the project's views, then each character's missing directions
 morshed project eyes [hen] [--strict]
+morshed unplanned                      # what no tool could do yet: said by an agent, or noticed when something was changed by hand
 morshed rules                          # the project's rules in one list: far sides, hands, and what was set on a character by editing it
 morshed rules hands off                # for every character (shade:front on, ...); hands@pip on: one character's exception; hands@pip remove
 morshed project set '{"views":{"drawn":[{"name":"down","kind":"down"},{"name":"up","kind":"up"},{"name":"side","kind":"side"}],"required":["down","up","right","left"]}}' --yes

@@ -85,6 +85,20 @@ function liveEvents(root, config, onChange, agentRoot = root) {
   // Edited from outside the studio: the studios go there (place.js). A command
   // says where itself, so its files wait a moment for that.
   const PLACE = require('../place');
+  // Changed by hand, outside every tool: listed for the person (unplanned.js). It waits until
+  // whatever might have written it has said so.
+  const U = require('../unplanned');
+  const byHand = (changed) => {
+    const at = Date.now(), files = changed.map((f) => path.relative(root, f).split(path.sep).join('/')).filter(U.isSource);
+    if (!files.length || at - PAGE.wrote < 4000) return;
+    setTimeout(() => {
+      try {
+        if (PAGE.wrote > at - 4000 || U.byTool(agentRoot, at - 4000)) return;
+        let cfg = null; try { cfg = require('../config').load(config); } catch (e) { /* that change broke it */ }
+        U.noticed(agentRoot, cfg, files);
+      } catch (e) { /* read-only */ }
+    }, 3000).unref();
+  };
   const showFiles = (changed) => {
     if (Date.now() - PAGE.wrote < 2500) return;
     setTimeout(() => {
@@ -102,7 +116,9 @@ function liveEvents(root, config, onChange, agentRoot = root) {
     tellFiles(files, by);
     last = watched();
   });
+  let hereAt = 0;
   const tick = () => {
+    if (Date.now() - hereAt > 8000) { hereAt = Date.now(); try { U.studioHere(agentRoot); } catch (e) { /* read-only */ } }
     const ch = A.since(agentRoot, logAt);
     logAt = ch.offset;
     for (const c of ch.changes) { const msg = `data: ${JSON.stringify({ change: c })}\n\n`; for (const res of clients) res.write(msg); }
@@ -111,7 +127,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
       const changed = [];
       for (const [f, t] of now) if (last.get(f) !== t) changed.push(f);
       for (const f of last.keys()) if (!now.has(f)) changed.push(f);
-      if (changed.length) { tellFiles(changed); showFiles(changed); }
+      if (changed.length) { tellFiles(changed); showFiles(changed); byHand(changed); }
     }
     last = now;
     const { a, key } = agentNow();

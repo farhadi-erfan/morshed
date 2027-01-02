@@ -58,7 +58,7 @@ async function studio(req, res, p, configFile, root) {
   if (p === '/studio/labels') return labelsRoute({ cfg, configFile, json, readBody, req });
   if (p === '/studio/history') return historyRoute({ configFile, json, readBody, req });
   if (p === '/studio/versions') return versionsRoute({ configFile, json, readBody, req });
-  if (p === '/studio/project' || p === '/studio/project/remove' || p === '/studio/project/start' || p === '/studio/rules' || p === '/studio/keys') return projectRoute({ configFile, json, load, p, readBody, req });
+  if (p === '/studio/project' || p === '/studio/project/remove' || p === '/studio/project/start' || p === '/studio/rules' || p === '/studio/unplanned' || p === '/studio/keys') return projectRoute({ configFile, json, load, p, readBody, req });
   if (p === '/studio/ai') return aiRoute({ cfg, configFile, json, rel, root });
   if (p === '/studio/behavior' || p === '/studio/behavior/save' || p === '/studio/behavior/assist') return behaviorRoute({ cfg, json, p, readBody, rel, req });
   const m = p.match(/^\/studio\/([\w-]+)(?:\/(edits\/(?:pivots|poses|inputs|labels|paint)|assist|preview|parts-assist|partset|apply-anim|variant|shapekey|ours))?$/);

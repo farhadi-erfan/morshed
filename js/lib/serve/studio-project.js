@@ -182,6 +182,12 @@ async function versionsRoute({ configFile, json, readBody, req }) {
 async function projectRoute({ configFile, json, load, p, readBody, req }) {
   const P = require('../project'), pr = path.dirname(configFile);
   const ctx = { config: configFile, root: pr, by: 'studio' };
+  // What the tools couldn't do (unplanned.js): the list, and what the person decided on one.
+  if (p === '/studio/unplanned') {
+    const U = require('../unplanned');
+    if (req.method === 'POST') { const a = JSON.parse((await readBody()) || '{}'); U.settle(pr, String(a.id), String(a.state)); }
+    return json({ list: U.list(pr, { every: true }).slice(0, 60).map((e) => ({ ...e, url: U.issueUrl(e) })) });
+  }
   // The project's rules (rules.js): the list, and one turned on, off or taken away.
   if (p === '/studio/rules') {
     const R = require('../rules');
