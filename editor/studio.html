@@ -21,6 +21,7 @@
   <select id="char" aria-label="Character"></select>
   <span id="hWork" role="status" hidden><i></i><b></b></span>
   <button class="b" id="hStatus" title="What is up to date, and the log" aria-haspopup="dialog" hidden>Built ✓</button>
+  <button class="b primary" id="hUpdate" hidden>Update</button>
   <span id="hUndos" role="group" aria-label="Undo and redo"><button class="b ib quiet" id="hUndo" data-icon="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo"></button><button class="b ib quiet" id="hRedo" data-icon="redo" title="Redo (Shift+Ctrl/⌘ Z)" aria-label="Redo"></button></span>
   <button class="b" id="hExport" title="Save this character as one file to share or keep: its drawing, rig, parts, animations and behavior, with or without its history (gallery, references, assistant chats)">Export</button>
   <button class="b" id="hImport" title="Add a character from a file saved with Export, or put shared animations on the character open now">Import</button>
@@ -224,6 +225,7 @@
 <script src="/morshed/editor/studio/live.js"></script>
 <script src="/morshed/editor/studio/agent.js"></script>
 <script src="/morshed/editor/studio/git.js"></script>
+<script src="/morshed/editor/studio/update.js"></script>
 <div id="toasts" aria-live="polite"></div>
 <script src="/morshed/editor/behavior-tab.js"></script>
 <script src="/morshed/editor/agent-pointer.js"></script>

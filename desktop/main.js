@@ -96,8 +96,8 @@ function again(project) { app.relaunch({ args: [...process.argv.slice(1).filter(
 
 let updating = false;
 // The installed app: see if there's a newer morshed, get it, start again on it.
-async function updateInstalled(w, project, { asked = false } = {}) {
-  if (updating) return;
+async function updateInstalled(w, project, { asked = false, quiet = false } = {}) {
+  if (updating) return 'Already updating.';
   updating = true;
   const now = L.versionCheck.appVersion();
   try {
@@ -107,7 +107,7 @@ async function updateInstalled(w, project, { asked = false } = {}) {
     if (w && !w.isDestroyed()) { w.setProgressBar(2); w.setTitle('Updating Morshed\u2026'); }
     await U.download();
     again(project);
-  } catch (e) { await dialog.showMessageBox(w, { type: 'error', message: 'Updating didn\u2019t work', detail: `${e.message}\n\nNothing changed: you still have ${now}.` }); }
+  } catch (e) { if (quiet) return e.message; await dialog.showMessageBox(w, { type: 'error', message: 'Updating didn\u2019t work', detail: `${e.message}\n\nNothing changed: you still have ${now}.` }); }
   finally { updating = false; if (w && !w.isDestroyed()) { w.setProgressBar(-1); w.setTitle(w.webContents.getTitle() || 'Morshed'); } }
 }
 
@@ -139,6 +139,15 @@ function act(item) {
 function build(items) { return items.map((it) => { const o = { ...it }; delete o.action; delete o.id; if (it.submenu) o.submenu = build(it.submenu); if (it.action) o.click = () => act(it); return o; }); }
 function refreshMenu() { let recent = []; try { recent = home.list(); } catch (e) { /* no list yet */ } Menu.setApplicationMenu(Menu.buildFromTemplate(build(L.menuTemplate({ mac, recent })))); if (mac) app.addRecentDocument && recent.slice(0, 5).forEach((p) => app.addRecentDocument(p.path)); }
 
+// The pages' Update button: only the installed app updates itself (a source checkout has the menu).
+let newest = null; // {v, at}: looked for every few hours at most
+ipcMain.handle('app-version', async () => {
+  const version = L.versionCheck.appVersion();
+  if (L.updatePlan().how !== 'download') return { version, newest: null, can: false };
+  try { if (!newest || Date.now() - newest.at > 6 * 3600 * 1000) newest = { v: await U.latest(), at: Date.now() }; } catch (e) { return { version, newest: null, can: false }; }
+  return { version, newest: newest.v, can: U.cmpVersion(newest.v, version) > 0 };
+});
+ipcMain.handle('app-update', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return updateInstalled(w, shownIn(w), { asked: true, quiet: true }); });
 ipcMain.handle('pick-project', async (e) => { const p = await pickProject(BrowserWindow.fromWebContents(e.sender)); if (!p) return null; const d = L.projectDir(p, home); return d || p; });
 ipcMain.handle('pick-folder', async (e, start) => { const from = start && String(start).replace(/^~(?=$|\/)/, app.getPath('home')); const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Choose a folder', defaultPath: from || app.getPath('documents'), properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 
