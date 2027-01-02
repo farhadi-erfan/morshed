@@ -25,7 +25,7 @@ assert.strictEqual(L.isWrite('morshed_status', {}), false);
 assert.strictEqual(L.isWrite('morshed_mocap', { query: 'walk' }), false);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-live-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|\.env[^/\\]*|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 for (const d of fs.readdirSync(path.join(tmp, 'examples'))) fs.rmSync(path.join(tmp, 'examples', d, 'edits'), { recursive: true, force: true });
 const M = require(path.join(tmp, 'js/lib/mcp'));
 const LL = require(path.join(tmp, 'js/lib/agentlive'));

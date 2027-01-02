@@ -15,7 +15,7 @@ for (const id of ['wave', 'cartwheel', 'jump-sideways']) assert.strictEqual(view
 assert.match(view('cartwheel').why, /sideways/);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-lib-'));
-fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
+fs.cpSync(ROOT, tmp, { recursive: true, filter: (f) => !/[/\\](\.git|\.env[^/\\]*|dist|node_modules|\.morshed|morshed-verify|morshed-render)([/\\]|$)/.test(f) });
 const CLI = require('../js/lib/cli');
 const cfg = ['--config', path.join(tmp, 'morshed.config.js')];
 const poses = path.join(tmp, 'examples', 'scout', 'edits', 'poses.json');
