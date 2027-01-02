@@ -67,6 +67,8 @@
   /* Inside the studio (an iframe): the studio has the character picker. */
   body.embedded .chr, body.embedded #char, body.embedded #sourceLink { display: none !important; }
   body.embedded #left > #sourceLink + h2 { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Less room (a small window, or the assistant open beside it): the panels give some up, so the stage stays usable. */
+@media (max-width: 1000px) { #left { max-width: 24%; min-width: 0; } #right { max-width: 30%; min-width: 0; } }
 </style>
 </head>
 <body>
