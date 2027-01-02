@@ -75,7 +75,7 @@ const AgentPointer = (() => {
     },
     assets: () => spot($('asGrid')) || spot($('tab-assets')),
     moodboard: () => spot(place.picture && $('mbGrid') && $('mbGrid').querySelector(`[data-id="${CSS.escape(place.picture)}"]`)) || spot($('mbGrid')) || spot($('tab-moodboard')),
-    project: () => spot($('pjPage')),
+    project: () => spot(document.querySelector(place.pane ? `#pjTab-${place.pane}` : '#pjPage')) || spot($('pjPage')),
   };
   const elsewhere = () => (place.character && cur && place.character !== cur.name ? 'character' : place.tab !== tab ? 'tab' : '');
   // What an edit does, in a word or two, from the command it was made with.
@@ -348,6 +348,21 @@ const AgentPointer = (() => {
     move();
     if (!timer) timer = setInterval(move, 200); // it keeps to its spot while things load, scroll and move
   }
+  // Drawing something new on the stage: the pointer goes over it from one side to the other, and it's there where it has been.
+  async function draw(g, ms, p) {
+    if (!el) make();
+    place = p; until = Date.now() + STAY; if (!timer) timer = setInterval(move, 200);
+    const pos = (k) => { const r = g.getBoundingClientRect(), n = Math.max(2, Math.min(7, Math.round(r.width / 45))); return { x: r.left + r.width * k, y: r.top + r.height * (0.5 - 0.42 * Math.cos(k * n * Math.PI)) }; };
+    aim = () => pos(0); move(); await wait(Math.min(200, ms / 2)); // over to where it starts
+    el.classList.add('drag'); g.style.opacity = '';
+    const t0 = Date.now();
+    for (let k = 0; k < 1 && g.isConnected && place === p && !document.hidden;) {
+      k = Math.min(1, (Date.now() - t0) / ms); aim = () => pos(k); move();
+      g.style.clipPath = `inset(-4% ${((1 - k) * 104 - 4).toFixed(1)}% -4% -4%)`;
+      await Promise.race([new Promise((ok) => requestAnimationFrame(ok)), wait(100)]);
+    }
+    g.style.clipPath = ''; el.classList.remove('drag'); aim = null;
+  }
   const hide = () => { until = 0; queue = []; uncover(); if (el) move(); };
-  return { point, play, before, pace, setPace, hide, get ready() { return !!was.art; }, get playing() { return playing || queue.length > 0; }, get place() { return place; } };
+  return { draw, point, play, before, pace, setPace, hide, get ready() { return !!was.art; }, get playing() { return playing || queue.length > 0; }, get place() { return place; } };
 })();

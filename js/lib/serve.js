@@ -340,6 +340,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     }
     // Start the person's own agent for the work that waits (agentwake.js): only from this
     // computer, and only from the studio's own page.
+    if (p === '/studio/agent/one-chat' && req.method === 'POST') { try { return send(res, 200, JSON.stringify(require('./agentwake').allowInApp(projectRoot)), 'application/json'); } catch (e) { return send(res, 400, e.message); } }
     if (p === '/studio/agent/wake' && req.method === 'POST') {
       const from = req.socket.remoteAddress || '', site = req.headers['sec-fetch-site'], origin = req.headers.origin;
       if (trustProxy || !/^(::1|127\.|::ffff:127\.)/.test(from)) return send(res, 403, 'only the computer the studio runs on can start its agent');

@@ -557,6 +557,7 @@ function touch(area) { const b = document.querySelector(`#asst .asst-areas butto
 // The coordinator's steps, one at a time, each shown above and in its tab.
 async function runActions(actions, msg) {
   const note = (t) => { msg.steps.push(t); busyStep(t); xHeader(); };
+  const views = {}; // what you said about a view the project lacks: for the steps after it too
   for (const a of actions) {
     try {
       if (a.do === 'new_character') {
@@ -591,6 +592,8 @@ async function runActions(actions, msg) {
         const who = a.character || (cur && cur.name);
         const c = await pickByName(who, 'generate');
         if (!c) throw new Error(`no character called ${who}`);
+        const shows = a.view; a.view = await viewFor(a.view, who, views, a.pick);
+        if (!a.view) { note(`The picture wasn\u2019t set up: there\u2019s no ${kindWords(shows)} view, and you didn\u2019t add one`); continue; }
         busyText(`Setting up ${a.view ? `the ${a.view} view` : 'a view'} of ${who} to draw over…`);
         const post = async (step, body) => { const r = await fetch(U(`/source/${encodeURIComponent(c.dir)}/${step}`), { method: 'POST', body: JSON.stringify(body) }); if (!r.ok) throw new Error(await r.text()); try { return await r.json(); } catch (e) { return null; } };
         if (a.pick) await post('choose', { pick: a.pick });
@@ -608,16 +611,52 @@ async function runActions(actions, msg) {
         note(`✓ asked Scenarios: ${(r && r.reply) || a.message.slice(0, 80)}${r && r.scenario ? '; its proposal is on the timeline: Apply or Discard it there' : ''}`);
       } else if (a.do === 'ask') {
         const who = a.character || (cur && cur.name);
+        if (a.area === 'parts' && a.view) {
+          const shows = a.view; a.view = await viewFor(a.view, who, views);
+          if (!a.view) { note(`Nothing was drawn: there\u2019s no ${kindWords(shows)} view, and you didn\u2019t add one`); continue; }
+          if (a.view !== shows) a.message += `\n(The person chose to have this drawn as the ${a.view} view.)`;
+        }
         busyText(`${AREA_NAME[a.area]}: ${a.message.slice(0, 60)}…`);
         await pickByName(who, TAB_OF[a.area]); touch(a.area);
         const box = { parts: 'pChatIn', animate: 'chatIn', behavior: 'bChatIn' }[a.area], btn = { parts: 'pChatSend', animate: 'chatSend', behavior: 'bChatSend' }[a.area];
-        if (a.area === 'parts') await pOpen();
+        if (a.area === 'parts') { await pOpen(); if (a.view && [...$('pView').options].some((o) => o.value === a.view)) { $('pView').value = a.view; partsView(a.view); } }
         $(box).value = a.message;
         await $(btn).onclick({ fromCoordinator: true });
         note(`✓ asked ${AREA_NAME[a.area]} (${who}): ${a.message.slice(0, 80)}; its proposal is in its tab`);
       }
     } catch (e) { note(`✗ ${({ new_character: 'Starting the character', generate: 'Making images', import: 'Importing the image', use: 'Setting up the reference', ask: 'Asking the tab' })[a.do] || 'That step'} didn't work: ${String(e.message || e)}`); }
   }
+}
+// The view a picture shows. One the project hasn't got is yours to add, or the picture is used for a view there is.
+// -> the view to use, or null
+const kindWords = (v) => ({ front: 'front', quarter: 'three-quarter', side: 'side', back: 'back', down: 'top-down', up: 'top-down back', downQuarter: 'top-down diagonal', upQuarter: 'top-down back diagonal' }[v] || v);
+const VIEW_ORDER = ['front', 'quarter', 'side', 'back', 'down', 'up', 'downQuarter', 'upQuarter'];
+async function viewsIn(who) { try { return (await (await fetch(U(`/studio/${encodeURIComponent(who)}`))).json()).views || []; } catch (e) { return []; } } // (none: not drawn yet)
+async function viewFor(view, who, said, pick = null) {
+  if (!view) return null;
+  if (view in said) return said[view];
+  const drawn = (await (await fetch(U('/studio/project'))).json()).views || [];
+  const has = drawn.find((v) => v.name === view) || drawn.find((v) => v.kind === view);
+  if (has) return (said[view] = has.name);
+  const c = chars.find((x) => x.name === who);
+  if (c && (await viewsIn(who)).includes(view)) return (said[view] = view); // the character has it, though the project doesn't
+  if (!VIEW_ORDER.includes(view)) throw new Error(`there\u2019s no view called ${view}`);
+  const w = kindWords(view), b = document.createElement('div'); b.className = 'apwin';
+  let pic = null;
+  if (c) try { const s = await (await fetch(U(`/source/${encodeURIComponent(c.dir)}/source.json`))).json(), m = /^(\w+):(\d+)$/.exec(pick || ''), g = m && (s.generations || []).find((x) => x.id === m[1]), f = (g && g.files[m[2] - 1]) || (s.base && s.base.file); if (f) pic = U(`/source/${encodeURIComponent(c.dir)}/${f}`); } catch (e) { /* no picture */ }
+  if (!pic) b.className = '';
+  b.innerHTML = `${pic ? `<img src="${escH(pic)}" alt="The picture">` : ''}<div class="wform"><p>${pic ? `This picture shows ${escH(charLabel(who))} in a ${w} view` : `This is for a ${w} view`}, and the project doesn\u2019t have one yet.</p><p>Adding it gives every character that view. It starts as a copy of the nearest one, until it\u2019s drawn.</p></div>`;
+  const near = drawn[0];
+  const v = await UI.win({ title: `Add a ${w} view?`, body: b, buttons: [{ label: `Use it for ${cap1(near.name)}`, value: 'near' }, { label: 'Add the view', value: 'add', primary: true }] });
+  if (v === 'near') return (said[view] = near.name);
+  if (v !== 'add') return (said[view] = null);
+  const at = (x) => { const i = VIEW_ORDER.indexOf(x.kind); return i < 0 ? 99 : i; }, n = { name: view, kind: view };
+  const i = drawn.findIndex((x) => at(x) > at(n)), next = i < 0 ? [...drawn, n] : [...drawn.slice(0, i), n, ...drawn.slice(i)];
+  const r = await fetch(U('/studio/project'), { method: 'POST', body: JSON.stringify({ settings: { views: { drawn: next } }, confirm: true }) });
+  if (!r.ok) throw new Error(await r.text());
+  const bad = ((await r.json()).added || []).find((x) => x.failed && x.character === who); if (bad) throw new Error(`the view couldn\u2019t be added to ${charLabel(who)}`);
+  busyStep(`\u2713 added the ${w} view`); D = null; await loadChars();
+  return (said[view] = view);
 }
 // An iframe that has loaded its page (after a src change).
 // want: the end of the page's address (its character), so the old page doesn't count.

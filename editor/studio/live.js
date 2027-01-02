@@ -40,7 +40,7 @@ function liveUpdates() {
       if (w && kind === 'show') { w.change = m.change; return; }
       if (w) { w.files = [...new Set([...w.files, ...m.files])]; w.by = [...new Set([...(w.by || []), ...(m.by || [])])]; return; }
       if (kind) waiting[kind] = m;
-      q = q.then(handsOff).then(() => { if (kind) waiting[kind] = null; return onLive(m); }).catch(() => {});
+      q = q.then(handsOff).then(() => { if (kind) waiting[kind] = null; return onLive(m); }).catch((e) => console.warn('a live update:', e));
     };
     // Lost (the server restarted, the computer slept). The browser gives up for good when the
     // answer isn't a stream, as while a project's studio starts: so keep trying here.
@@ -142,9 +142,20 @@ async function onChange(c) {
   // Something was said in another window.
   if (c.type === 'chat') { await xSync(); return; }
   // An edit of the agent's: played where it happens, one after the other.
-  if (c.type === 'did') { if (!(AGL && AGL.paused)) { const at = pointAt(c); if (at) await AgentPointer.play({ ...at, at: c.at }); } return; }
+  if (c.type === 'did') { if (!(AGL && AGL.paused)) { 
+      const at = pointAt(c); if (!at) return;
+      // A view added to every character: shown on the one you're on.
+      if (at.view && !(cur && cur.name === c.character)) return;
+      await AgentPointer.play({ ...at, at: c.at });
+      // Settings, and a new view: the studio goes there, as it does for other edits.
+      if ((at.pane || at.view) && !stayHere(c.character, at)) { await agentShow({ ...at, by: 'mcp' }); await new Promise((ok) => setTimeout(ok, AgentPointer.pace() === 'instant' ? 0 : 1200)); } // long enough to be seen
+    }
+    return;
+  }
   // Parts of a drawing it's still making.
-  if (c.type === 'drafted') { if (!(AGL && AGL.paused) && cur && cur.name === c.character) await pDrafted(c); return; }
+  if (c.type === 'drafted') { if (!(AGL && AGL.paused) && cur && cur.name === c.character) pDrafted(c); return; } // (it draws on its own: what comes next isn't held up)
+  // The project's settings: what shows them, and the views every tab offers.
+  if (c.type === 'project' && !(Date.now() - OWN < 2500 && c.by === 'studio')) { projectName(); if (tab === 'project' && !unsavedHere() && $('pjPage').querySelector('.pjBar[hidden]')) await projectTab(); return; }
   // Something no tool could do, or changed by hand: it waits for you in the Project tab.
   if (c.type === 'unplanned') {
     if (UNPLANNED_DRAW && tab === 'project') UNPLANNED_DRAW();

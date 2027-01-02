@@ -102,6 +102,12 @@ const fs = require('fs'); let b = ''; const out = (m) => process.stdout.write(JS
 process.stdin.on('data', (d) => { b += d; const l = b.split('\\n'); b = l.pop(); for (const x of l) { const m = JSON.parse(x); fs.appendFileSync(${JSON.stringify(log)}, x + '\\n');
   if (m.method === 'initialize') out({ id: m.id, result: {} });
   if (m.method === 'thread/start') out({ id: m.id, result: { thread: { id: 't1' } } });
+  if (m.method === 'thread/resume' && m.params.threadId === 'open') return out({ id: m.id, error: { message: 'thread open already has an active writer' } });
+  if (m.method === 'thread/fork') out({ id: m.id, result: { thread: { id: 't1' } } });
+  if (m.method === 'thread/turns/list') { global.n = (global.n || 0) + 1; out({ id: m.id, result: { data: [{ id: n > 1 ? 'b' : 'a', status: n === 2 ? 'inProgress' : 'completed' }] } }); }
+  if (m.method === 'thread/queue/add') out({ id: m.id, result: { queuedSubmission: { id: 'q1' } } });
+  if (m.method === 'thread/queue/list') { global.k = (global.k || 0) + 1; out({ id: m.id, result: { data: k > 1 && process.argv[2] !== 'deaf' ? [] : [{ id: 'q1' }] } }); }
+  if (m.method === 'thread/queue/delete') out({ id: m.id, result: {} });
   if (m.method === 'thread/resume') m.params.threadId === 't1' ? out({ id: m.id, result: { thread: { id: 't1' } } }) : out({ id: m.id, error: { message: 'gone' } });
   if (m.method === 'turn/start') { out({ id: m.id, result: {} }); out({ id: 90, method: 'item/commandExecution/requestApproval', params: {} }); out({ method: 'item/completed', params: { threadId: 't1', item: { type: 'agentMessage', text: 'all done' } } }); setTimeout(() => out({ method: 'turn/completed', params: { threadId: 't1', turn: process.argv[2] === 'bad' ? { status: 'failed', error: { message: 'no such model' } } : { status: 'completed' } } }), 50); }
 } });`); fs.chmodSync(path.join(bin, 'codexfake'), 0o755);
@@ -110,8 +116,17 @@ process.stdin.on('data', (d) => { b += d; const l = b.split('\\n'); b = l.pop();
     let l = fs.readFileSync(log, 'utf8'); assert.match(l, /"thread\/name\/set".*hats/); assert.match(l, /"sandbox":"read-only"/); assert.match(l, /"id":90,"result":\{"decision":"decline"\}/, 'nothing is approved for the person');
     fs.rmSync(log); await run({ thread: 't1' }); l = fs.readFileSync(log, 'utf8'); assert.ok(/thread\/resume/.test(l) && !/thread\/start|name\/set/.test(l));
     fs.rmSync(log); await run({ thread: 'deleted' }); assert.match(fs.readFileSync(log, 'utf8'), /thread\/start/, 'a chat deleted there: a new one');
+    // Open in the Codex app: the app runs it in that chat; when it can't, a copy goes on, never an empty chat.
+    fs.rmSync(log); assert.deepStrictEqual(await run({ thread: 'open', inApp: true, every: 10 }), { thread: 'open', said: '', inApp: true }); assert.ok(!/turn\/start|thread\/start|thread\/fork/.test(fs.readFileSync(log, 'utf8')));
+    for (const [o, a] of [[{}, []], [{ inApp: true, every: 10, patience: 50 }, ['deaf']]]) { fs.rmSync(log); assert.deepStrictEqual(await run({ thread: 'open', ...o }, a), { thread: 't1', said: 'all done', copied: true }); l = fs.readFileSync(log, 'utf8'); assert.ok(!/thread\/start/.test(l)); assert.strictEqual(/queue\/delete/.test(l), !!o.inApp, 'not left in the queue to run twice'); }
     await assert.rejects(run({}, ['bad']), /no such model/);
   }
+  // The one setting of Codex's own, for this project only, when the person says yes.
+  const ch = path.join(tmp, 'codexhome'), conf = path.join(ch, 'config.toml'), had = process.env.CODEX_HOME; process.env.CODEX_HOME = ch; fs.mkdirSync(ch);
+  assert.strictEqual(W.inApp(tmp), false); assert.strictEqual(W.allowInApp(tmp).ready, true); assert.ok(W.inApp(tmp)); assert.match(fs.readFileSync(conf, 'utf8'), /^\[mcp_servers\.morshed-/);
+  const was = `model = "m"\n[mcp_servers.other]\ncommand = "x"\n[mcp_servers.mine]\ncommand = "node"\nargs = ["morshed.js", "mcp", ${JSON.stringify(path.resolve(tmp))}]\n\n[tui]\na = 1\n`; fs.writeFileSync(conf, was);
+  assert.strictEqual(W.inApp(tmp), false); W.allowInApp(tmp); assert.strictEqual(fs.readFileSync(conf, 'utf8'), was.replace('[mcp_servers.mine]\n', '[mcp_servers.mine]\ndefault_tools_approval_mode = "approve"\n')); assert.strictEqual(fs.readFileSync(`${conf}.before-morshed`, 'utf8'), was); assert.ok(W.inApp(tmp));
+  if (had === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = had;
   // Codex may use Morshed's tools without asking: nobody is there to answer.
   assert.ok(W.command(tmp, 'codex').args.includes('mcp_servers.morshed.default_tools_approval_mode="approve"'));
   await sleep(200);

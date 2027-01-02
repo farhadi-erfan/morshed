@@ -88,7 +88,16 @@ async function wakeForNew(a) {
   for (const x of t) WOKE_FOR.add(x.id); // once for each: if it ends without taking it, the button says so
   try { const r = await fetch(U('/studio/agent/wake'), { method: 'POST', body: '{}' }); if (r.ok) agentWatch(); } catch (e) { /* the button stays */ }
 }
+// It went on in a copy, since the chat is open in the Codex app: how to keep to one. Asked once.
+async function oneChat(a) {
+  const l = a.wake && a.wake.last; if (!l || !l.copied || l.inApp || l.state === 'running' || oneChat.asked || document.querySelector('dialog[open]')) return;
+  oneChat.asked = true; try { if (localStorage.getItem('morshed-one-chat') === 'no') return; } catch (e) { /* private window */ }
+  const yes = await UI.confirm('Keep to one chat in Codex?', 'This chat is open in the Codex app, and the app lets nobody else write in it, so the work went on in a copy that remembers it all. To go on in the same chat, where you can watch it live, the Codex app needs to use this project\u2019s Morshed tools without asking you each time. That changes Codex\u2019s own settings, for this project only. Restart the Codex app after.', { ok: 'Allow it', cancel: 'Use copies' });
+  if (!yes) { try { localStorage.setItem('morshed-one-chat', 'no'); } catch (e) { /* asked again next time */ } return; }
+  const r = await fetch(U('/studio/agent/one-chat'), { method: 'POST', body: '{}' }); toast(r.ok ? 'Done. Restart the Codex app, and the work goes on in the chat you have open.' : await r.text(), !r.ok);
+}
 function agentAsleep(a) {
+  oneChat(a);
   wakeForNew(a);
   let n = $('agentAsleep');
   if (!n) { n = document.createElement('div'); n.id = 'agentAsleep'; n.className = 'hint'; n.setAttribute('role', 'status'); n.style.cssText = 'margin:6px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)'; const at = document.querySelector('#asst .pane:not([hidden])') || $('asst'); at.prepend(n); }

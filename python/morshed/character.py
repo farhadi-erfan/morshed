@@ -16,6 +16,7 @@
 # Coordinates: the exported rig is in "box units": `box` is the character's
 # size as the app will place it, with the feet at (box_w / 2, box_h - margin).
 # Each view maps its stage `feet` point onto that point and scales by `scale`.
+import copy
 import json, os, re, sys
 
 from .vec import to_cubics, bbox
@@ -131,6 +132,22 @@ class Character:
                 raise ValueError(f'part name "{p.name}" is used twice; every part needs its own name')
             names.append(p.name)
         self.views[name] = {'root': root, 'feet': tuple(feet), 'at': tuple(at) if at else self.feet, 'reference': reference}
+        return self
+
+    def copy_view(self, source, name, reference=None):
+        """Add a view that starts as a copy of another: the same drawing, its
+        parts named <name>_<part>. Call it after the groups (an expression's
+        parts are copied into their options). The studio adds this line when
+        the project gains a view; replace it with a drawing of its own."""
+        d, pre = self.views[source], f'{name}_'
+        own = {p.name for p in d['root'].parts()}
+        root = copy.deepcopy(d['root'])
+        for p in list(root.parts()):
+            p.name = pre + p.name
+        self.view(name, root, feet=d['feet'], at=d['at'], reference=reference or f'reference-{name}.png')
+        for options in self.groups.values():
+            for parts in options.values():
+                parts += [pre + n for n in parts if n in own]
         return self
 
     def group(self, name, options):

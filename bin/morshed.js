@@ -896,8 +896,8 @@ try {
         const next = P.validate({ ...(P.read(cfgFile) || {}), ...JSON.parse(args[2] || '{}') });
         const warn = P.warnings(cfgFile, next);
         if (warn.length && !flag('--yes')) { console.log(warn.join('\n') + '\nNot saved: add --yes to save anyway.'); return process.exit(1); }
-        P.write(cfgFile, next);
-        return console.log(`saved ${path.basename(P.fileOf(cfgFile))}${warn.length ? '\n' + warn.join('\n') : ''}`);
+        const s = P.save(cfgFile, next, 'cli');
+        return console.log([`saved ${path.basename(P.fileOf(cfgFile))}`, ...warn, ...P.addedWords(s.added)].join('\n'));
       }
       if (sub === 'start') { const r = require('../js/lib/newchar').start(cfgFile, args[2]); console.log(`drew a starter for ${r.name} in ${r.dir}`); for (const n of r.notes) console.log('note: ' + n); return; }
       if (sub === 'remove') { const r = P.removeCharacter(cfgFile, args[2]); return console.log(`removed ${args[2]} from ${r.config}${r.moved ? `; its folder is in ${r.moved}` : ''}`); }

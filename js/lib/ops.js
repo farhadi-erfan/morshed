@@ -567,7 +567,7 @@ function coordinatorSchema() {
             url: S('import: the image to download as a style reference (a direct image link)'),
             licence: S('import: its licence or terms as the source states them, e.g. "fair use (Wikipedia)", "CC BY 4.0"'),
             pick: S('use: the image to draw from, e.g. "g5:1" (generation g5, image 1); null keeps the chosen one'),
-            view: S('use: one of the project\'s views (named in the prompt), e.g. "front", "side"'),
+            view: S('use, and ask parts: the view the picture shows, or the one asked for: front, quarter, side, back, down, up, downQuarter, upQuarter, or the project\'s own name for it'),
             column: S('use: which view of a sheet with several side by side, "i/n" (e.g. "1/4" the first of four); null for the whole image'),
             row: S('use: which band of a sheet with rows, "i/n" from the top (e.g. "1/2": the views above a row of parts); null for all'),
             area: S('ask: "parts", "animate", "behavior" or "scenarios"'),
@@ -613,6 +613,10 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
         `views ready to draw over: ${Object.keys(s.uses || {}).join(', ') || 'none'}`].filter(Boolean).join('\n');
     } catch (e) { /* no record yet */ }
   }
+  // What it draws from, to see which view it shows (an agent opens it itself).
+  let picture = pictureOf(cfg, pictures), base = null;
+  if (ch) try { const dir = path.dirname(ch.rig), b = require('./source').read(dir).base; base = b && fs.existsSync(path.join(dir, b.file)) ? path.join(dir, b.file) : null; } catch (e) { /* none chosen */ }
+  if (!picture && base && /draw|pict|imag|photo|view|refer|sketch/i.test(text)) { const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(base).toLowerCase()]; if (mime && fs.statSync(base).size < 4e6) picture = { mime, data: fs.readFileSync(base).toString('base64') }; }
   const past = history.slice(-8).map((m) => `${m.role === 'user' ? 'User' : 'You'}: ${String(m.text || '').slice(0, 1000)}`).join('\n');
   const agent = set.kind === 'agent';
   const prompt = [
@@ -622,7 +626,8 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
     'Work that belongs to one area (redrawing or adding parts, a new expression, keying or retiming an animation, a behavior change) goes to that area as an ask action (area, character, message), so it shows in that area\'s chat, the user can follow and steer it there, and it runs at the effort the user set for that area (drawing usually high). Keep for yourself only planning, creating characters, imports and generate. When it isn\'t clear which area, or whether to hand it off, ask the user with choices.',
     'Break the request into actions the studio runs in order: new_character (name, kind), generate (character, prompt, count, reference: one action per style or idea; reference true starts from the chosen image; a new character can be generated for in the same answer), use (character, pick, view, column: set up one view of an image as what Parts draws over, then open Parts; one action per view), ask (area, character, message: an instruction for that area\'s own assistant).',
     (() => { try { const pv = require('./project').viewsOf(require('./oldname').config(cfg.root || '.')); return `The project's views (every character is drawn in these, left to right in a turnaround): ${pv.map((v) => `${v.name} (${v.kind})`).join(', ')}. A generate prompt that describes a turnaround asks for exactly these.`; } catch (e) { return ''; } })(),
-    gallery ? `What ${character} has to draw from:\n${gallery}` : '',
+    `Which view a picture is for is read from the picture, never assumed: ${agent ? 'open it and look' : picture ? 'it is attached; look at it' : 'go by what is known of it'} before a use or a drawing. front: facing the viewer; quarter: turned partly away, both eyes still seen but the far side narrower; side: in profile; back: from behind; down, up, downQuarter, upQuarter: seen from above. Name that view in the use action and in the parts ask that draws from it, also when the project hasn't got it: the studio then asks the person whether to add it or to use the picture for a view there is. So don't add a view yourself, don't ask about it in words, and never redraw another view from it. A sheet with several views gets one use for each. The same goes for a view they ask for by name.`,
+    gallery ? `What ${character} has to draw from:\n${gallery}${agent && base ? `\nThe chosen image is ${base}` : ''}` : '',
     'References: when the user names a style, a show, an artist or a real thing to match (\u201cin the style of a cartoon\u201d, \u201clike this costume\u201d), look it up first: find what it really looks like (its technique, palette, shapes) and good reference images, rather than guessing from the name. Propose the best one to three as choices that say where each is from, its size if known and its licence; import (import action: url, licence, message = what it shows) only after the user picks. Then generate with references (the imported ones by file name, plus "chosen" when a photo or a picked image should be followed), saying in the prompt what each reference is for. Use references to learn a style; never copy existing characters.',
     'After images are made, or when a step needs the user\'s say (paid images, which image or view to use), ask in the reply and give the answers as choices; act on the next message.',
     'A choice that costs or downloads says so in its words ("Make 2 more (2 paid images)", "Import the poster (48 KB, from Wikipedia)"). Before moving to the next stage (Generate to Parts, Parts to Animate), ask first and offer a way to look and change ("Change something"); the studio also adds one. Mention which images to check by id (g7:1) so the user can open them big.',
@@ -641,7 +646,7 @@ async function coordinate(cfg, { message, character, tab, state, history = [], e
     const effort = require('./assistant').effortNow();
     const id = AG.submit(set.root, 'chat', { prompt: effort ? `Effort: ${effort} (the user's setting for the coordinator).\n\n${prompt}` : prompt, schema, name: 'morshed_coordinator', character: character || null, tab: tab || null, ...(effort ? { effort } : {}) }, `coordinator: ${text.slice(0, 60)}`);
     j = ((await AG.wait(set.root, id, { timeoutMs: 30 * 60000 })) || {}).json || {};
-  } else j = await require('./assistant').ask(set, prompt, schema, 'morshed_coordinator', pictureOf(cfg, pictures), { search: set.provider === 'openai' });
+  } else j = await require('./assistant').ask(set, prompt, schema, 'morshed_coordinator', picture, { search: set.provider === 'openai' });
   const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   const actions = [].concat(j.actions || []).filter((a) => a && COORD_ACTIONS.includes(a.do)).slice(0, 12).map((a) => ({
     do: a.do, name: str(a.name), kind: a.kind === 'topdown' ? 'topdown' : null, character: str(a.character), prompt: str(a.prompt),
