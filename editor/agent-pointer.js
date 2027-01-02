@@ -251,7 +251,7 @@ const AgentPointer = (() => {
     const t0 = Date.now(), from = p.seen;
     // The change has to be in: its tab loads it again first.
     while (Date.now() - t0 < 2500) {
-      let ready = changedAt >= from - 1500 || Date.now() - t0 > 1400;
+      let ready = !['parts', 'rig', 'animate'].includes(p.tab) || changedAt >= from - 1500 || Date.now() - t0 > 1400;
       if (ready && p.tab === 'parts') { try { const w = $('partsFrame').contentWindow; ready = !!w.MORSHED_READY && !w.MORSHED_WAS; } catch (e) { ready = false; } if (!ready && Date.now() - t0 > 1400 && changedAt < from - 1500) ready = true; }
       // The studio goes there itself, a moment later; then the tab draws what it shows.
       if (ready && elsewhere() && Date.now() - t0 < 1400) ready = false;

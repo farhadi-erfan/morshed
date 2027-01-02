@@ -117,14 +117,22 @@ async function gateWait(root, config, tool, args, ms = 45000) {
 // for that, so the person can follow them one by one. It never waits long: a studio that's
 // closed, hidden or set to Instant doesn't hold anything up.
 const PLAY_MS = 7000;
+// Only edits with a movement to show are waited for; in a long run of them the waits get short,
+// and the studio catches up.
+const PLAYED = /_(parts|rig|anim|animate)$/, MANY = 8;
+function patience(root) {
+  let n = 0;
+  try { ST.change(root, 'agent.run', (r) => { const now = Date.now(), l = (r || []).filter((t) => now - t < 60000); n = l.length; return [...l, now].slice(-20); }, []); } catch (e) { /* the usual wait */ }
+  return Date.now() + (n > MANY ? 900 : PLAY_MS);
+}
 function toPlay(root) {
   try {
     const p = ST.get(root, 'agent.pace'), l = ST.get(root, LAST), now = Date.now();
-    return !!(p && p.on && now - p.at < 15000 && l && l.write && l.ok && now - l.at < PLAY_MS && !((p.played || 0) >= l.at - 400) && !control(root).paused);
+    return !!(p && p.on && now - p.at < 15000 && l && l.write && l.ok && PLAYED.test(l.tool || '') && now - l.at < PLAY_MS && !((p.played || 0) >= l.at - 400) && !control(root).paused);
   } catch (e) { return false; }
 }
-async function watched(root) { while (toPlay(root)) await new Promise((ok) => setTimeout(ok, 120)); }
-function watchedCommand(root) { while (toPlay(root)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120); }
+async function watched(root) { const end = patience(root); while (Date.now() < end && toPlay(root)) await new Promise((ok) => setTimeout(ok, 120)); }
+function watchedCommand(root) { const end = patience(root); while (Date.now() < end && toPlay(root)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120); }
 // From the studio: {on, played?}: whether it plays edits just now, and up to which one it has.
 function pace(root, { on, played } = {}) { ST.change(root, 'agent.pace', (p) => ({ on: !!on, at: Date.now(), played: Math.max((p && p.played) || 0, +played || 0) }), {}); }
 
