@@ -27,7 +27,7 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
   const th = JSON.parse(await call(['list'])).find((r) => r.url === link); assert.strictEqual(th.licence, 'CC0'); assert.ok(fs.existsSync(th.abs));
   // What the assistant is told: the board, and the picked ones to look at.
   { const cfg = require('../js/lib/config').load(cf), A = require('../js/lib/agent'); A.enable(tmp); A.beat(tmp, 'codex');
-    fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ ...JSON.parse(fs.existsSync(path.join(tmp, 'morshed.project.json')) ? fs.readFileSync(path.join(tmp, 'morshed.project.json'), 'utf8') : '{}'), ai: { mode: 'harness', harness: 'codex' } }));
+    fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ ...JSON.parse(fs.existsSync(path.join(tmp, 'morshed.project.json')) ? fs.readFileSync(path.join(tmp, 'morshed.project.json'), 'utf8') : '{}'), ai: { mode: 'harness', harness: 'codex', images: 'auto', provider: 'openai' } }));
     const asked = require('../js/lib/ops').coordinate({ ...cfg, root: tmp }, { message: 'what do these share?', tab: 'moodboard', pictures: [th.id, 'gone.png'], character: 'pip' });
     asked.catch(() => {}); await new Promise((ok) => setTimeout(ok, 200));
     const t = A.list(tmp).find((x) => x.kind === 'chat'); assert.ok(t, 'it went to the agent');
@@ -62,6 +62,8 @@ const KIT = path.resolve(__dirname, '..'), BIN = path.join(KIT, 'bin/morshed.js'
     // Into Generate, in the order picked.
     await p.click('#mbSel [data-k=gen]'); await p.waitForFunction(() => tab === 'generate' && document.querySelector('#genFrame').contentWindow.document.querySelectorAll('#refs .thumb.sel').length === 2);
     assert.match(await p.evaluate(() => document.querySelector('#genFrame').contentWindow.eval('REFSEL[0]')), /pic_2\.png$/); await shot(p, 3);
+    // With a key set up too, pictures are still the agent's to make first; the key is for when it can't.
+    assert.strictEqual(await p.evaluate(() => document.querySelector('#genFrame').contentDocument.getElementById('provider').value), 'agent');
     // A character drawn from one.
     await p.click('nav button[data-tab=moodboard]'); await p.click('#mbSel [data-k=none]'); await p.click('[data-id="references/pic_1.png"] .mbpick'); await p.click('#mbSel [data-k=base]');
     await p.waitForFunction(() => tab === 'generate' && /pic_1/.test((document.querySelector('#genFrame').contentWindow.document.querySelector('#base img') || {}).src || ''));
