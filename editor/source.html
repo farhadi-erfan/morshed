@@ -264,7 +264,7 @@ function render(fresh) {
     if (REFSEL.includes(r.file)) { t.classList.add('sel'); const b = document.createElement('span'); b.className = 'use chip'; b.textContent = String(REFSEL.indexOf(r.file) + 1); t.append(b); }
     if (r.shared) {
       const x = document.createElement('button'); x.className = 'zoom out'; x.textContent = '×'; x.title = 'Take it out of the project'; x.setAttribute('aria-label', `Take ${name} out of the project`);
-      x.onclick = async (e) => { e.stopPropagation(); if (confirm('Take this reference out of the project? Every character loses it; pictures made from it stay.')) await call('ref-remove', { file: r.file }); };
+      x.onclick = async (e) => { e.stopPropagation(); if (await UI.confirm('Take this reference out of the project?', 'Every character loses it; pictures made from it stay.', { ok: 'Take it out' })) await call('ref-remove', { file: r.file }); };
       t.append(x);
     }
     $('refs').append(t);
