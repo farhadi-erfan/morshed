@@ -182,6 +182,8 @@ const HELP = `morshed - vector characters drawn in code, animated as SVG (Rive: 
                                  --column 2/2: just the right half of a sheet)
       status <dir>               what's recorded
   morshed render <char...> [--states a,b] [--frames 0,30 | --every 10] [--view quarter] [--size 240] [--transparent] [--rive] [--out morshed-render]
+                [--no-build]  the last build as it is; without it, a character
+                             changed since its build is built first
                 [--input facing=2,holding=true]  input overrides (chromium engine)
                              PNGs of the built art's frames on a virtual clock:
                              the same frame is pixel-identical every time
@@ -366,7 +368,7 @@ const positional = () => args.slice(1).filter((a, i, all) => !a.startsWith('--')
 // --help (or -h) on a command or subcommand prints its usage and changes nothing.
 // It runs before the working-copy setup and before any command, so `morshed init
 // --help` or `morshed editor --help` does not start anything.
-if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(HELP); process.exit(0); }
+if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(HELP); return; } // not process.exit: into a pipe, the text would be cut off
 if (args.slice(1).includes('--help') || args.slice(1).includes('-h')) {
   const alias = { asset: 'assets', scenarios: 'scenario', labels: 'label' }[cmd] || cmd;
   const lines = HELP.split('\n');
@@ -379,7 +381,7 @@ if (args.slice(1).includes('--help') || args.slice(1).includes('-h')) {
   });
   const text = block.length ? block.join('\n').trimEnd() : lines.filter((l) => new RegExp(`\\bmorshed ${cmd}\\b`, 'i').test(l)).join('\n');
   console.log(text || `morshed ${cmd}: see morshed help`);
-  process.exit(0);
+  return;
 }
 
 function artModule(name, art) {
@@ -712,8 +714,9 @@ function openProjectFile(file, { hosted = false } = {}) {
   if (['editor', 'mcp'].includes(cmd)) require('../js/lib/gitview').ignoreOpenFiles(path.dirname(path.resolve(file)));
   let busy = false, logAt = 0;
   try { logAt = F.end(B.open(file)); } catch (e) { /* read when first saved */ }
+  const gone = require('../js/lib/here').here(path.dirname(path.resolve(file)));
   const save = () => {
-    if (busy) return; busy = true;
+    if (busy || gone() || !fs.existsSync(file)) return; busy = true; // moved away: nothing is made again at its old place
     try {
       const p = B.open(file), who = F.after(p, logAt).by;
       const r = WC.sync(file, { by: cmd === 'editor' ? require('../js/lib/serve').wroteBy(work) : cmd === 'mcp' ? 'agent' : 'cli' });
@@ -738,7 +741,7 @@ function openProjectFile(file, { hosted = false } = {}) {
         clearTimeout(soon); soon = setTimeout(save, 250);
       }).unref();
     } catch (e) { /* no file watching here: the slower save below still catches the copy's changes */ }
-    setInterval(() => { try { if (F.end(B.open(file)) > logAt) save(); } catch (e) { /* the file is busy: next time */ } }, 400).unref();
+    setInterval(() => { try { if (!gone() && F.end(B.open(file)) > logAt) save(); } catch (e) { /* the file is busy: next time */ } }, 400).unref();
     setInterval(save, 15000).unref(); // the copy's changes, should a write slip past the watcher
   }
   return {
@@ -1102,7 +1105,7 @@ try {
     }
     const config = path.resolve(opt('--config') || require('../js/lib/oldname').config(root));
     const envs = args.map((x, i) => (args[i - 1] === '--env' ? x : null)).filter(Boolean);
-    serve({ root, out: '', port: +opt('--port', 8791), page: 'editor/studio.html', config, env: envs, provider: opt('--provider'), model: opt('--model'), chatProvider: opt('--chat-provider'), chatModel: opt('--chat-model'), ...where(), git });
+    serve({ root, out: '', port: +opt('--port', 8791), page: 'editor/studio.html', config, env: envs, provider: opt('--provider'), model: opt('--model'), chatProvider: opt('--chat-provider'), chatModel: opt('--chat-model'), ...where(), git, onGone: git ? null : () => process.exit(0) });
   } else console.log(HELP);
 } catch (e) {
   console.error('morshed:', e.message);

@@ -27,5 +27,7 @@ for (const args of cmds) {
   assert.match(r.stdout, /morshed/i, `${label} prints help`);
   assert.deepStrictEqual(fs.readdirSync(tmp), [], `${label} creates no file`);
 }
+assert.match(spawnSync(process.execPath, [CLI, 'help'], { encoding: 'utf8' }).stdout.trimEnd().split('\n').pop(), /\S/);
+assert.ok(spawnSync(process.execPath, [CLI, 'help'], { encoding: 'utf8' }).stdout.length > 20000, 'all of it, into a pipe');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('help: ok');

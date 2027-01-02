@@ -37,9 +37,18 @@ function plan(cfg, names, opt) {
   });
 }
 
+// What's drawn is what the project holds now: built first when it's behind.
+function fresh(cfg, names, opt, log) {
+  const config = path.resolve(opt.config || require('./oldname').config('.')), F = require('./freshen');
+  if (opt['no-build']) { const late = F.behind(cfg, names); if (late.length) log(`note: ${late.join(', ')} changed since the last build; these are pictures of that build`); return; }
+  const did = F.freshen(cfg, config, names);
+  if (did.length) log(`built ${did.join(', ')} first: changed since the last build`);
+}
+
 // morshed render: PNGs of chosen frames.
 async function render(opt, names, { log = console.log } = {}) {
   const cfg = load(opt.config);
+  fresh(cfg, names, opt, log);
   const jobs = plan(cfg, names, opt);
   const out = opt.out ? path.resolve(opt.out) : path.join(besideOf(cfg.root), 'morshed-render');
   const size = +opt.size || 240;
@@ -82,6 +91,7 @@ async function render(opt, names, { log = console.log } = {}) {
 // morshed verify: compare, write the report. -> report (also report.json)
 async function verify(opt, names, { log = console.log } = {}) {
   const cfg = load(opt.config);
+  fresh(cfg, names, opt, log);
   const jobs = plan(cfg, names, opt);
   // Defaults live in the project (beside morshed.config.js); given paths are the caller's.
   const out = opt.out ? path.resolve(opt.out) : path.join(besideOf(cfg.root), 'morshed-verify');

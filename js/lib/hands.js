@@ -96,6 +96,37 @@ function looks({ kind, hand, near = hand === 'L' }) {
   return { down: 'back', up: 'palm', thumb: { back: inward, palm: -inward } };
 }
 
+// The hand already drawn at the end of an arm, cut off at the wrist: the new one replaces it.
+// What was there is kept with the hand, and comes back when the hands are taken out.
+function cutDrawn(charDir, pe, file, wrist, dir, half) {
+  const e = pe.parts[file], drawn = path.join(charDir, 'parts', `${file}.svg`);
+  if (e && (e.add || e.split || e.variant || e.keyOf)) return null;
+  const mine = !!(e && e.shapes), src = mine ? PE.svgOf(charDir, file) : drawn;
+  if (!fs.existsSync(src)) return null;
+  const svg = fs.readFileSync(src, 'utf8'), box = ((/viewBox="([^"]+)"/.exec(svg) || [])[1] || '').split(/\s+/).map(Number);
+  if (box.length !== 4 || box.some(Number.isNaN)) return null;
+  // Stage pixels to the drawing's own, for a part that was moved by hand.
+  const m = e && e.layout ? PE.moveOf(e) : { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, det = m.a * m.d - m.b * m.c;
+  const back = ([x, y]) => [(m.d * (x - m.e) - m.c * (y - m.f)) / det, (m.a * (y - m.f) - m.b * (x - m.e)) / det];
+  const W = back(wrist), T = back([wrist[0] + dir[0], wrist[1] + dir[1]]), D = [T[0] - W[0], T[1] - W[1]];
+  const { cutSvg } = require('./cutpath'), along = (p) => ((p[0] - W[0]) * D[0] + (p[1] - W[1]) * D[1]) / (D[0] ** 2 + D[1] ** 2), across = (p) => ((p[1] - W[1]) * D[0] - (p[0] - W[0]) * D[1]) / (D[0] ** 2 + D[1] ** 2);
+  const past = cutSvg(svg, along); if (!past) return null;
+  // A wide arm narrows to the wrist first, in two steps a side, so nothing sticks out beside the hand.
+  let out = svg;
+  for (const side of [1, -1]) for (const [w, slope] of [[half, 0.45], [half * 0.72, 1.3]]) out = cutSvg(out, (p) => side * across(p) - w + slope * along(p), true) || out;
+  out = cutSvg(out, along) || out;
+  fs.mkdirSync(path.dirname(PE.svgOf(charDir, file)), { recursive: true }); fs.writeFileSync(PE.svgOf(charDir, file), out);
+  const h = PE.drawnHash(charDir, file);
+  pe.parts[file] = { ...(e || {}), base: (e && e.base) || box, shapes: true, ...(h ? { drawn: (mine && e.drawn) || h } : {}) };
+  return { part: file, now: PE.hashOf(out), ...(mine ? { was: svg } : {}) };
+}
+function uncut(charDir, pe, c) {
+  const f = PE.svgOf(charDir, c.part), e = pe.parts[c.part];
+  if (!e || !e.shapes || !fs.existsSync(f) || PE.hashOf(fs.readFileSync(f, 'utf8')) !== c.now) return; // drawn on since: it stays as it is
+  if (c.was) return void fs.writeFileSync(f, c.was);
+  fs.rmSync(f, { force: true }); delete e.shapes; delete e.drawn; if (!e.layout) delete pe.parts[c.part];
+}
+
 // Draw them. style: fingers, fingerless (a mitten) or round (no thumb). wrist: the arm ends at its wrist (no drawn hand to cover), so the hand starts there. size: times the usual (an arm's own proportions). color: the fill,
 // else the arm's end's. -> {added: [part names], groups: {handL: ...}}
 function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false, style = 'fingers' } = {}) {
@@ -130,6 +161,8 @@ function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false, style = 'f
       svgs[wristPart] = `<svg xmlns="http://www.w3.org/2000/svg" width="${f1(2 * r)}" height="${f1(2 * r)}" viewBox="${[wrist[0] - r, wrist[1] - r, 2 * r, 2 * r].map(f1).join(' ')}"><path d="${place(WRIST, at)} Z" fill="${fill}"/></svg>`;
       added.push(wristPart);
     }
+    // A little past the wrist, under the new hand. (--wrist: the arm has no hand to cut.)
+    const cut = atEnd ? [] : [fore, ...(a.own && !stub ? [a.own] : [])].flatMap((n) => filesOf(charDir, n)).map((n) => cutDrawn(charDir, pe, n, [wrist[0] + dir[0] * L * 0.1, wrist[1] + dir[1] * L * 0.1], dir, L * 0.24)).filter(Boolean);
     for (const shape of Object.keys(SHAPES)) for (const side of SIDED) {
       const S = SHAPES[shape], opt = artOf(shape, side), name = `${fore}_${opt.replace('-', '_')}`;
       if (taken[name] || pe.parts[name]) throw new Error(`${ch.name} has "${name}" already: its hands are there (morshed parts ${ch.name} hands remove takes them out)`);
@@ -147,7 +180,7 @@ function add(cfg, ch, { size = 1, color = null, wrist: atEnd = false, style = 'f
       G.options[opt].push(name);
       if (side === 'back') G.options[shape].push(name); // how it's drawn until the arm says which side
     }
-    groups[group].turn.push({ part: fore, hand: wristPart, tip: `${fore}_back`, down: look.down, up: look.up });
+    groups[group].turn.push({ part: fore, hand: wristPart, tip: `${fore}_back`, down: look.down, up: look.up, ...(cut.length ? { cut } : {}) });
   }
   for (const g of Object.keys(groups)) if (ex[g] || (setup.switches || {})[g]) throw new Error(`${ch.name} has an expression called ${g} already`);
   for (const [n, svg] of Object.entries(svgs)) { fs.mkdirSync(path.dirname(PE.svgOf(charDir, n)), { recursive: true }); fs.writeFileSync(PE.svgOf(charDir, n), svg); }
@@ -184,6 +217,11 @@ function restyle(cfg, ch, how) {
   return { ...r, missing };
 }
 
+// A part's drawings, as the drawing code wrote them: foreL, foreL-2…
+function filesOf(charDir, part) {
+  try { return fs.readdirSync(path.join(charDir, 'parts')).map((f) => /^(.+)\.svg$/.exec(f)).filter((m) => m && (m[1] === part || new RegExp(`^${part}-\\d+$`).test(m[1]))).map((m) => m[1]); } catch (e) { return []; }
+}
+
 // Take them out again: the parts, their groups and any picks of them.
 function remove(cfg, ch) {
   const E = require('./edits'), charDir = path.dirname(ch.rig);
@@ -192,6 +230,7 @@ function remove(cfg, ch) {
     if (!Array.isArray(d.turn)) continue;
     for (const p of Object.values(d.options).flat()) if (pe.parts[p] && pe.parts[p].add) { delete pe.parts[p]; fs.rmSync(PE.svgOf(charDir, p), { force: true }); gone.push(p); }
     for (const t of d.turn) if (t.hand && pe.parts[t.hand] && pe.parts[t.hand].add) { delete pe.parts[t.hand]; fs.rmSync(PE.svgOf(charDir, t.hand), { force: true }); gone.push(t.hand); }
+    for (const c of d.turn.flatMap((t) => t.cut || [])) uncut(charDir, pe, c);
     delete ex[g];
     const labels = E.read(ch, 'labels'), names = (labels._ || {}).expressions;
     const opts = (labels._ || {}).options;
@@ -226,17 +265,19 @@ function endPaint(root, fore, tip, k, ss) {
   const out = { fill: '#F6F1E6', ink: '#28323C', width: 5 };
   // Of the shapes that are more than a detail (a line of grain, a worn spot) and
   // reach about as far as any, the one on top is what the hand looks like.
-  const { areaOf } = require('./shades'), all = [];
+  const { areaOf } = require('./shades'), all = [], lines = [];
+  const reachOf = (s) => { const q = (s.paths || []).flatMap((x) => [x.start, ...x.segs.map((y) => y.p)]); return q.length ? Math.hypot(Math.max(...q.map((x) => x[0])) - Math.min(...q.map((x) => x[0])), Math.max(...q.map((x) => x[1])) - Math.min(...q.map((x) => x[1]))) : 0; };
   for (const s of node.children) {
     const p = s.paint; if (!p || (p.alpha != null && p.alpha < 0.5)) continue; // a glaze isn't its colour
-    if (!p.fill || p.fill === 'none') { if (p.stroke && p.width && !all.length) { out.ink = p.stroke; out.width = p.width / k / ss; } continue; }
+    if (!p.fill || p.fill === 'none') { if (p.stroke && p.width && !all.length) { out.ink = p.stroke; out.width = p.width / k / ss; } if (p.stroke && p.stroke !== 'none' && p.width) lines.push({ p, long: reachOf(s) }); continue; }
     const pts = (s.paths || []).flatMap((q) => [q.start, ...q.segs.map((x) => x.p)]).filter(Boolean);
-    all.push({ p, size: areaOf(s), d: Math.min(Infinity, ...pts.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1]))), long: Math.max(0, ...pts.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1]))) });
+    all.push({ p, size: areaOf(s), d: Math.min(Infinity, ...pts.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1]))), span: reachOf(s), long: Math.max(0, ...pts.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1]))) });
   }
   const big = Math.max(0, ...all.map((x) => x.size)), main = all.filter((x) => x.size >= big * 0.25), best = Math.min(...main.map((x) => x.d)), reach = Math.max(0, ...main.map((x) => x.long)) * 0.35;
   const top = main.filter((x) => x.d <= best + reach).pop();
   if (top) out.fill = top.p.fill;
-  const line = main.find((x) => x.p.stroke && x.p.stroke !== 'none' && x.p.width); // the outline is the lowest shape's
+  // The outline is the lowest shape's, or a line of its own drawn along most of the arm.
+  const line = main.find((x) => x.p.stroke && x.p.stroke !== 'none' && x.p.width) || lines.filter((x) => x.long >= 0.6 * Math.max(0, ...main.map((y) => y.span))).sort((a, b) => b.p.width - a.p.width)[0];
   if (line) { out.ink = line.p.stroke; out.width = line.p.width / k / ss; }
   return out;
 }

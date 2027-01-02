@@ -71,6 +71,8 @@
   .gcard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
   .gcard .ghead { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
   .gcard .ghead b { color: var(--ink); font-size: 13px; }
+  .gcard .chip.now { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .gcard .chip.new { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .gcard .chip { border: 1px solid var(--tag-line); border-radius: 999px; padding: 0 8px; font-size: 11px; background: var(--tag-bg); }
   .gcard .gprompt { font-size: 12.5px; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
   .gcard .gprompt.open { display: block; }
@@ -201,6 +203,8 @@ async function load(d) {
   const r = await fetch(U(`/source/${encodeURIComponent(d)}`));
   S = await r.json(); say(''); render(true); viewList();
   if (window.SHOW_RUN) { showRun(window.SHOW_RUN); window.SHOW_RUN = null; }
+  else if (LOOKED_AT !== d && VIEW === 'chosen' && unanswered().length) setView('gallery'); // new ones first, once per visit
+  LOOKED_AT = d;
   window.genDir = d; // the studio waits for this before it sends work here
 }
 
@@ -453,6 +457,12 @@ function showRun(id) {
   c.scrollIntoView({ block: 'start', behavior: 'smooth' }); c.classList.add('fresh'); setTimeout(() => c.classList.remove('fresh'), 4000);
   say(`${id} is in: click an image to choose it, double-click (or ⤢) to look closer.`);
 }
+// Runs nobody has answered: newer than the picture chosen, with no pick and no note.
+let LOOKED_AT = null;
+function unanswered() {
+  const b = S.base, of = b && (S.generations || []).find((g) => g.id === b.generation), at = b ? b.at || (of && of.at) || '' : '';
+  return (S.generations || []).filter((g) => g.files.length && !(of && g.id === of.id) && String(g.at || '') > at && !(g.picked && g.picked.length) && !g.notes);
+}
 function setView(v) {
   VIEW = v;
   $('vChosen').setAttribute('aria-pressed', String(v === 'chosen')); $('vGallery').setAttribute('aria-pressed', String(v === 'gallery'));
@@ -475,11 +485,12 @@ function gallery() {
   const list = all.filter((g) => (!q || `${g.prompt} ${g.description || ''} ${g.notes || ''} ${g.provider || ''} ${g.model || ''} ${g.id}`.toLowerCase().includes(q)) && (!onlyPicked || (g.picked && g.picked.length)));
   $('gCount').textContent = `${list.length} of ${all.length} run${all.length === 1 ? '' : 's'} · ${all.reduce((n, g) => n + g.files.length, 0)} images`;
   const box = $('gList'); box.innerHTML = '';
+  const fresh = new Set(unanswered().map((g) => g.id));
   if (!all.length) { box.innerHTML = '<div class="empty hint">No generations yet. Generate some (Properties › Generate).</div>'; return; }
   for (const g of list) {
     const c = document.createElement('div'); c.className = 'gcard'; c.dataset.id = g.id;
     const prov = PROVIDER_NAMES[g.provider] || g.provider || '';
-    c.innerHTML = `<div class="ghead"><b>${esc(g.id)}</b><span>${esc(when(g.at))}</span>${prov ? `<span class="chip" title="${esc(g.model || '')}">${esc(prov)}</span>` : ''}${g.turnaround ? `<span class="chip">${esc(turnWords(g.turnaround))}</span>` : ''}${g.reference ? '<span class="chip" title="Started from an image">from an image</span>' : ''}${g.recorded ? '<span class="chip" title="Made outside the studio and recorded with its prompt">recorded</span>' : ''}</div>`;
+    c.innerHTML = `<div class="ghead"><b>${esc(g.id)}</b>${S.base && S.base.generation === g.id ? '<span class="chip now" title="The picture you draw from is one of these">Chosen</span>' : fresh.has(g.id) ? '<span class="chip new" title="Made after the picture you chose. Choose one, star it or leave a note.">New</span>' : ''}<span>${esc(when(g.at))}</span>${prov ? `<span class="chip" title="${esc(g.model || '')}">${esc(prov)}</span>` : ''}${g.turnaround ? `<span class="chip">${esc(turnWords(g.turnaround))}</span>` : ''}${g.reference ? '<span class="chip" title="Started from an image">from an image</span>' : ''}${g.recorded ? '<span class="chip" title="Made outside the studio and recorded with its prompt">recorded</span>' : ''}</div>`;
     const pr = document.createElement('div'); pr.className = 'gprompt'; pr.textContent = g.description || g.prompt; pr.title = 'Click to show it all'; pr.onclick = () => pr.classList.toggle('open'); c.append(pr);
     if (g.notes) { const n = document.createElement('div'); n.className = 'gnote'; n.textContent = g.notes; c.append(n); }
     const imgs = document.createElement('div'); imgs.className = 'gimgs';

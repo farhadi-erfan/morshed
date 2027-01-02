@@ -94,7 +94,7 @@ function capture(fn) {
 
 function core({ root, config }) {
   const C = require('./cli');
-  const cfgArgs = ['--config', config];
+  const cfgArgs = ['--config', config], gone = require('./here').here(require('./home').projectDirOf(root));
   const strs = (a, dflt) => { const x = a == null ? dflt : a; if (!Array.isArray(x) || !x.every((s) => typeof s === 'string')) throw new Error('args must be a list of strings'); return x; };
   const loadCfg = () => require('./config').load(config);
   async function call(name, a = {}) {
@@ -276,8 +276,8 @@ function core({ root, config }) {
       const cfg = loadCfg();
       const ch = cfg.characters.find((c) => c.name === a.character);
       if (!ch) throw new Error(`no character "${a.character}"`);
+      require('./freshen').freshen(cfg, path.resolve(config || require('./oldname').config(root)), [ch.name]);
       const art = require('./oldname').art(cfg, ch.name);
-      if (!fs.existsSync(art)) throw new Error(`${ch.name} isn't built: run morshed_build`);
       const riv = a.kind === 'rive' ? [path.join(cfg.out, `${ch.name}.riv`), ch.riv].find((f) => f && fs.existsSync(f)) : null;
       if (a.kind === 'rive' && !riv) throw new Error(`${ch.name} has no .riv (morshed build --rive makes one)`);
       const inputs = R.inputsFor(cfg, ch, a.inputs && typeof a.inputs === 'object' ? a.inputs : null);
@@ -355,7 +355,7 @@ function core({ root, config }) {
   // Every MCP call is a heartbeat: the studio sees an agent connected.
   const state = { client: 'an agent' };
   const beat = () => { try { require('./agent').beat(root, state.client); } catch (e) { /* read-only project */ } };
-  return { tools: TOOLS, call, state, beat, root, config };
+  return { gone, tools: TOOLS, call, state, beat, root, config };
 }
 
 // One JSON-RPC message -> its response (or null for a notification).
@@ -381,6 +381,7 @@ async function handle(c, msg) {
         // an unknown tool is a protocol error.
         if (!c.tools.some((t) => t.name === p.name)) await c.call(p.name, p.arguments || {}); // throws: no such tool
         // A pause from the studio holds edits; after one, the first answer says what the user changed.
+        if (c.gone && c.gone()) return reply({ content: [{ type: 'text', text: require('./here').SAYS }], isError: true });
         const L = require('./agentlive');
         if (c.root && L.isWrite(p.name, p.arguments || {})) await L.watched(c.root);
         const g = c.root ? await L.gateWait(c.root, c.config, p.name, p.arguments || {}) : { note: null };

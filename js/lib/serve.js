@@ -133,13 +133,19 @@ function accessCheck(token) {
   };
 }
 
-function serve({ root, out, port, page, config, env = [], provider, model, chatProvider, chatModel, base = '', host = '127.0.0.1', trustProxy = false, mcp = null, git = null, accessToken = '' }) {
+function serve({ root, out, port, page, config, env = [], provider, model, chatProvider, chatModel, base = '', host = '127.0.0.1', trustProxy = false, mcp = null, git = null, accessToken = '', onGone = null }) {
   const allowed = accessCheck(accessToken);
   ENV.files = projectEnv({ root, config, env, provider, model, chatProvider, chatModel });
   const BASE = normBase(base);
   const projectRootOf = () => (config ? path.dirname(config) : root);
   const mcpHandler = mcp ? require('./mcp').httpHandler({ root, config, token: mcp.token, allowOrigins: mcp.allowOrigins }) : null;
   const events = liveEvents(root, config, git ? () => git.mark() : null, projectRootOf());
+  // The project's folder moved or deleted while it's open (here.js): the pages say so, and nothing more is written.
+  const HR = require('./here'), gone = HR.here(require('./home').projectDirOf(projectRootOf()));
+  if (onGone) {
+    let twice = 0;
+    const t = setInterval(() => { twice = gone() ? twice + 1 : 0; if (twice === 2) { clearInterval(t); events.tell({ gone: HR.SAYS }); console.error(`morshed: ${HR.SAYS}`); setTimeout(onGone, 1200); } }, 500); t.unref();
+  }
   // The studio sends its AI work to a connected agent (morshed mcp), keys otherwise.
   const AG = require('./agent');
   const projectRoot = config ? path.dirname(config) : root;
@@ -303,6 +309,7 @@ function serve({ root, out, port, page, config, env = [], provider, model, chatP
     }
     // A Git working copy (morshed editor --repo): every successful write is saved to the draft branch, debounced.
     if (git && req.method === 'POST' && !p.startsWith('/studio/git') && p !== '/studio/publish') res.on('finish', () => { if (res.statusCode < 400) git.mark(); });
+    if (req.method !== 'GET' && gone()) return send(res, 410, HR.SAYS);
     if (p.startsWith('/studio/git') || p === '/studio/publish') return gitRoutes(req, res, p).catch((e) => send(res, 400, e.message));
     // MCP for a remote harness (morshed editor --mcp): <base>/mcp, bearer token.
     if (p === '/mcp' && mcpHandler) return mcpHandler(req, res).catch((e) => send(res, 500, e.message, 'text/plain', true)); // checks its token before reading the body
