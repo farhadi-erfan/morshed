@@ -36,6 +36,11 @@ fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ 'morsh
   // 2. The studio starts it: a stand-in "claude" that writes down what it was given.
   const bin = path.join(tmp, 'bin'); fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}\nrequire('fs').writeFileSync(${JSON.stringify(path.join(tmp, 'got.json'))}, JSON.stringify({ args: process.argv.slice(2), env: Object.keys(process.env), cwd: process.cwd() }));\nsetTimeout(() => { console.log('no work found'); process.exit(0); }, 600);\n`, { mode: 0o755 });
+  if (process.platform === 'win32') { // as npm installs it: a script, and a .cmd that runs it
+    fs.renameSync(path.join(bin, 'claude'), path.join(bin, 'claude.js'));
+    fs.writeFileSync(path.join(bin, 'claude.js'), fs.readFileSync(path.join(bin, 'claude.js'), 'utf8').replace(/^#!.*\n/, ''));
+    fs.writeFileSync(path.join(bin, 'claude.cmd'), `@"${process.execPath}" "%~dp0\\claude.js" %*\r\n`);
+  }
   process.env.PATH = bin + path.delimiter + process.env.PATH;
   Object.assign(process.env, { OPENAI_API_KEY: 'x', ANTHROPIC_API_KEY: 'x', CLAUDECODE: '1', GH_TOKEN: 'x' });
   assert.deepStrictEqual(W.can(tmp), { label: 'Claude Code' });

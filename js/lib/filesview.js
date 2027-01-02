@@ -189,7 +189,7 @@ morshed files close [dir|character] [--force]     drop the folder`;
 function run(file, argv, { by = 'files', to, build = true, force = false } = {}) {
   if (!file) throw new Error('The files view is for a project saved as one project file; this project is kept in folders, so edit its files where they are.');
   const [what, arg] = argv;
-  const rel = (d) => path.relative(process.cwd(), d) || '.';
+  const rel = (d) => require('./tools').posix(path.relative(process.cwd(), d)) || '.';
   if (what === 'open') {
     if (!arg) throw new Error(USAGE);
     const r = open(file, arg, { to });

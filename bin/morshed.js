@@ -555,8 +555,7 @@ function init() {
     console.log(`${ignore ? 'added .env to' : 'wrote'} .gitignore`);
   }
   const presetAbs = path.join(KIT, 'js', 'presets', FILES[preset]);
-  const presetRel = path.relative(process.cwd(), presetAbs).split(path.sep).join('/');
-  const presetPath = presetRel.startsWith('../../..') ? presetAbs : presetRel.startsWith('.') ? presetRel : './' + presetRel;
+  const presetPath = require('../js/lib/newchar').refTo(process.cwd(), presetAbs);
   const entry = top ? `    { rig: 'characters/${name}/${name}.rig.json' },` : `    { rig: 'characters/${name}/${name}.rig.json', options: { look: ${require('../js/lib/newchar').LOOK} } },`;
   if (fs.existsSync(cfgFile)) {
     if (require('../js/lib/newchar').addToConfig(cfgFile, name, { topdown: top, extra: top ? null : { options: { look: require('../js/lib/newchar').LOOK } } })) console.log(`added ${name} to morshed.config.js`);

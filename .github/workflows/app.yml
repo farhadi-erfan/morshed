@@ -25,6 +25,11 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - if: runner.os == 'Windows'   # the long form: git and Node don't agree on RUNNER~1
+        shell: bash
+        run: |
+          echo 'TEMP=C:\Users\runneradmin\AppData\Local\Temp' >> "$GITHUB_ENV"
+          echo 'TMP=C:\Users\runneradmin\AppData\Local\Temp' >> "$GITHUB_ENV"
       - shell: bash
         run: |
           pip install 'shapely>=2' pillow

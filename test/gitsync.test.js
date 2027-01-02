@@ -4,6 +4,7 @@
 // endpoint are stand-ins.
 //   node test/gitsync.test.js
 'use strict';
+if (process.platform === 'win32') { console.log('gitsync: skipped (a hosted studio runs on Linux; Windows has no SIGTERM to save on)'); process.exit(0); }
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

@@ -86,7 +86,7 @@ function wake(root) {
   const c = command(root, harnessOf(root));
   if (!c) throw new Error('morshed can start Claude Code or Codex; send yours a message in its own chat');
   if (!installed(c.bin)) throw new Error(`${c.label} isn't installed on this computer`);
-  const p = spawn(c.bin, c.args, { cwd: c.cwd, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = require('./tools').start(c.bin, c.args, { cwd: c.cwd, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
   const hear = (d) => { said = (said + d).slice(-600); };
   p.stdout.on('data', hear); p.stderr.on('data', hear);

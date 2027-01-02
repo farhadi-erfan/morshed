@@ -11,7 +11,7 @@ const failed = []; let at = 0;
 const one = () => new Promise((ok) => {
   const t = list[at++];
   if (!t) return ok();
-  const t0 = Date.now(), c = spawn(process.execPath, ['--no-warnings', t], { cwd: ROOT, env: process.env });
+  const t0 = Date.now(), c = spawn(process.execPath, ['--no-warnings', ...(process.platform === 'win32' ? ['--require', path.join(__dirname, 'win-cleanup.js')] : []), t], { cwd: ROOT, env: process.env });
   let out = ''; for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { out += d; });
   const timer = setTimeout(() => { out += '\n(stopped: over 4 minutes)'; c.kill('SIGKILL'); }, 240000);
   c.on('close', (code) => { clearTimeout(timer); const bad = code !== 0; console.log(`${bad ? 'FAIL' : 'ok  '} ${t} ${((Date.now() - t0) / 1000).toFixed(0)}s`); if (bad) failed.push({ t, out }); one().then(ok); });

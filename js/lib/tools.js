@@ -23,4 +23,22 @@ function python() {
 // npm with plain arguments (no text a person typed: on Windows it goes through a shell).
 const npm = (args, opts = {}) => spawnSync('npm', args, { ...opts, ...(win ? { shell: true } : {}) });
 
-module.exports = { win, has, python, npm };
+// Starts a command an agent installed. On Windows one installed with npm is a .cmd
+// script: it runs through cmd.exe, which reads the line twice, so every argument
+// is quoted for that.
+function start(bin, args, opts = {}) {
+  const { spawn } = require('child_process');
+  if (!win) return spawn(bin, args, opts);
+  const found = String(spawnSync('where', [bin], { encoding: 'utf8', env: opts.env || process.env }).stdout || '').split(/\r?\n/).filter(Boolean);
+  const file = found.find((f) => /\.exe$/i.test(f)) || found.find((f) => /\.(cmd|bat)$/i.test(f)) || bin;
+  if (!/\.(cmd|bat)$/i.test(file)) return spawn(file, args, { windowsHide: true, ...opts });
+  const meta = /([()\][%!^"`<>&|;, *?])/g;
+  const quote = (a) => `"${String(a).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1')}"`.replace(meta, '^$1').replace(meta, '^$1');
+  const line = [file.replace(meta, '^$1'), ...args.map(quote)].join(' ');
+  return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], { windowsHide: true, ...opts, windowsVerbatimArguments: true });
+}
+
+// A path as it's written in code and shown to people: with / everywhere.
+const posix = (p) => p.split(require('path').sep).join('/');
+
+module.exports = { start, posix, win, has, python, npm };

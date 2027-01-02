@@ -13,7 +13,7 @@ const { execFileSync, spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const KIT_VERSION = require('../package.json').version;
 const G = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npm = 'npm', win = process.platform === 'win32';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morshed-deps-'));
 // A stand-in morshed, another version, whose presets are the real ones.
@@ -29,7 +29,7 @@ function project(name, files) {
   const src = path.join(tmp, name), bare = path.join(tmp, name + '.git');
   fs.mkdirSync(src);
   for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(src, f), text);
-  if (files['package.json']) execFileSync(npm, ['install', '--package-lock-only', '--offline', '--no-audit', '--no-fund'], { cwd: src, stdio: 'ignore' });
+  if (files['package.json']) execFileSync(npm, ['install', '--package-lock-only', '--offline', '--no-audit', '--no-fund'], { cwd: src, stdio: 'ignore', shell: win });
   G(tmp, 'init', '--quiet', '--bare', bare);
   G(src, 'init', '--quiet', '-b', 'main'); G(src, 'add', '-A');
   G(src, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '-m', 'project');
@@ -54,7 +54,7 @@ function project(name, files) {
   // (What went wrong before: a plain npm ci in production mode leaves morshed out.)
   const plain = path.join(tmp, 'plain');
   G(tmp, 'clone', '--quiet', bare, plain);
-  spawnSync(npm, ['ci', '--no-audit', '--no-fund'], { cwd: plain, stdio: 'ignore' });
+  spawnSync(npm, ['ci', '--no-audit', '--no-fund'], { cwd: plain, stdio: 'ignore', shell: win });
   assert.ok(!fs.existsSync(path.join(plain, 'node_modules', 'morshed')), 'plain npm ci in production mode should leave morshed out (else this test proves nothing)');
   let logs = [];
   let wc = GS.clone({ repo: bare, base: 'main', workdir: path.join(tmp, 'wc1'), log: (m) => logs.push(m) });
