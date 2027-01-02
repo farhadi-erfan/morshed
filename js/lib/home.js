@@ -162,7 +162,9 @@ function serveHome({ port = 8800, host = '127.0.0.1', log = console.log, nodeEnv
     fs.createReadStream(f).pipe(res);
   };
   const proxy = (req, res, at) => {
-    const up = http.request({ host: '127.0.0.1', port: at, method: req.method, path: req.url, headers: { ...req.headers, host: `127.0.0.1:${at}` } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    // Our own page's requests stay the studio's own there; another site's keep their origin, and are refused.
+    const own = req.headers.origin && req.headers.origin === `http://${req.headers.host}`;
+    const up = http.request({ host: '127.0.0.1', port: at, method: req.method, path: req.url, headers: { ...req.headers, host: `127.0.0.1:${at}`, ...(own ? { origin: `http://127.0.0.1:${at}` } : {}) } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
     up.on('error', (e) => { if (!res.headersSent) { res.writeHead(502, { 'Content-Type': 'text/plain' }); res.end(`the project's studio isn't answering: ${e.message}`); } else res.destroy(); });
     req.pipe(up);
     res.on('close', () => up.destroy());

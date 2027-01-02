@@ -73,6 +73,21 @@ fs.writeFileSync(path.join(tmp, 'morshed.project.json'), JSON.stringify({ 'morsh
     assert.strictEqual(JSON.parse((await req('GET', '/studio/agent')).text).wake.can.label, 'Claude Code');
     await sleep(900);
   } finally { s.kill(); }
+  // In the app the page is one address and the project's studio another: its own button works there too, another site's doesn't.
+  process.env.MORSHED_CONFIG_DIR = path.join(tmp, 'settings');
+  const id = require('../js/lib/home').add(tmp); require('../js/lib/home').close();
+  await until(() => W.last(tmp).state !== 'running');
+  const app = spawn(process.execPath, [RK, 'home', '--port', String(port + 1)], { cwd: tmp, env: process.env, stdio: 'ignore' });
+  const ask = (headers) => fetch(`http://127.0.0.1:${port + 1}/p/${id}/studio/agent/wake`, { method: 'POST', body: '{}', headers });
+  try {
+    for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${port + 1}/`); break; } catch (e) { if (i > 80) throw e; await sleep(100); } }
+    assert.strictEqual((await ask({ Origin: 'https://evil.example' })).status, 403);
+    const r = await ask({ Origin: `http://127.0.0.1:${port + 1}` }); assert.strictEqual(r.status, 200, await r.clone().text());
+    assert.strictEqual((await r.json()).label, 'Claude Code');
+    await until(() => W.last(tmp).state !== 'running');
+  } finally { app.kill(); }
+  // Codex may use Morshed's tools without asking: nobody is there to answer.
+  assert.ok(W.command(tmp, 'codex').args.includes('mcp_servers.morshed.default_tools_approval_mode="approve"'));
   await sleep(200);
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('agent wake ok');
