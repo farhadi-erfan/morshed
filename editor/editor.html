@@ -270,6 +270,29 @@ function drawRef() {
 }
 
 // The stage behind the parts: the theme's stage setting (a checker as a pattern).
+// The assistant's edits are played here (agent-pointer.js): the pieces as they stand, and
+// this layout moving from how they stood before to how they are now.
+window.partsPose = () => (window.MORSHED_READY && !dirty && !SE ? { ch, at: layout.map((e) => ({ f: file(e), x: e[1], y: e[2], s: [...scl(e)], r: e[4] })), view: JSON.stringify(view) } : null);
+window.playParts = (was, ms) => {
+  if (!was || was.ch !== ch || dirty || SE) return 0;
+  const seen = {}, old = {}; for (const o of was.at) { const n = seen[o.f] = (seen[o.f] || 0) + 1; old[`${o.f}#${n}`] = o; }
+  const now = {}, moves = [];
+  for (const e of layout) {
+    const n = now[file(e)] = (now[file(e)] || 0) + 1, o = old[`${file(e)}#${n}`], s = [...scl(e)];
+    if (o && (Math.abs(o.x - e[1]) + Math.abs(o.y - e[2]) > 0.5 || Math.abs(o.s[0] - s[0]) + Math.abs(o.s[1] - s[1]) > 0.002 || Math.abs(o.r - e[4]) > 0.2)) moves.push({ e, o, end: e.slice(), s });
+  }
+  if (!moves.length) return 0;
+  const t0 = performance.now(), back = () => { for (const m of moves) m.end.forEach((v, i) => { m.e[i] = v; }); };
+  let stop = false; cv.addEventListener('pointerdown', () => { stop = true; back(); }, { once: true, capture: true });
+  const step = () => {
+    if (stop) return;
+    const t = Math.min(1, (performance.now() - t0) / ms), k = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2, mix = (a, b) => a + (b - a) * k;
+    for (const { e, o, end, s } of moves) { e[1] = mix(o.x, end[1]); e[2] = mix(o.y, end[2]); e[3] = [mix(o.s[0], s[0]), mix(o.s[1], s[1])]; e[4] = mix(o.r, end[4]); }
+    if (t >= 1) { back(); draw(); } else { draw(); requestAnimationFrame(step); }
+  };
+  step();
+  return moves.length;
+};
 let checker = null;
 function stageFill(c) {
   if (MorshedTheme.stage !== 'checker') return MorshedTheme.color('--stage');

@@ -51,6 +51,7 @@ function ofCommand(cmd, args) {
   if (cmd === 'parts') at.part = rest[0] === 'expressions' ? null : rest[1] || null;
   if (cmd === 'rig') { if (rest[0] === 'view') { at.tab = 'parts'; at.view = rest[2] || null; } else at.part = rest[1] || null; }
   if (cmd === 'anim' && !['inputs', 'limbs'].includes(rest[0])) { at.state = rest[1] || null; at.part = rest[2] || null; }
+  at.args = [...rest, ...Object.entries(opt).flatMap(([k, v]) => (k === 'config' ? [] : v === true ? [`--${k}`] : [`--${k}`, String(v)]))].slice(0, 14).map((x) => String(x).slice(0, 80));
   return at;
 }
 

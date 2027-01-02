@@ -113,6 +113,21 @@ async function gateWait(root, config, tool, args, ms = 45000) {
   for (const end = Date.now() + ms; g.blocked && control(root).soft && Date.now() < end; waited = true) { await new Promise((ok) => setTimeout(ok, 300)); if (!control(root).paused || !control(root).soft) g = gate(root, config, tool, args); }
   return waited && g.changed ? NOT_MADE(g) : g;
 }
+// An open studio plays each edit where it happens (agent-pointer.js); the next one waits
+// for that, so the person can follow them one by one. It never waits long: a studio that's
+// closed, hidden or set to Instant doesn't hold anything up.
+const PLAY_MS = 7000;
+function toPlay(root) {
+  try {
+    const p = ST.get(root, 'agent.pace'), l = ST.get(root, LAST), now = Date.now();
+    return !!(p && p.on && now - p.at < 15000 && l && l.write && l.ok && now - l.at < PLAY_MS && !((p.played || 0) >= l.at - 400) && !control(root).paused);
+  } catch (e) { return false; }
+}
+async function watched(root) { while (toPlay(root)) await new Promise((ok) => setTimeout(ok, 120)); }
+function watchedCommand(root) { while (toPlay(root)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120); }
+// From the studio: {on, played?}: whether it plays edits just now, and up to which one it has.
+function pace(root, { on, played } = {}) { ST.change(root, 'agent.pace', (p) => ({ on: !!on, at: Date.now(), played: Math.max((p && p.played) || 0, +played || 0) }), {}); }
+
 // The same for a command, which runs straight through.
 function gateCommand(root, config, ms = 90000) {
   const ask = () => gate(root, config, 'morshed_command', {});
@@ -129,10 +144,12 @@ function recordCommand(root, cmd, at, args) {
 function record(root, tool, args, ok) {
   // Only edits: reads and the bridge's task polling don't count as working.
   if (!isWrite(tool, args)) return;
-  const a = (args && args.args) || [];
+  const a = (args && args.args) || [], at = Date.now();
+  // Every edit, for the studio to play one after the other (agent.last is only the newest).
+  if (ok && !/^morshed_(generate|agent_)/.test(tool)) try { ST.logAdd(root, { at, type: 'did', tool, character: typeof args.character === 'string' ? args.character : null, target: typeof args.target === 'string' ? args.target : null, args: a.slice(0, 14).map((x) => String(x).slice(0, 80)), by: 'mcp' }); } catch (e) { /* read-only */ }
   try {
     ST.set(root, LAST, {
-      at: Date.now(), tool, write: isWrite(tool, args), ok,
+      at, tool, write: isWrite(tool, args), ok,
       character: args && typeof args.character === 'string' ? args.character : (tool === 'morshed_new_character' || tool === 'morshed_import') && args && typeof args.name === 'string' ? args.name.toLowerCase() : null,
       target: args && typeof args.target === 'string' ? args.target : null,
       args: a.slice(0, 8).map((x) => String(x).slice(0, 80)),
@@ -140,4 +157,4 @@ function record(root, tool, args, ok) {
   } catch (e) { /* a read-only project: no live view */ }
 }
 
-module.exports = { isWrite, watchedFiles, control, setPaused, status, gate, gateWait, gateCommand, record, recordCommand, ACTIVE_MS };
+module.exports = { pace, watched, watchedCommand, isWrite, watchedFiles, control, setPaused, status, gate, gateWait, gateCommand, record, recordCommand, ACTIVE_MS };

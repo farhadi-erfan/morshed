@@ -767,6 +767,7 @@ else if (!process.env.MORSHED_INSIDE) {
     theirs = P.byAgent() && fs.existsSync(config) && P.edits(cmd, args.slice(1));
     if (fs.existsSync(config) && P.edits(cmd, args.slice(1))) require('../js/lib/unplanned').commandStarts(path.dirname(config));
     if (theirs) {
+      require('../js/lib/agentlive').watchedCommand(path.dirname(config));
       const g = require('../js/lib/agentlive').gateCommand(path.dirname(config), config);
       if (g.blocked) { console.error(g.blocked); process.exit(1); }
       if (g.note) console.error(g.note);

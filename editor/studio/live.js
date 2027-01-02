@@ -103,6 +103,7 @@ async function onLive(msg) {
     const behaviorFile = window.BV && BV.data && (BV.data.files.find((x) => x.id === BV.id) || {}).file;
     const notes = [];
     if (mine) {
+      AgentPointer.before(); // how it stood, for playing the change
       D = null;
       if (tab === 'rig' && !$('jSave').disabled) notes.push('the joints have unsaved changes here, so the Rig tab wasn\'t reloaded: saving keeps yours over the new ones; reload the page to take the new ones');
       else if (tab === 'rig' || tab === 'animate') await show(tab);
@@ -131,6 +132,8 @@ async function onChange(c) {
     if (typeof AREA !== 'undefined' && (AREA !== 'any' || $('asst').hidden)) toast(`Your agent: ${c.text.slice(0, 120)}`);
     return;
   }
+  // An edit of the agent's: played where it happens, one after the other.
+  if (c.type === 'did') { if (!(AGL && AGL.paused)) { const at = pointAt(c); if (at) await AgentPointer.play({ ...at, at: c.at }); } return; }
   // Something no tool could do, or changed by hand: it waits for you in the Project tab.
   if (c.type === 'unplanned') {
     if (UNPLANNED_DRAW && tab === 'project') UNPLANNED_DRAW();
@@ -139,7 +142,7 @@ async function onChange(c) {
   }
   // The agent moves the studio to what it works on (morshed_agent_show).
   if (c.type === 'show') {
-    if (!(AGL && AGL.paused)) AgentPointer.point(c);
+    if (!(AGL && AGL.paused)) { if (c.args || c.mark || c.words) await AgentPointer.play(c); else AgentPointer.point(c); }
     if (c.by === 'mcp') { if (follow) await agentShow(c); return; }
     if (AGL && AGL.paused) return;
     const busy = busyHere();

@@ -156,7 +156,7 @@
 
   <section class="tab" id="tab-scenarios"><iframe id="scFrame" title="Scenarios: characters on a timeline"></iframe></section>
   <aside id="asst" class="dock" hidden aria-label="Assistant">
-    <div class="wbar"><span class="wtitle">✦ Assistant</span><button class="b" type="button" id="asstEffort"></button><button class="wx" type="button" id="asstClose" aria-label="Close the assistant" title="Close (Esc)">×</button></div>
+    <div class="wbar"><span class="wtitle">✦ Assistant</span><label class="asst-pace" title="How its edits are shown to you: one at a time where they happen, or all at once">Show edits <select id="asstPace" aria-label="How the assistant's edits are shown"><option value="slow">Slowly</option><option value="normal">As it works</option><option value="instant">At once</option></select></label><button class="b" type="button" id="asstEffort"></button><button class="wx" type="button" id="asstClose" aria-label="Close the assistant" title="Close (Esc)">×</button></div>
     <div class="seg asst-areas" role="tablist" aria-label="What to work on">
       <button data-area="any" role="tab" id="areaAny" title="The whole project: new characters, images, parts, animation, behavior and scenarios">Everything</button><button data-area="generate" role="tab" title="Images and ideas for the character you're on">Generate</button><button data-area="parts" role="tab" title="Parts: move, recolour, redraw, split, new parts and expressions">Parts</button><button data-area="animate" role="tab" title="Animations, keys and inputs">Animate</button><button data-area="behavior" role="tab" title="The behavior graph">Behavior</button>
     </div>

@@ -39,7 +39,7 @@ if (!pw) { console.log('agent pointer: skipped (run `morshed render --setup` to 
     };
     await page.evaluate(() => pickByName('pip', 'behavior'));
     did('morshed_parts', 'pip', 'label', 'head', 'Head');
-    const a = await see('drawing', 'a part', '#partsFrame');
+    const a = await see('naming', 'a part', '#partsFrame');
     const want = await page.evaluate(() => { const f = $('partsFrame'), r = f.getBoundingClientRect(), p = f.contentWindow.partPoint('head'); return { x: r.left + p.x, y: r.top + p.y }; });
     assert.ok(Math.hypot(a.x - want.x, a.y - want.y) < 4, `on the head: ${JSON.stringify([a, want])}`);
     did('morshed_rig', 'pip', 'pivot', 'head', '1', '2'); await see('joint', 'a joint', '#jHold .p-head');
@@ -53,11 +53,11 @@ if (!pw) { console.log('agent pointer: skipped (run `morshed render --setup` to 
     // You're busy somewhere else (going there would pause it): it points at the tab, and lets clicks through.
     await page.evaluate(async () => { TOUCHED = Date.now() + 5000; await show('project'); });
     did('morshed_parts', 'pip', 'label', 'head', 'Head');
-    await see('drawing', 'work in another tab', '[data-tab="parts"]');
+    await see('naming', 'work in another tab', '[data-tab="parts"]');
     await page.evaluate(async () => { TOUCHED = Date.now() + 5000; await show('parts'); });
     did('morshed_parts', 'bob', 'label', 'head', 'Head'); await see('(Bob)', 'work on another character', '#char');
     // Paused: gone.
-    await page.evaluate(() => pickByName('pip', 'parts')); did('morshed_parts', 'pip', 'label', 'head', 'Head'); await see('drawing', 'again');
+    await page.evaluate(() => pickByName('pip', 'parts')); did('morshed_parts', 'pip', 'label', 'head', 'Head'); await see('naming', 'again');
     await page.evaluate(() => agentToggle());
     await page.waitForFunction(() => !document.getElementById('agentPointer').classList.contains('on'), null, { timeout: 3000 });
     console.log('agent pointer: ok');
