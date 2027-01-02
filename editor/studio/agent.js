@@ -43,7 +43,7 @@ function agentWhat(l) {
 // Where the assistant's pointer goes for a tool call.
 function pointAt(l) {
   const a = l.args || [], word = (v) => (v && !String(v).startsWith('-') ? v : null), character = l.character || l.target || null;
-  const t = { ...TOOL_TAB, morshed_scenario: 'scenarios', morshed_assets: 'assets', morshed_project: 'project', morshed_generate: 'generate', morshed_source: 'generate', morshed_reference: 'parts', morshed_new_character: 'parts', morshed_import: 'parts' }[l.tool];
+  const t = { ...TOOL_TAB, morshed_scenario: 'scenarios', morshed_assets: 'assets', morshed_moodboard: 'moodboard', morshed_project: 'project', morshed_generate: 'generate', morshed_source: 'generate', morshed_reference: 'parts', morshed_new_character: 'parts', morshed_import: 'parts' }[l.tool];
   if (!t || t === 'generate') return null; // pictures say more in their own change
   return { tab: l.tool === 'morshed_rig' && a[0] === 'view' ? 'parts' : t, character, by: 'mcp', ...(t === 'animate' ? { state: word(a[1]), part: word(a[2]) } : (t === 'parts' || t === 'rig') && a[0] !== 'view' ? { part: word(a[1]) } : {}), args: a };
 }
@@ -78,7 +78,7 @@ async function agentLive(a) {
 let MISSED = null; // the latest place it worked that the studio didn't go to
 function missed(place) { if (place && place.tab) { MISSED = { ...place, seen: Date.now() }; backButton(); } }
 function backButton() {
-  const m = MISSED, whole = m && ['scenarios', 'assets', 'project'].includes(m.tab);
+  const m = MISSED, whole = m && ['scenarios', 'assets', 'moodboard', 'project'].includes(m.tab);
   if (m && (Date.now() - m.seen > 120000 || (m.tab === tab && (whole || !m.character || (cur && (cur.name === m.character || cur.dir === m.character)))))) MISSED = null;
   $('agentBack').hidden = !MISSED || !!(AGL && AGL.paused);
 }
@@ -188,7 +188,7 @@ setInterval(() => {
   if (left <= 0) agentAnswer('resume');
 }, 500);
 addEventListener('pagehide', () => { if (HOLDING) navigator.sendBeacon(U('/studio/agent/resume')); });
-const TAB_WORDS = { animate: 'Animate', parts: 'Parts', rig: 'Rig', behavior: 'Behavior', scenarios: 'Scenarios', assets: 'Assets', project: 'Project', generate: 'Generate', build: 'Build' };
+const TAB_WORDS = { animate: 'Animate', parts: 'Parts', rig: 'Rig', behavior: 'Behavior', scenarios: 'Scenarios', assets: 'Assets', moodboard: 'Moodboard', project: 'Project', generate: 'Generate', build: 'Build' };
 const placeWords = (c) => (c.scenario ? 'A scenario' : c.character ? charLabel(c.character) : 'The project');
 // The Generate tab with its latest pictures, a run of them opened big ('last': the newest).
 async function genShow(run) {
@@ -203,7 +203,7 @@ async function genShow(run) {
 // Go where the agent says: tab, character, state, view, part, or a scenario.
 async function agentShow(c) {
   const who0 = c.by === 'mcp' ? 'Your agent opened' : 'Following the latest edit:', tell = c.by === 'mcp' ? say : toast;
-  if (c.tab === 'scenarios' || c.tab === 'assets' || c.tab === 'project') {
+  if (c.tab === 'scenarios' || c.tab === 'assets' || c.tab === 'moodboard' || c.tab === 'project') {
     if (tab !== c.tab || c.tab === 'project') await show(c.tab);
     if (c.tab === 'scenarios' && c.scenario) {
       const f = $('scFrame');

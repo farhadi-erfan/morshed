@@ -67,7 +67,7 @@ async function boot() {
   const [want, wantTab] = decodeURIComponent(location.hash.slice(1)).split('@');
   const c = chars.find((x) => x.dir === want || x.name === want) || chars[0];
   $('char').value = c.dir;
-  tab = EARLY || (['assets', 'generate', 'parts', 'rig', 'animate', 'behavior'].includes(wantTab) ? wantTab : 'generate');
+  tab = EARLY || (['moodboard', 'assets', 'generate', 'parts', 'rig', 'animate', 'behavior'].includes(wantTab) ? wantTab : 'generate');
   await pick(c);
 }
 async function pick(c) {
@@ -119,6 +119,8 @@ async function show(name) {
   if (!$('asst').hidden && AREA_OF[name] && AREA !== 'any' && AREA !== AREA_OF[name]) setArea(AREA_OF[name], { focus: false, follow: false });
   if (name === 'generate') return say('');
   if (name === 'project') { projectTab(); return say(''); }
+  moodAbout();
+  if (name === 'moodboard') { say(''); return moodboardTab(); }
   if (name === 'assets') { say(''); return assetsTab(); }
   if (name === 'parts') { partsTab(); if (seenView()) partsView(seenView()); return say(''); }
   if (name === 'behavior') return behaviorTab();

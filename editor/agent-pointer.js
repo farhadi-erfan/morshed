@@ -73,6 +73,7 @@ const AgentPointer = (() => {
       return spot(m, [f]);
     },
     assets: () => spot($('asGrid')) || spot($('tab-assets')),
+    moodboard: () => spot(place.picture && $('mbGrid') && $('mbGrid').querySelector(`[data-id="${CSS.escape(place.picture)}"]`)) || spot($('mbGrid')) || spot($('tab-moodboard')),
     project: () => spot($('pjPage')),
   };
   const elsewhere = () => (place.character && cur && place.character !== cur.name ? 'character' : place.tab !== tab ? 'tab' : '');
@@ -92,7 +93,7 @@ const AgentPointer = (() => {
       parts: `${verb()} ${part || who || 'parts'}`, rig: `setting ${part ? `${part}'s joint` : 'joints'}`,
       animate: `${verb()} ${[state, part].filter(Boolean).join(': ') || who}`, behavior: 'editing the behavior',
       generate: place.making ? `making ${place.making > 1 ? `${place.making} pictures` : 'a picture'}` : 'working on pictures',
-      scenarios: 'editing the scenario', assets: 'sorting assets', project: 'changing settings',
+      scenarios: 'editing the scenario', assets: 'sorting assets', moodboard: 'collecting pictures', project: 'changing settings',
     }[place.tab] || 'working';
     const name = place.by === 'mcp' || place.agent ? 'Assistant' : place.by === 'cli' ? 'Command' : 'Outside edit';
     return `${name}: ${what}${far === 'character' && !what.includes(who) ? ` (${who})` : ''}`;

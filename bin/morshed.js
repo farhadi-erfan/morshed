@@ -23,6 +23,9 @@ const HELP = `morshed - vector characters drawn in code, animated as SVG (Rive: 
                              scenarios: several characters on one stage on a timeline
                              (scenarios/<name>.json), like a video editor's sequences;
                              export a standalone page or a video. morshed scenario --help
+  morshed moodboard [list] | add <picture or link>… | note | order | use | remove
+                             the pictures the project takes its look from, shared by
+                             every character. morshed moodboard --help
   morshed assets [words…] [--kind k] [--tag t] | show | add <file> | tag <asset> <tag>…
                  | set <asset> --kind backdrop --of pip | prop <name> [--from <picture>] | rm
                              everything the project can put on a stage (characters, props,
@@ -934,6 +937,13 @@ try {
   }
   else if (cmd === 'scenario' || cmd === 'scenarios') {
     require('../js/lib/scenario').cmd(cmd === 'scenarios' && !args[1] ? ['list', ...args.slice(1)] : args.slice(1)).catch((e) => { console.error('morshed:', e.message); process.exit(1); });
+  }
+  else if (cmd === 'moodboard') {
+    const cf = path.resolve(opt('--config') || require('../js/lib/oldname').config('.'));
+    require('../js/lib/moodboard').run(cf, args.slice(1)).then((r) => {
+      if (r.did) require('../js/lib/actions').record(path.dirname(cf), { type: 'moodboard', ...r.did, by: 'cli' });
+      console.log(args.includes('--json') && r.data ? JSON.stringify(r.data, null, 2) : r.text);
+    }).catch((e) => { console.error('morshed:', e.message); process.exit(1); });
   }
   else if (cmd === 'assets' || cmd === 'asset') {
     try { require('../js/lib/assets').cmd(args.slice(1)); } catch (e) { console.error('morshed:', e.message); process.exit(1); }
