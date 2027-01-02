@@ -407,7 +407,7 @@ function choose(dir, pick) {
     if (!g || !g.files[+m[2] - 1]) throw new Error(`no such choice "${pick}": use image, frame:<index> or <generation>:<n>, e.g. g1:2`);
     base = { from: 'generation', generation: g.id, n: +m[2], file: g.files[+m[2] - 1] };
   }
-  s.base = base;
+  s.base = { ...base, at: new Date().toISOString() }; // when: pictures made after it are still to be looked at
   write(dir, s);
   return base;
 }

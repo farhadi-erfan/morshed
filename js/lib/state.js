@@ -48,6 +48,7 @@ const DEPTH = new Map(); // open database -> inside a transaction (on)
 // Working state is this computer's: .morshed/state.db in the project's folder (a
 // project file's is in its working copy). Opening a project must not change
 // what git sees, so an agent's heartbeat, its tasks and the change log stay here.
+const KNOWN = new Set(); // the projects opened by this run
 const fileOf = (root) => path.join(require('./oldname').state(path.resolve(root)), 'state.db');
 // What belongs to the project itself goes along with a project kept as one
 // file: the saved versions and the chat (KEEP_KEYS) are in that file, in
@@ -94,6 +95,8 @@ function db(root) {
   // Someone removed .morshed/ while it was open: start a fresh file, as another process would.
   if (d && !DEPTH.get(d) && !fs.existsSync(f)) { try { d.close(); } catch (e) { /* gone */ } DBS.delete(key); d = null; }
   if (d) return d;
+  if (KNOWN.has(key) && !fs.existsSync(key)) throw new Error(require('./here').SAYS); // not made again where it was
+  KNOWN.add(key);
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const DB = sqlite();
   d = new DB(f);

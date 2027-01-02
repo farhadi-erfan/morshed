@@ -97,28 +97,39 @@ function copiesDb(file) {
   COPIES.set(f, db);
   return db;
 }
-function seen(p, folder) {
-  const db = copiesDb(p.file);
+// A folder inside the project goes by its place in it, so moving or copying the project
+// changes nothing. (Notes from before that, kept by the whole path, are taken over once.)
+function keyOf(p, folder) {
+  const rel = path.relative(path.dirname(path.resolve(p.file)), folder);
+  return !rel || rel.startsWith('..') || path.isAbsolute(rel) ? folder : `./${rel.split(path.sep).join('/')}`;
+}
+function seen(p, at) {
+  const db = copiesDb(p.file), folder = keyOf(p, at);
+  if (folder !== at && !db.prepare('SELECT 1 FROM copies WHERE folder = ? LIMIT 1').get(folder)) {
+    const old = db.prepare('SELECT DISTINCT folder FROM copies').all().map((r) => r.folder).filter((f) => f === at || (path.isAbsolute(f) && f.split(path.sep).join('/').endsWith(folder.slice(1))));
+    const from = old.includes(at) ? at : old.length === 1 ? old[0] : null;
+    if (from) db.prepare('UPDATE copies SET folder = ? WHERE folder = ?').run(folder, from);
+  }
   let rows = db.prepare('SELECT path, rev, hash, ehash FROM copies WHERE folder = ?').all(folder);
   // Notes from before they moved out of the project file: taken once, then dropped from it.
   if (!rows.length) {
     let old = [];
-    try { old = p.db.prepare('SELECT path, rev, hash FROM copies WHERE folder = ?').all(folder); } catch (e) { /* none */ }
+    try { old = p.db.prepare('SELECT path, rev, hash FROM copies WHERE folder = ?').all(at); } catch (e) { /* none */ }
     if (old.length) {
       const now = new Map(p.list().map((e) => [e.path, e]));
-      for (const r of old) { const e = now.get(r.path); mark(p, folder, r.path, r.rev, r.hash, e && e.rev === r.rev ? e.hash : null); }
-      try { p.db.prepare('DELETE FROM copies WHERE folder = ?').run(folder); } catch (e) { /* read-only */ }
+      for (const r of old) { const e = now.get(r.path); mark(p, at, r.path, r.rev, r.hash, e && e.rev === r.rev ? e.hash : null); }
+      try { p.db.prepare('DELETE FROM copies WHERE folder = ?').run(at); } catch (e) { /* read-only */ }
       rows = db.prepare('SELECT path, rev, hash, ehash FROM copies WHERE folder = ?').all(folder);
     }
   }
   return new Map(rows.map((r) => [r.path, { rev: r.rev, hash: r.hash, ehash: r.ehash }]));
 }
-function mark(p, folder, rel, rev, hash, ehash = null) {
-  const db = copiesDb(p.file);
+function mark(p, at, rel, rev, hash, ehash = null) {
+  const db = copiesDb(p.file), folder = keyOf(p, at);
   if (rev == null) db.prepare('DELETE FROM copies WHERE folder = ? AND path = ?').run(folder, rel);
   else db.prepare('INSERT INTO copies(folder, path, rev, hash, ehash) VALUES(?, ?, ?, ?, ?) ON CONFLICT(folder, path) DO UPDATE SET rev = excluded.rev, hash = excluded.hash, ehash = excluded.ehash').run(folder, rel, rev, hash, ehash);
 }
-function forget(p, folder) { copiesDb(p.file).prepare('DELETE FROM copies WHERE folder = ?').run(folder); }
+function forget(p, folder) { copiesDb(p.file).prepare('DELETE FROM copies WHERE folder = ?').run(keyOf(p, folder)); }
 // The same entry it was laid out from (a revision number alone can repeat on another git branch).
 const sameEntry = (w, e) => w && (w.ehash ? w.ehash === e.hash : w.rev === e.rev);
 function write(work, rel, buf) { const f = path.join(work, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); }

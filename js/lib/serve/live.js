@@ -117,7 +117,9 @@ function liveEvents(root, config, onChange, agentRoot = root) {
     last = watched();
   });
   let hereAt = 0;
+  const gone = require('../here').here(root);
   const tick = () => {
+    if (gone()) return; // serve.js says so
     if (Date.now() - hereAt > 8000) { hereAt = Date.now(); try { U.studioHere(agentRoot); } catch (e) { /* read-only */ } }
     const ch = A.since(agentRoot, logAt);
     logAt = ch.offset;
@@ -133,7 +135,7 @@ function liveEvents(root, config, onChange, agentRoot = root) {
     const { a, key } = agentNow();
     if (key !== agentKey) { agentKey = key; const msg = `data: ${JSON.stringify({ agent: a })}\n\n`; for (const res of clients) res.write(msg); }
   };
-  return (req, res) => {
+  const stream = (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write(': morshed live updates\n\n');
     res.write(`data: ${JSON.stringify({ hello: BOOT })}\n\n`); // which run of the studio's server this is
@@ -146,6 +148,8 @@ function liveEvents(root, config, onChange, agentRoot = root) {
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
     req.on('close', () => { clients.delete(res); clearInterval(ping); if (!clients.size) { clearInterval(timer); timer = null; } });
   };
+  stream.tell = (m) => { for (const res of clients) res.write(`data: ${JSON.stringify(m)}\n\n`); };
+  return stream;
 }
 
 // Who a save by the studio's server is by: a page's own, or an agent's that it only took in.

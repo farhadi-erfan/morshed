@@ -63,7 +63,8 @@ function open(file, name, { to } = {}) {
   const dir = path.resolve(to || path.join(require('./oldname').state(path.dirname(path.resolve(file))), 'files', name));
   if (fs.existsSync(stampFile(dir))) {
     const st = stampOf(dir);
-    if (st.prefix !== prefix || path.resolve(st.project) !== path.resolve(file)) throw new Error(`${dir} holds another files view (${st.character})`);
+    const moved = !path.relative(path.dirname(path.resolve(file)), dir).startsWith('..'); // inside this project: it was moved with it
+    if (st.prefix !== prefix || (path.resolve(st.project) !== path.resolve(file) && !moved)) throw new Error(`${dir} holds another files view (${st.character})`);
     if (changes(file, dir).changed.length) throw new Error(`${path.relative(process.cwd(), dir)} has unsaved changes: save them (morshed files save) or close it with --force first`);
   } else if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw new Error(`${dir} isn't empty: pick another folder with --to`);
   fs.mkdirSync(dir, { recursive: true });
@@ -168,7 +169,24 @@ function save(file, dir, { by = 'files', build = true } = {}) {
     });
   } finally { p.close(); }
   W.sync(file, { by }); // the working copy (studio, builds) follows
+  if (build && out.saved.length + out.merged.length + out.removed.length) follow(file, c.character, out, by);
   return out;
+}
+
+// What was saved shows at once: a changed drawing is drawn again and the character is built,
+// before the answer, so an open studio has the new picture when it's told.
+function follow(file, name, out, by) {
+  const config = require('./oldname').config(W.workOf(file)), cfg = require('./config').load(config);
+  const ch = cfg.characters.find((x) => x.name === name); if (!ch) return;
+  const RD = require('./redraw');
+  if (out.drew && RD.stale(ch)) {
+    const r = RD.redraw(ch, { cfg });
+    if (!r.ok) { out.after = `saved, but it couldn't be drawn again: ${r.error}`; return; }
+    out.redrawn = true; out.renamed = r.renamed;
+  }
+  const b = require('./freshen').buildNow(config, [name]);
+  W.sync(file, { by });
+  if (b) out.after = `saved, but ${name} couldn't be built: ${b}`; else out.built = true;
 }
 
 function close(file, dir, { force = false } = {}) {
@@ -204,7 +222,11 @@ function run(file, argv, { by = 'files', to, build = true, force = false } = {})
     if (r.problems.length) return { data: r, failed: true, text: `Nothing saved:\n${r.problems.map((x) => `  ${x}`).join('\n')}` };
     const n = r.saved.length + r.merged.length + r.removed.length;
     const lines = [n ? `saved ${n} change${n === 1 ? '' : 's'} into ${path.basename(file)}${r.merged.length ? ` (${r.merged.length} merged with newer edits: the folder has the result)` : ''}` : 'nothing to save'];
-    if (r.drew && n) lines.push(`the drawing changed: morshed draw ${r.character || ''} (or From drawing in the studio) redraws its parts from it`.replace('  ', ' '));
+    if (r.redrawn) lines.push(`${r.character} is drawn again from it; parts edited by hand keep their edits`);
+    for (const x of r.renamed || []) lines.push(`  the drawing's "${x.to}" looks like its old "${x.from}" (${x.uses.join(', ')}): morshed parts ${r.character} relink ${x.from} ${x.to} keeps them`);
+    if (r.built) lines.push(`${r.character} is built`);
+    if (r.after) lines.push(r.after);
+    if (r.drew && n && !build) lines.push(`the drawing changed: morshed draw ${r.character} draws its parts again from it`);
     for (const c of r.clashes) lines.push(`not saved: ${c.message.replace(/ Load it again and redo the edit\.?$/, '')}. To start from the project's version: morshed files close --force, then open it again, and redo the edit.`.replace('..', '.'));
     return { data: r, failed: !!r.clashes.length, text: lines.join('\n') };
   }

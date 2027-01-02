@@ -27,6 +27,7 @@ function liveUpdates() {
       // Edits can come faster than the page draws them: changed files that are still
       // waiting join into one reload, and of the places to go only the last is gone to.
       let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.gone) { es.close(); return movedAway(m.gone); }
       if (m.hello) {
         // Connected. Another run of the server (it was restarted, maybe with a newer morshed): the page starts again too.
         if (boot && boot !== m.hello) { boot = m.hello; missed = 0; return startAgain(); }
@@ -58,6 +59,11 @@ function liveUpdates() {
 }
 // The page again, at the same character and tab. Only work it would lose holds it back:
 // unsaved changes, or something typed in an open window; an open window alone doesn't.
+// The project's folder isn't there any more: said once, over everything, so nothing more is changed here.
+function movedAway(text) {
+  const d = document.createElement('p'); d.textContent = text;
+  UI.win({ title: 'This project moved', body: d, buttons: [{ label: window.MORSHED_HOME ? 'Your projects' : 'OK', value: true, primary: true }] }).then(() => { if (window.MORSHED_HOME) location.href = window.MORSHED_HOME; });
+}
 function startAgain() {
   const typed = (d) => [...d.querySelectorAll('input, textarea')].some((x) => (x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked : x.type !== 'color' && x.type !== 'range' && x.type !== 'file' && x.value !== x.defaultValue));
   const go = () => { if (unsavedHere() || [...document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]')].some(typed)) return false; location.reload(); return true; };

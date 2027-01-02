@@ -58,7 +58,7 @@ assert.match(rk(proj, 'files', 'status'), /nothing changed/);
 fs.writeFileSync(drawF + '.bak', 'x');
 assert.match(rk(proj, 'files', 'status'), /nothing changed/);
 
-// A good edit: checked (the build in a throwaway copy leaves the project's build folder alone) and saved.
+// A good edit: checked (first in a throwaway copy), saved and built.
 const rig = JSON.parse(rig0);
 rig.name = 'pip';
 rig.box = rig.box || {};
@@ -66,9 +66,9 @@ const note = { ...rig, notes: 'from the files view' };
 fs.writeFileSync(rigF, JSON.stringify(note, null, 2));
 assert.match(rk(proj, 'files', 'status'), /changed\s+pip\.rig\.json/);
 const built = path.join(proj, 'morshed-build');
-const before = fs.existsSync(built) ? fs.readdirSync(built).join() : '';
+assert.ok(!fs.existsSync(built) || !fs.readdirSync(built).join(), 'the refused ones were only built in a throwaway copy');
 assert.match(rk(proj, 'files', 'save'), /saved 1 change into pip\.barare/);
-assert.strictEqual(fs.existsSync(built) ? fs.readdirSync(built).join() : '', before, 'the check built in a throwaway copy');
+assert.ok(/pip\.morshed\.js/.test(fs.readdirSync(built).join()), 'and built');
 assert.strictEqual(JSON.parse(inFile('characters/pip/pip.rig.json')).notes, 'from the files view');
 assert.strictEqual(JSON.parse(fs.readFileSync(path.join(WC.workOf(file), 'characters/pip/pip.rig.json'), 'utf8')).notes, 'from the files view', 'the working copy follows');
 

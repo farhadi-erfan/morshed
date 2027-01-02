@@ -57,6 +57,7 @@ async function projectName(j) {
   $('projBtn').title = (full ? full + ': p' : 'P') + 'roject settings: the assistant and image keys, the views every character is drawn in, and the characters';
   return j;
 }
+let EARLY = null;
 async function boot() {
   aiStatus();
   await loadChars();
@@ -66,7 +67,7 @@ async function boot() {
   const [want, wantTab] = decodeURIComponent(location.hash.slice(1)).split('@');
   const c = chars.find((x) => x.dir === want || x.name === want) || chars[0];
   $('char').value = c.dir;
-  tab = ['assets', 'generate', 'parts', 'rig', 'animate', 'behavior'].includes(wantTab) ? wantTab : 'generate';
+  tab = EARLY || (['assets', 'generate', 'parts', 'rig', 'animate', 'behavior'].includes(wantTab) ? wantTab : 'generate');
   await pick(c);
 }
 async function pick(c) {
@@ -109,6 +110,7 @@ function partsTab() {
 }
 async function show(name) {
   if (!$('tab-' + name)) return; // a tab that's gone (an old link, an older agent)
+  if (!cur) { EARLY = name; return; } // clicked before the characters are in: opened by boot
   tab = name;
   history.replaceState(null, '', `#${cur.dir}@${tab}`);
   document.querySelectorAll('nav button').forEach((b) => { b.classList.toggle('on', b.dataset.tab === name); if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
