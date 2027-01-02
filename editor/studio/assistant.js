@@ -101,9 +101,11 @@ const agentOn = () => !!(AI && AI.chat && AI.chat.kind === 'agent');
 async function asstOpen(area, { focus = true } = {}) {
   $('asst').hidden = false; $('asstBtn').setAttribute('aria-expanded', 'true');
   await setArea(area || AREA || 'any', { focus });
+  askCard();
 }
 function asstClose() {
   $('asst').hidden = true; $('asstBtn').setAttribute('aria-expanded', 'false');
+  askCard();
   $('asstBtn').focus();
 }
 // Enter sends; Shift+Enter starts a new line.
@@ -217,12 +219,49 @@ async function inScope(area, text) {
 // and in its area's tab; a connected agent may also do work itself with
 // morshed's tools, which the studio follows as it happens.
 const XCHAT = [];
+// A message written here. What you say answers the question that was open.
+function xAdd(m) {
+  const q = xOpen();
+  if (q && m.role === 'you') q.answered = m.text.slice(0, 200); else if (q && m.ask) q.answered = '\u2013';
+  m.id = m.id || 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); m.at = m.at || Date.now();
+  XCHAT.push(m); return m;
+}
+const xOpen = () => [...XCHAT].reverse().find((m) => m.ask && !m.answered) || null;
+// The conversation as it stands in the project: written in another window, or passed on from your agent's own chat.
+async function xSync() {
+  if (!xLoaded && cur) return; // loadChats brings it
+  let l; try { l = (await (await fetch(U('/studio/chats'))).json()).coordinator; } catch (e) { return; }
+  if (!Array.isArray(l)) return;
+  const mine = new Map(XCHAT.filter((m) => m.id).map((m) => [m.id, m])), here = new Set(l.map((m) => m.id));
+  // Messages this page is still adding to stay the ones it holds.
+  const all = l.map((m) => { const o = m.id && mine.get(m.id); if (!o) return m; if (m.answered) o.answered = m.answered; return o; }).concat(XCHAT.filter((m) => m.id && !here.has(m.id)));
+  XCHAT.splice(0, XCHAT.length, ...all); xHeader(false);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) xSync(); });
+window.addEventListener('focus', () => xSync());
+// A question waiting for you, in view while the chat isn't.
+function askCard() {
+  const q = xOpen(), old = $('askCard'), seen = !$('asst').hidden && AREA === 'any';
+  if (!q || seen || q.later) { if (old) old.remove(); return; }
+  if (old && old.dataset.id === q.id) return;
+  if (old) old.remove();
+  const d = document.createElement('div'); d.id = 'askCard'; d.dataset.id = q.id; d.setAttribute('role', 'status');
+  d.innerHTML = `<div class="ahead"><b>\u2726 The assistant asks</b><button class="b plain" type="button" aria-label="Later" title="Later: it stays in the assistant's chat">\u2715</button></div><p></p><div class="mpick"></div>`;
+  d.querySelector('p').textContent = q.text.length > 260 ? `${q.text.slice(0, 260)}\u2026` : q.text;
+  d.querySelector('.ahead button').onclick = () => { q.later = true; d.remove(); };
+  const row = d.querySelector('.mpick'), add = (t, run) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = t; b.onclick = run; row.append(b); };
+  for (const ch of q.choices || []) add(ch, () => xAnswer(ch));
+  add((q.choices || []).length ? 'Say something else\u2026' : 'Answer\u2026', () => asstOpen('any', { focus: true }));
+  document.body.append(d);
+}
+const xAnswer = (t) => { $('xChatIn').value = t; $('xChatSend').click(); };
 // The chats are kept in the project (source/chats.json per character, the
 // coordinator's in .morshed/), so a reload keeps them and Export carries them.
 let chatsLoaded = {}, chatsTimer = null, xLoaded = false;
 function saveChats() {
-  if (!cur || !chatsLoaded[cur.name]) return;
+  if (cur && !chatsLoaded[cur.name]) return;
   clearTimeout(chatsTimer);
+  if (!cur) { if (XCHAT.length) chatsTimer = setTimeout(() => fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ coordinator: XCHAT }) }).catch(() => {}), 400); return; }
   const name = cur.name, dir = cur.dir;
   chatsTimer = setTimeout(() => fetch(U('/studio/chats'), { method: 'POST', body: JSON.stringify({ character: name,
     areas: { animate: CHATS[name] || [], generate: GCHATS[dir] || [], parts: PCHATS[name] || [] }, coordinator: xLoaded ? XCHAT : undefined }) }).catch(() => {}), 400);
@@ -368,8 +407,9 @@ async function importCharacter(f, { open = true } = {}) {
     return null;
   } catch (e) { say(`Couldn't import ${f.name}: ${e.message || e}`, true); return null; }
 }
-function xHeader() {
-  saveChats();
+function xHeader(save = true) {
+  if (save) saveChats();
+  askCard();
   const c = AI && AI.chat;
   const agent = c && c.kind === 'agent';
   $('xChatWho').innerHTML = !c ? 'Nothing answers here yet. Connect your agent in the Project tab.' : agent ? `${esc(cap1(c.label.replace(/\s*\(.*\)$/, '')))} answers here. Only images cost money.` : c.ready ? `<b>${esc(c.label)}</b> answers here. Each message is a paid request.` : `It needs ${esc(keyWords(c.needs))} first (Project tab).`;
@@ -391,14 +431,15 @@ function xHeader() {
       }
       d.append(row);
     }
-    // The coordinator's question, answered with a click (the last message only),
+    // The coordinator's question, answered with a click while it's open,
     // always with a way to say something else first.
-    if (m === XCHAT[XCHAT.length - 1] && (m.choices || []).length) {
+    if (m.ask ? !m.answered : m === XCHAT[XCHAT.length - 1] && (m.choices || []).length) {
+      d.classList.add('asks');
       const row = document.createElement('div'); row.className = 'mpick';
-      for (const ch of m.choices) { const b = document.createElement('button'); b.className = 'b'; b.textContent = ch; b.onclick = () => { $('xChatIn').value = ch; $('xChatSend').click(); }; row.append(b); }
-      if (!m.choices.some((ch) => /^change something/i.test(ch))) { const b = document.createElement('button'); b.className = 'b'; b.textContent = 'Change something…'; b.title = 'Say what to change before going on'; b.onclick = () => { $('xChatIn').focus(); $('xChatIn').placeholder = 'What should change?'; }; row.append(b); }
-      d.append(row);
-    }
+      for (const ch of m.choices || []) { const b = document.createElement('button'); b.className = 'b'; b.textContent = ch; b.onclick = () => xAnswer(ch); row.append(b); }
+      if ((m.choices || []).length && !m.choices.some((ch) => /^change something/i.test(ch))) { const b = document.createElement('button'); b.className = 'b'; b.textContent = 'Change something\u2026'; b.title = 'Say what to change before going on'; b.onclick = () => { $('xChatIn').focus(); $('xChatIn').placeholder = 'What should change?'; }; row.append(b); }
+      if (row.firstChild) d.append(row);
+    } else if (m.ask && m.answered && m.answered !== '\u2013') { const n = document.createElement('div'); n.className = 'mnote answered'; n.textContent = `Answered: ${m.answered}`; d.append(n); }
     log.append(d);
   }
   log.scrollTop = log.scrollHeight;
@@ -417,7 +458,7 @@ $('xChatIn').onkeydown = (e) => sendKey(e, 'xChatSend');
 let TELL = { task: null, held: [] };
 async function tellWhileBusy(text) {
   const m = { role: 'you', text, character: cur ? cur.name : null };
-  XCHAT.push(m); $('xChatIn').value = '';
+  xAdd(m); $('xChatIn').value = '';
   let r = { delivered: null };
   try { r = await (await fetch(U('/studio/agent/tell'), { method: 'POST', body: JSON.stringify({ text }) })).json(); } catch (e) { /* held below */ }
   if (r.delivered) { TELL.task = r.delivered; m.note = 'sent to your agent while it works'; busyStep(`you: ${text}`); }
@@ -439,19 +480,19 @@ $('xChatSend').onclick = async () => {
   const c = AI && AI.chat;
   if (c && c.kind === 'provider' && $('xChatAsk').checked && !(await UI.confirm(`Send this to ${c.label}?`, `It's one paid request on your ${c.provider === 'openai' ? 'OpenAI' : 'Gemini'} account.`, { ok: 'Send' }))) return;
   const history = XCHAT.filter((m) => m.role !== 'err').map((m) => ({ role: m.role === 'you' ? 'user' : 'assistant', text: m.text })).slice(-8);
-  XCHAT.push({ role: 'you', text, character: cur ? cur.name : null }); $('xChatIn').value = '';
+  xAdd({ role: 'you', text, character: cur ? cur.name : null }); $('xChatIn').value = '';
   busyStart('any', c && c.kind === 'agent' ? 'Your agent is thinking…' : `Asking ${c ? c.label : ''}…`); xHeader();
   try {
     // The motion the user asked the agent to import goes with the first message after.
     const motion = XMOTION; XMOTION = null;
     const a = await askServer(U('/studio/coordinate'), { message: text, character: cur ? cur.name : null, tab, state: (typeof A !== 'undefined' && A.state) || null, history, ...(motion ? { motion } : {}) });
-    const msg = { role: 'ai', text: a.reply || '(done)', changed: a.changed || [], steps: BUSY ? BUSY.steps.filter((x) => !/^you: /.test(x)) : [], choices: a.choices || [], character: cur ? cur.name : null };
-    XCHAT.push(msg); xHeader();
+    const msg = { role: 'ai', text: a.reply || '(done)', changed: a.changed || [], steps: BUSY ? BUSY.steps.filter((x) => !/^you: /.test(x)) : [], choices: a.choices || [], ...((a.choices || []).length ? { ask: true } : {}), character: cur ? cur.name : null };
+    xAdd(msg); xHeader();
     if (a.changed && a.changed.length) { D = null; $('partsFrame').contentWindow.location.reload(); $('genFrame').contentWindow.location.reload(); if (typeof BV !== 'undefined') BV.char = null; await loadChars(); }
     await runActions(a.actions || [], msg);
     refreshStatus(); if (!(a.actions || []).length) await show(tab);
     say(a.actions && a.actions.length ? 'The assistant\'s steps are done.' : '');
-  } catch (e) { XCHAT.push({ role: 'err', text: String(e.message || e), character: cur ? cur.name : null }); say('The assistant couldn\'t do it: its chat says why.', true); }
+  } catch (e) { xAdd({ role: 'err', text: String(e.message || e), character: cur ? cur.name : null }); say('The assistant couldn\'t do it: its chat says why.', true); }
   busyEnd(); xHeader();
   tellLeftover();
 };
